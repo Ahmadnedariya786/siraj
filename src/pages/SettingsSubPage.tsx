@@ -18,7 +18,6 @@ import {
   Globe,
   Trash2,
   Copy,
-  ExternalLink,
   AlertTriangle,
   X,
   Check,
@@ -79,7 +78,7 @@ import {
   triggerPendingInstall,
   openExternalBrowserFallback,
   cancelApkDownload,
-  formatDownloadSpeed,
+  formatSpeedLabel,
   formatReleaseDate,
   formatDateTime,
   formatCommit,
@@ -131,6 +130,8 @@ import { ClockStylePicker } from '@/components/clocks/ClockStylePicker';
 import { useClockStyle } from '@/lib/clock-style';
 import { CLOCK_STYLES } from '@/types/clock';
 import { ThemePicker, NavbarOverrideSection, useAppTheme } from '@/components/themes';
+import { APP_THEMES, type ThemeId } from '@/lib/theme-engine';
+import { ThemedUpdateProgress, type UpdateProgressState } from '@/components/ThemedUpdateProgress';
 
 import { getMadhab, setMadhab, type MadhabType } from '@/lib/storage';
 import { getMaghribIhtiyatMin, setMaghribIhtiyatMin } from '@/lib/prayer-times';
@@ -199,6 +200,174 @@ const SECTION_TITLES: Record<string, { title: string; subtitle: string; icon: an
 
 const SUPPORT_EMAIL = 'overstay-cobbler41@bravealias.com';
 const MAILTO_FEEDBACK_URL = `mailto:${SUPPORT_EMAIL}?subject=Siraj%20Feedback`;
+
+interface OtaThemeSimulatorCardProps {
+  initialThemeId: ThemeId;
+}
+
+const SIM_TOTAL_BYTES = 86_300_000;
+
+const OtaThemeSimulatorCard: React.FC<OtaThemeSimulatorCardProps> = ({ initialThemeId }) => {
+  const [simThemeId, setSimThemeId] = useState<ThemeId>(initialThemeId);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [simState, setSimState] = useState<UpdateProgressState>('downloading');
+  const [simProgress, setSimProgress] = useState<number>(42);
+  const [simSpeedLabel, setSimSpeedLabel] = useState<string>('14.2 MB/s');
+  const [simEta, setSimEta] = useState<number>(14);
+
+  useEffect(() => {
+    if (!isSimulating) return;
+
+    const startTime = Date.now();
+    const totalDurationMs = 8000;
+    setSimState('connecting');
+    setSimProgress(0);
+
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 900) {
+        setSimState('connecting');
+        setSimProgress(0);
+        setSimSpeedLabel('');
+        setSimEta(8);
+      } else if (elapsed < 6100) {
+        const ratio = Math.min(1, (elapsed - 900) / 5200);
+        const pct = Math.round(ratio * 100);
+        setSimState('downloading');
+        setSimProgress(pct);
+        setSimSpeedLabel('14.2 MB/s');
+        setSimEta(Math.max(1, Math.ceil((1 - ratio) * 6)));
+      } else if (elapsed < 7300) {
+        setSimState('verifying');
+        setSimProgress(100);
+        setSimSpeedLabel('');
+        setSimEta(0);
+      } else if (elapsed < totalDurationMs) {
+        setSimState('ready');
+        setSimProgress(100);
+        setSimSpeedLabel('');
+        setSimEta(0);
+      } else {
+        setSimState('ready');
+        setSimProgress(100);
+        setIsSimulating(false);
+      }
+    }, 100);
+
+    return () => clearInterval(timer);
+  }, [isSimulating]);
+
+  const handleToggleSim = () => {
+    if (isSimulating) {
+      setIsSimulating(false);
+      setSimState('downloading');
+      setSimProgress(42);
+      setSimSpeedLabel('14.2 MB/s');
+      setSimEta(14);
+    } else {
+      setIsSimulating(true);
+    }
+  };
+
+  const simDownloadedBytes = Math.round((simProgress / 100) * SIM_TOTAL_BYTES);
+
+  return (
+    <Card
+      className="p-4 space-y-3 rounded-2xl border border-border bg-card w-full max-w-full box-border overflow-hidden"
+      style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}
+    >
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <div className="p-1.5 rounded-lg bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+            <Palette className="w-3.5 h-3.5" />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block">
+              Preview Update Progress (8 Themes)
+            </Label>
+            <span className="text-[10px] text-muted-foreground/80 block">
+              Live theme simulator · zero global theme mutation
+            </span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          size="sm"
+          variant={isSimulating ? 'outline' : 'default'}
+          className="h-8 px-2.5 rounded-xl text-[11px] font-semibold shrink-0"
+          style={
+            isSimulating
+              ? undefined
+              : {
+                  background: 'var(--accent)',
+                  color: 'var(--on-accent)',
+                }
+          }
+          onClick={handleToggleSim}
+        >
+          {isSimulating ? 'Stop' : 'Simulate 0 → 100%'}
+        </Button>
+      </div>
+
+      {/* 8 Quick Theme-Switcher Chips */}
+      <div className="flex flex-wrap gap-1.5 w-full">
+        {APP_THEMES.map((t) => {
+          const isSelected = simThemeId === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSimThemeId(t.id)}
+              className="px-2 py-1 rounded-lg text-[10.5px] font-semibold border transition-colors"
+              style={{
+                background: isSelected ? 'var(--accent-soft)' : 'var(--surface-2)',
+                borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
+                color: isSelected ? 'var(--accent-text)' : 'var(--text-secondary)',
+              }}
+            >
+              {t.name}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Isolated Scoped Theme Preview Surface */}
+      <div
+        data-theme={simThemeId}
+        className="p-3 rounded-xl border w-full max-w-full box-border overflow-hidden"
+        style={{
+          background: 'var(--surface)',
+          borderColor: 'var(--border)',
+          color: 'var(--text-primary)',
+        }}
+      >
+        <ThemedUpdateProgress
+          themeId={simThemeId}
+          state={simState}
+          progress={simProgress}
+          downloadedBytes={simDownloadedBytes}
+          totalBytes={SIM_TOTAL_BYTES}
+          speedLabel={simSpeedLabel}
+          streamCount={6}
+          etaSeconds={simEta}
+          onCancel={() => {
+            setIsSimulating(false);
+            setSimState('cancelled');
+          }}
+          onInstall={() => {
+            setIsSimulating(false);
+            setSimState('downloading');
+            setSimProgress(42);
+            setSimSpeedLabel('14.2 MB/s');
+            setSimEta(14);
+          }}
+          onRetry={() => setIsSimulating(true)}
+        />
+      </div>
+    </Card>
+  );
+};
 
 const SettingsSubPage: React.FC = () => {
   const { sectionId: rawSectionId = 'appearance' } = useParams<{ sectionId: string }>();
@@ -2822,131 +2991,41 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 </div>
               </div>
 
-              {/* Download update button or live progress bar when update is available */}
+              {/* Download update button or live bespoke themed progress when update is available */}
               {updateResult?.hasUpdate && updateResult.release && (
-                <div className="flex flex-col p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 gap-2.5">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                    <div className="space-y-0.5 min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0" />
-                        <p className="text-xs font-bold text-amber-500 dark:text-amber-400 truncate">
-                          {otaStatus.state === 'connecting'
-                            ? 'Connecting...'
-                            : otaStatus.state === 'downloading'
-                            ? (otaStatus.totalBytes > 0 ? `Downloading • ${otaStatus.percent}%` : 'Downloading...')
-                            : otaStatus.state === 'verifying'
-                            ? 'Verifying update...'
-                            : otaStatus.state === 'permission_required'
-                            ? 'Permission needed'
-                            : otaStatus.state === 'installing'
-                            ? 'Opening installer...'
-                            : otaStatus.state === 'cancelled'
-                            ? 'Download paused'
-                            : otaStatus.state === 'error'
-                            ? 'Download failed'
-                            : 'Update available'}
+                otaStatus.state === 'idle' ? (
+                  <div
+                    className="flex flex-col p-3 rounded-xl border gap-2.5"
+                    style={{
+                      background: 'var(--accent-soft)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full animate-pulse shrink-0"
+                            style={{ background: 'var(--accent)' }}
+                          />
+                          <p
+                            className="text-xs font-bold truncate"
+                            style={{ color: 'var(--accent-text)' }}
+                          >
+                            Update available
+                          </p>
+                        </div>
+                        <p
+                          className="text-[11px] text-muted-foreground truncate"
+                          style={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {formatReleaseTag(
+                            updateResult.release.tagName,
+                            updateResult.release.commitSha
+                          )}
                         </p>
                       </div>
-                      <p
-                        className="text-[11px] text-muted-foreground truncate"
-                        style={{ fontVariantNumeric: 'tabular-nums' }}
-                      >
-                        {otaStatus.state === 'connecting'
-                          ? (otaStatus.downloadedBytes > 0
-                              ? `Resuming from ${otaStatus.downloadedMB} MB...`
-                              : 'Starting 6-stream download...')
-                          : otaStatus.state === 'downloading'
-                          ? (otaStatus.totalBytes > 0
-                              ? `${otaStatus.downloadedMB} / ${otaStatus.totalMB} MB${formatDownloadSpeed(otaStatus.speedMBps, otaStatus.speedBps)}`
-                              : `${otaStatus.downloadedMB} MB${formatDownloadSpeed(otaStatus.speedMBps, otaStatus.speedBps)}`)
-                          : otaStatus.state === 'verifying'
-                          ? 'Checking file integrity'
-                          : otaStatus.state === 'permission_required'
-                          ? 'Allow installs to continue'
-                          : otaStatus.state === 'installing'
-                          ? 'Tap to install if closed'
-                          : otaStatus.state === 'cancelled'
-                          ? (otaStatus.downloadedBytes > 0
-                              ? `Paused at ${otaStatus.downloadedMB} MB • Tap Retry to resume`
-                              : 'Tap Retry to resume')
-                          : otaStatus.state === 'error'
-                          ? (otaStatus.downloadedBytes > 0
-                              ? `Saved ${otaStatus.downloadedMB} MB • Tap Retry to resume`
-                              : 'Retry or use Browser')
-                          : formatReleaseTag(
-                              updateResult.release.tagName,
-                              updateResult.release.commitSha
-                            )}
-                      </p>
-                    </div>
 
-                    {otaStatus.state === 'installing' || otaStatus.state === 'verifying' ? (
-                      <Button
-                        size="sm"
-                        className="rounded-xl font-semibold text-xs h-8 px-3 shrink-0 w-full sm:w-auto"
-                        style={{
-                          background: 'var(--accent)',
-                          color: 'var(--on-accent)',
-                        }}
-                        onClick={() => installReadyApk()}
-                      >
-                        <Download className="w-3.5 h-3.5 mr-1" />
-                        Tap to install APK
-                      </Button>
-                    ) : otaStatus.state === 'permission_required' ? (
-                      <Button
-                        size="sm"
-                        className="rounded-xl font-semibold text-xs h-8 px-3 shrink-0 w-full sm:w-auto"
-                        style={{
-                          background: 'var(--warning)',
-                          color: '#000000',
-                        }}
-                        onClick={() => installReadyApk()}
-                      >
-                        Allow
-                      </Button>
-                    ) : otaStatus.state === 'downloading' || otaStatus.state === 'connecting' ? (
-                      <div className="flex items-center justify-end gap-1.5 shrink-0 w-full sm:w-auto">
-                        <div
-                          className="px-2 py-0.5 rounded-lg text-xs font-mono font-bold"
-                          style={{
-                            background: 'var(--accent-soft)',
-                            color: 'var(--accent-text)',
-                            border: '1px solid var(--border)',
-                            fontVariantNumeric: 'tabular-nums',
-                          }}
-                        >
-                          {otaStatus.totalBytes > 0 ? `${otaStatus.percent}%` : `${otaStatus.downloadedMB}M`}
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 w-7 p-0 rounded-lg text-muted-foreground hover:text-foreground"
-                          onClick={() => cancelOtaDownload()}
-                          aria-label="Pause download"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    ) : otaStatus.state === 'error' || otaStatus.state === 'cancelled' ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="rounded-xl font-semibold text-xs h-8 px-3 shrink-0 w-full sm:w-auto"
-                        onClick={() => downloadAndInstallUpdate(
-                          updateResult.release?.apkUrl,
-                          updateResult.expectedBytes || updateResult.release?.expectedBytes,
-                          {
-                            downloadMirrors: updateResult.downloadMirrors || updateResult.release?.downloadMirrors,
-                            commitSha: updateResult.release?.commitSha || updateResult.remoteCommit,
-                            sha256: updateResult.sha256 || updateResult.release?.sha256,
-                          }
-                        )}
-                      >
-                        <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                        Retry
-                      </Button>
-                    ) : (
                       <Button
                         size="sm"
                         className="rounded-xl font-semibold text-xs h-8 px-3 shrink-0 w-full sm:w-auto"
@@ -2967,44 +3046,59 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                         <Download className="w-3.5 h-3.5 mr-1" />
                         Download update
                       </Button>
-                    )}
+                    </div>
                   </div>
-
-                  {/* Live glowing progress bar */}
-                  {(otaStatus.state === 'downloading' || otaStatus.state === 'connecting') && (
-                    <div className="w-full h-1.5 rounded-full bg-black/20 dark:bg-white/10 overflow-hidden relative">
-                      <div
-                        className="h-full rounded-full transition-all duration-150"
-                        style={{
-                          width: `${Math.max(5, Math.min(100, otaStatus.totalBytes > 0 ? otaStatus.percent : 15))}%`,
-                          background: 'linear-gradient(90deg, var(--accent), var(--accent-2))',
-                          boxShadow: '0 0 10px var(--accent-glow)',
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  {/* Secondary Browser Fallback Link */}
-                  {(otaStatus.state !== 'idle') && (
-                    <div className="flex items-center justify-between pt-0.5 text-[10px] text-muted-foreground/80">
-                      <span>{otaStatus.state === 'error' ? 'Stream failed' : 'Stuck or prompt closed?'}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          cancelOtaDownload();
-                          openExternalBrowserFallback(
-                            updateResult.release?.apkUrl,
-                            updateResult.downloadMirrors || updateResult.release?.downloadMirrors
-                          );
-                        }}
-                        className="inline-flex items-center gap-1 text-[var(--accent-text)] hover:underline font-medium"
-                      >
-                        <span>Download via Browser</span>
-                        <ExternalLink className="w-2.5 h-2.5" />
-                      </button>
-                    </div>
-                  )}
-                </div>
+                ) : (
+                  <div
+                    className="p-3 rounded-xl border w-full max-w-full box-border overflow-hidden"
+                    style={{
+                      background: 'var(--surface-2)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    <ThemedUpdateProgress
+                      themeId={currentTheme}
+                      state={otaStatus.state}
+                      progress={
+                        otaStatus.state === 'verifying' || otaStatus.state === 'installing'
+                          ? 100
+                          : otaStatus.totalBytes > 0
+                          ? otaStatus.percent
+                          : 0
+                      }
+                      downloadedBytes={otaStatus.downloadedBytes}
+                      totalBytes={otaStatus.totalBytes}
+                      speedLabel={formatSpeedLabel(
+                        typeof otaStatus.speedBps === 'number' && otaStatus.speedBps > 0
+                          ? otaStatus.speedBps
+                          : otaStatus.speedMBps > 0
+                          ? otaStatus.speedMBps * 1024 * 1024
+                          : 0
+                      )}
+                      streamCount={otaStatus.activeStreams}
+                      etaSeconds={otaStatus.etaSeconds}
+                      errorMessage={otaStatus.error}
+                      onCancel={cancelOtaDownload}
+                      onInstall={installReadyApk}
+                      onRetry={() => downloadAndInstallUpdate(
+                        updateResult.release?.apkUrl,
+                        updateResult.expectedBytes || updateResult.release?.expectedBytes,
+                        {
+                          downloadMirrors: updateResult.downloadMirrors || updateResult.release?.downloadMirrors,
+                          commitSha: updateResult.release?.commitSha || updateResult.remoteCommit,
+                          sha256: updateResult.sha256 || updateResult.release?.sha256,
+                        }
+                      )}
+                      onBrowserFallback={() => {
+                        cancelOtaDownload();
+                        openExternalBrowserFallback(
+                          updateResult.release?.apkUrl,
+                          updateResult.downloadMirrors || updateResult.release?.downloadMirrors
+                        );
+                      }}
+                    />
+                  </div>
+                )
               )}
             </Card>
 
@@ -3752,6 +3846,9 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 </Button>
               </div>
             </Card>
+
+            {/* Live 8-Theme OTA Update Progress Simulator (Owner Vault Only) */}
+            <OtaThemeSimulatorCard initialThemeId={currentTheme} />
 
             {/* Cryptographic Owner Authorization Vault Card */}
             <OwnerSecurityVaultCard

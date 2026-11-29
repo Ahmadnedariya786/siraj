@@ -3185,5 +3185,163 @@ html[lang="ur"] [data-quran-arabic="true"],
   background: color-mix(in srgb, var(--surface-2) 72%, transparent);
 }
 
+/* ==========================================================================
+   8-THEME BESPOKE ANIMATED OTA UPDATE PROGRESS KEYFRAMES (GPU-COMPOSITED ONLY)
+   Strict Performance Lock: transform & opacity animations only
+   ========================================================================== */
+
+@keyframes sirajUpdGlint {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  100% {
+    transform: translateX(320%) skewX(-22deg);
+  }
+}
+
+@keyframes sirajUpdIndeterminate {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes sirajUpdSpinOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sirajUpdSpinReverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sirajUpdWaveSlideA {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-48px);
+  }
+}
+
+@keyframes sirajUpdWaveSlideB {
+  0% {
+    transform: translateX(-48px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes sirajUpdBraidSlide {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-24px);
+  }
+}
+
+@keyframes sirajUpdPulseSoft {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes sirajUpdBlockWave {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.siraj-upd-glint {
+  animation: sirajUpdGlint 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.siraj-upd-indeterminate {
+  animation: sirajUpdIndeterminate 1.45s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.siraj-upd-spin-orbit {
+  animation: sirajUpdSpinOrbit 4.2s linear infinite;
+  transform-origin: 24px 24px;
+  will-change: transform;
+}
+
+.siraj-upd-spin-slow {
+  animation: sirajUpdSpinOrbit 9s linear infinite;
+  transform-origin: 24px 24px;
+  will-change: transform;
+}
+
+.siraj-upd-spin-reverse {
+  animation: sirajUpdSpinReverse 5.6s linear infinite;
+  transform-origin: 24px 24px;
+  will-change: transform;
+}
+
+.siraj-upd-wave-a {
+  animation: sirajUpdWaveSlideA 2.8s linear infinite;
+  will-change: transform;
+}
+
+.siraj-upd-wave-b {
+  animation: sirajUpdWaveSlideB 3.6s linear infinite;
+  will-change: transform;
+}
+
+.siraj-upd-braid-slide {
+  animation: sirajUpdBraidSlide 0.9s linear infinite;
+  will-change: transform;
+}
+
+.siraj-upd-pulse-soft {
+  animation: sirajUpdPulseSoft 1.5s ease-in-out infinite;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.siraj-upd-block-wave {
+  animation: sirajUpdBlockWave 1.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .siraj-upd-glint,
+  .siraj-upd-indeterminate,
+  .siraj-upd-spin-orbit,
+  .siraj-upd-spin-slow,
+  .siraj-upd-spin-reverse,
+  .siraj-upd-wave-a,
+  .siraj-upd-wave-b,
+  .siraj-upd-braid-slide,
+  .siraj-upd-pulse-soft,
+  .siraj-upd-block-wave {
+    animation: none !important;
+    will-change: auto;
+  }
+}
+
 
 
