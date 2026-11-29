@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PageTransition } from '@/components/PageTransition';
 import { ContentLanguageBar } from '@/components/ContentLanguageBar';
-import { Search, Heart, Sparkles } from 'lucide-react';
+import { Search, Heart, Sparkles, Play, Disc3 } from 'lucide-react';
 import { useContentLanguage, type ContentLang } from '@/lib/content-translator';
 import {
   NAMES_OF_ALLAH,
@@ -12,6 +12,7 @@ import {
   type AsmaNameItem,
 } from '@/components/NamesOfAllahData';
 import { NamesDetailModal } from '@/components/NamesDetailModal';
+import { NamesRadialPlayer, type NamesPlayerMode } from '@/components/NamesRadialPlayer';
 
 const FAVORITES_KEY = 'names-of-allah-favorites';
 
@@ -146,6 +147,13 @@ export default function NamesOfAllah() {
   const [favorites, setFavorites] = useState<number[]>(loadInitialFavorites);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [selectedNumber, setSelectedNumber] = useState<number | null>(null);
+  const [radialPlayerOpen, setRadialPlayerOpen] = useState(false);
+  const [radialPlayerMode, setRadialPlayerMode] = useState<NamesPlayerMode>('en');
+
+  const openRadialPlayer = useCallback((mode: NamesPlayerMode) => {
+    setRadialPlayerMode(mode);
+    setRadialPlayerOpen(true);
+  }, []);
 
   const toggleFavorite = useCallback((number: number) => {
     setFavorites((prev) => {
@@ -269,6 +277,100 @@ export default function NamesOfAllah() {
             </p>
           </div>
 
+          {/* Watch & Listen • 99 Names Audio Visual (2-Column Launcher Strip, 360px safe) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between px-1">
+              <span
+                className="text-[11px] font-bold uppercase tracking-[0.14em]"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                Watch &amp; Listen • 99 Names Audio Visual
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              {/* Card 1 — English Recitation Visual */}
+              <button
+                type="button"
+                data-testid="launch-names-visual-en"
+                onClick={() => openRadialPlayer('en')}
+                className="min-w-0 rounded-2xl p-3 border text-left flex items-center gap-2.5 active:scale-[0.98] transition-transform cursor-pointer"
+                style={{
+                  background: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                  boxShadow: 'inset 0 1px 0 var(--card-sheen-line, var(--card-sheen))',
+                }}
+              >
+                <div
+                  className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 relative"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--accent-text)',
+                  }}
+                >
+                  <Disc3 className="w-4 h-4" />
+                  <Play className="w-2.5 h-2.5 fill-current absolute" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div
+                    className="text-xs font-bold leading-tight truncate"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    English Visual
+                  </div>
+                  <div
+                    dir="ltr"
+                    className="text-[10px] leading-snug mt-0.5 break-words"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Audio • 01:35 • Stress Relief
+                  </div>
+                </div>
+              </button>
+
+              {/* Card 2 — Urdu Recitation Visual */}
+              <button
+                type="button"
+                data-testid="launch-names-visual-ur"
+                onClick={() => openRadialPlayer('ur')}
+                className="min-w-0 rounded-2xl p-3 border text-right flex flex-row-reverse items-center gap-2.5 active:scale-[0.98] transition-transform cursor-pointer"
+                style={{
+                  background: 'var(--surface)',
+                  borderColor: 'var(--border)',
+                  boxShadow: 'inset 0 1px 0 var(--card-sheen-line, var(--card-sheen))',
+                }}
+              >
+                <div
+                  className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 relative"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--accent-text)',
+                  }}
+                >
+                  <Disc3 className="w-4 h-4" />
+                  <Play className="w-2.5 h-2.5 fill-current absolute" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div
+                    dir="rtl"
+                    className="text-sm font-bold font-urdu leading-tight truncate"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    اردو ویژول
+                  </div>
+                  <div
+                    dir="rtl"
+                    className="text-[11px] font-urdu leading-snug mt-0.5 break-words"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    آڈیو • <bdi dir="ltr">01:35</bdi> • ذہنی سکون
+                  </div>
+                </div>
+              </button>
+            </div>
+          </div>
+
           {/* Search & Favorites Filter Bar */}
           <div className="flex items-center gap-2.5">
             <div className="relative flex-1 min-w-0">
@@ -371,6 +473,13 @@ export default function NamesOfAllah() {
           onNext={handleNextName}
           totalCount={activeList.length}
           currentIndex={selectedIndex}
+        />
+
+        {/* Portal-rendered 99 Names Audio-Synced Radial Recitation Player */}
+        <NamesRadialPlayer
+          isOpen={radialPlayerOpen}
+          initialMode={radialPlayerMode}
+          onClose={() => setRadialPlayerOpen(false)}
         />
       </div>
     </PageTransition>
