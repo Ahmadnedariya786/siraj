@@ -191,7 +191,7 @@ object WidgetStyleHelper {
             }
         }
 
-        val cornerRadius = 38f
+        val cornerRadius = 34f
         val rect = RectF(2f, 2f, width - 2f, height - 2f)
 
         if (fillAlpha > 0) {
@@ -327,6 +327,58 @@ object WidgetStyleHelper {
             else -> "Chhapi, India"
         }
         return raw.split(',')[0].trim().ifBlank { "Chhapi" }
+    }
+
+    /**
+     * WCAG 2.1 relative luminance for sRGB color (0.0 .. 1.0).
+     */
+    @JvmStatic
+    fun relativeLuminance(color: Int): Double {
+        fun linearize(channel: Int): Double {
+            val s = channel / 255.0
+            return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linearize(Color.red(color)) +
+            0.7152 * linearize(Color.green(color)) +
+            0.0722 * linearize(Color.blue(color))
+    }
+
+    /**
+     * Returns high-contrast ink (#0B0E14 for bright accents, #FFFFFF for darker accents).
+     */
+    @JvmStatic
+    fun resolveContrastInk(bgColor: Int): Int {
+        return if (relativeLuminance(bgColor) > 0.30) Color.parseColor("#0B0E14") else Color.WHITE
+    }
+
+    /**
+     * Returns the solid pill fill color for the Current Ongoing Prayer across all 6 swatches.
+     */
+    @JvmStatic
+    fun resolveAccentPillFillColor(preset: String): Int {
+        return when (preset.lowercase()) {
+            "white", "pure-white" -> Color.parseColor("#FFFFFFFF")
+            "parchment", "warm-parchment" -> Color.parseColor("#FFE6C280")
+            "mint", "madinah-mint" -> Color.parseColor("#FF10B981")
+            "sapphire", "sapphire-ice" -> Color.parseColor("#FF0369A1")
+            "rose", "velvet-rose" -> Color.parseColor("#FFE11D48")
+            else -> Color.parseColor("#FFD4AF37")
+        }
+    }
+
+    /**
+     * Returns the XML rounded pill drawable resource ID for the Current Ongoing Prayer.
+     */
+    @JvmStatic
+    fun resolveAccentPillDrawable(preset: String): Int {
+        return when (preset.lowercase()) {
+            "white", "pure-white" -> com.siraj.app.R.drawable.widget_strip_pill_accent_white
+            "parchment", "warm-parchment" -> com.siraj.app.R.drawable.widget_strip_pill_accent_parchment
+            "mint", "madinah-mint" -> com.siraj.app.R.drawable.widget_strip_pill_accent_mint
+            "sapphire", "sapphire-ice" -> com.siraj.app.R.drawable.widget_strip_pill_accent_sapphire
+            "rose", "velvet-rose" -> com.siraj.app.R.drawable.widget_strip_pill_accent_rose
+            else -> com.siraj.app.R.drawable.widget_strip_pill_accent_ivory
+        }
     }
 
     @JvmStatic

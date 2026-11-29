@@ -52,16 +52,16 @@ import {
 } from '@/lib/widget-customizer';
 import { getLocalizedPrayerName } from '@/lib/home-prayer-i18n';
 
-const LUMINOUS_ACTIVE_SWATCH_MAP: Record<
+const ONGOING_ACCENT_SWATCH_MAP: Record<
   string,
-  { pillBg: string; ink: string; dot: string }
+  { pillBg: string; ink: string }
 > = {
-  white: { pillBg: '#F8FAFC', ink: '#090D16', dot: '#0F172A' },
-  parchment: { pillBg: '#FDF6E2', ink: '#140F08', dot: '#A87C32' },
-  mint: { pillBg: '#ECFDF5', ink: '#06281E', dot: '#059669' },
-  sapphire: { pillBg: '#F0F9FF', ink: '#082032', dot: '#0284C7' },
-  rose: { pillBg: '#FFF1F2', ink: '#2A0812', dot: '#E11D48' },
-  ivory: { pillBg: '#FDF8EB', ink: '#0B101B', dot: '#B48914' },
+  ivory: { pillBg: '#D4AF37', ink: '#0B0E14' },
+  white: { pillBg: '#FFFFFF', ink: '#0B0E14' },
+  parchment: { pillBg: '#E6C280', ink: '#0B0E14' },
+  mint: { pillBg: '#10B981', ink: '#0B0E14' },
+  sapphire: { pillBg: '#0369A1', ink: '#FFFFFF' },
+  rose: { pillBg: '#E11D48', ink: '#FFFFFF' },
 };
 
 function hexToRgba(hex: string, alpha: number): string {
@@ -240,31 +240,47 @@ export const WidgetSettings: React.FC = () => {
     const windowMs = targetMs - prevMs;
     const progressPct = windowMs > 0 ? Math.min(100, Math.max(4, Math.round(((nowMs - prevMs) / windowMs) * 100))) : 50;
 
+    // 3-tier ongoing vs next upcoming Fard logic matching NoorCompactStripWidget.kt
+    const ongoingIdx =
+      nextIdx === -1
+        ? 5
+        : resolvedIdx === 0
+        ? 5
+        : resolvedIdx === 2
+        ? -1
+        : resolvedIdx - 1;
+
     const makruhState = evaluateMakruhState(fullSchedule, now, is24h ? '24h' : '12h');
     const activeMakruhId = makruhState.isMakruh ? makruhState.currentWindow?.id : null;
 
     const slots = rawSlots.map((slot, idx) => {
-      const isTarget = idx === resolvedIdx;
+      const isSunrise = slot.id === 'sunrise';
+      const isNextUpcoming = idx === resolvedIdx && !isSunrise;
+      const isCurrentOngoing = idx === ongoingIdx && !isSunrise;
       const isMakruh =
         (slot.id === 'sunrise' && activeMakruhId === 'tulu') ||
         (slot.id === 'dhuhr' && activeMakruhId === 'zawal') ||
         (slot.id === 'maghrib' && activeMakruhId === 'ghurub');
-      const isPassed = slot.epochMs <= nowMs && !isTarget && !isMakruh;
+      const isPassed = slot.epochMs <= nowMs && !isNextUpcoming && !isCurrentOngoing && !isMakruh;
       return {
         ...slot,
         active: nextPrayerData.rawName === slot.id,
-        stripTarget: isTarget,
+        isNextUpcoming,
+        isCurrentOngoing,
         isMakruh,
         isPassed,
       };
     });
+
+    const monthDay = now.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const weekdayShort = now.toLocaleDateString('en-US', { weekday: 'short' });
 
     return {
       slots,
       countdownText: formatChronometerText(targetMs - nowMs),
       progressPct,
       isAnyMakruh: Boolean(activeMakruhId),
-      gregorianShort: now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+      gregorianShort: `${monthDay} ${weekdayShort}`,
     };
   }, [fullSchedule, language, nextPrayerData.rawName, nowTick]);
 
@@ -596,7 +612,9 @@ export const WidgetSettings: React.FC = () => {
 
           {/* LIVE PREVIEW CONTAINER (Pure opaque & depth rendering without blur filter) */}
           <div
-            className="relative rounded-3xl p-4 sm:p-5 overflow-hidden transition-all duration-300 border shadow-2xl"
+            className={`relative rounded-3xl overflow-hidden transition-all duration-300 border shadow-2xl ${
+              previewTab === 'compact_strip' ? 'p-2.5 sm:p-4' : 'p-4 sm:p-5'
+            }`}
             style={{
               backgroundColor: previewSurfaceBg,
               borderColor: config.surfaceStyle === 'frosted' ? 'rgba(255, 255, 255, 0.22)' : activePreset.borderHex,
@@ -809,79 +827,63 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 3: FLAGSHIP 6-PRAYER STRIP (4x1 / 4x2) ══════ */}
             {previewTab === 'compact_strip' && (() => {
-              const activeColors =
-                LUMINOUS_ACTIVE_SWATCH_MAP[config.accentPreset] || LUMINOUS_ACTIVE_SWATCH_MAP.ivory;
+              const ongoingSwatch =
+                ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory;
               const isArabicScript = (config.hijriScript ?? 'arabic') === 'arabic';
               const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
-              const scaledNamePx = Math.min(12.5, Math.max(9, 10.5 * (config.fontScale / 100)));
-              const scaledTimePx = Math.min(16, Math.max(11.5, 13.5 * (config.fontScale / 100)));
-              const scaledChronoPx = Math.min(17, Math.max(12, 14.5 * (config.fontScale / 100)));
 
               return (
                 <div className="space-y-2 py-0.5">
                   <div
-                    className="rounded-[20px] px-3 py-2.5 border transition-all"
+                    className="rounded-[18px] px-2.5 py-2 border transition-all"
                     style={{
                       backgroundColor: previewSurfaceBg,
                       borderColor: hexToRgba(activePreset.accentHex, 0.28),
                     }}
                   >
-                    {/* 3-Zone Luxury Header Bar */}
-                    <div className="flex items-center justify-between gap-1.5 min-w-0">
-                      {/* Left: Bold Gregorian Date + City */}
-                      <div className="min-w-0 flex-1">
-                        <div
-                          className="text-[13px] font-bold leading-tight truncate"
-                          style={{ color: activePreset.textHex }}
-                        >
-                          {prayerStripMeta.gregorianShort}
-                        </div>
-                        {config.showCity && (
-                          <div
-                            className="text-[10px] font-medium leading-tight truncate mt-0.5"
-                            style={{ color: activePreset.textHex, opacity: 0.72 }}
-                          >
-                            {shortCity}
-                          </div>
-                        )}
-                      </div>
+                    {/* Strictly Single-Line 3-Zone Header Bar (Zero Hijri truncation!) */}
+                    <div className="flex items-center justify-between gap-1 min-w-0">
+                      {/* Left: Concise Date (Nov 29 Sun) */}
+                      <span
+                        className="text-[10.5px] font-bold leading-none whitespace-nowrap shrink-0"
+                        style={{ color: '#FFFFFF' }}
+                      >
+                        {prayerStripMeta.gregorianShort}
+                      </span>
 
                       {/* Center: Live Ticking Chronometer Pill */}
                       {config.showCountdown && (
-                        <div
-                          className="px-2.5 py-1 rounded-xl font-bold tabular-nums shrink-0 leading-none"
+                        <span
+                          className="text-[11.5px] font-bold tabular-nums px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-none"
                           dir="ltr"
                           style={{
-                            backgroundColor: prayerStripMeta.isAnyMakruh
-                              ? 'rgba(245, 158, 11, 0.20)'
-                              : hexToRgba(activePreset.accentHex, 0.16),
-                            color: prayerStripMeta.isAnyMakruh ? '#FDE68A' : activePreset.accentHex,
-                            fontSize: `${scaledChronoPx}px`,
+                            backgroundColor: 'rgba(255, 255, 255, 0.12)',
+                            color: activePreset.accentHex,
                           }}
                         >
                           {prayerStripMeta.countdownText}
-                        </div>
+                        </span>
                       )}
 
-                      {/* Right: Exact Synced Hijri Date + ↻ Refresh */}
-                      <div className="min-w-0 flex-[1.2] flex items-center justify-end gap-1">
+                      {/* Right: Full Synced Hijri Date + Compact ↻ */}
+                      <div className="min-w-0 flex-1 flex items-center justify-end gap-1">
                         <span
-                          className={`text-[11.5px] font-medium leading-tight truncate text-right ${
+                          className={`text-[10px] font-medium whitespace-nowrap leading-none ${
                             isArabicScript ? 'font-arabic' : ''
                           }`}
                           dir={isArabicScript ? 'rtl' : 'ltr'}
-                          style={{ color: activePreset.textHex }}
+                          style={{ color: '#F5F2EB' }}
                         >
                           {formattedHijriDate}
                         </span>
                         <button
                           type="button"
                           onClick={handleApply}
-                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-90 transition-transform"
-                          style={{ color: activePreset.accentHex }}
+                          className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 active:scale-90 transition-transform"
+                          style={{ color: 'rgba(255, 255, 255, 0.70)' }}
                           aria-label="Refresh home widgets"
                         >
-                          <RotateCw className="w-3.5 h-3.5" />
+                          <RotateCw className="w-3 h-3" />
                         </button>
                       </div>
                     </div>
@@ -889,74 +891,59 @@ export const WidgetSettings: React.FC = () => {
                     {/* Architectural 1px Hairline Divider */}
                     <div
                       className="w-full h-[1px] my-1.5"
-                      style={{ backgroundColor: hexToRgba(activePreset.accentHex, 0.18) }}
+                      style={{ backgroundColor: 'rgba(255, 255, 255, 0.14)' }}
                     />
 
-                    {/* Spacious 6-Column Prayer Strip */}
-                    <div className="grid grid-cols-6 gap-[3px] text-center">
+                    {/* Spacious 6-Column Prayer Strip (grid-cols-6 gap-1, zero digit collision!) */}
+                    <div className="grid grid-cols-6 gap-1 text-center">
                       {prayerStripMeta.slots.map((slot) => {
-                        const isTarget = slot.stripTarget;
-                        const isMakruh = slot.isMakruh;
                         const isSunrise = slot.id === 'sunrise';
+                        const isNextUpcoming = slot.isNextUpcoming;
+                        const isCurrentOngoing = slot.isCurrentOngoing;
                         const isPassed = slot.isPassed;
 
                         let pillBg = 'transparent';
-                        let nameCol = activePreset.subHex;
-                        let timeCol = activePreset.textHex;
-                        let cellOpacity = 1;
+                        let pillBorder = 'transparent';
+                        let nameCol = 'rgba(255, 255, 255, 0.95)';
+                        let timeCol = '#FFFFFF';
 
-                        if (isTarget) {
-                          pillBg = activeColors.pillBg;
-                          nameCol = activeColors.ink;
-                          timeCol = activeColors.ink;
-                        } else if (isMakruh) {
-                          pillBg = 'rgba(245, 158, 11, 0.24)';
+                        if (isSunrise) {
+                          pillBg = 'rgba(245, 158, 11, 0.10)';
+                          pillBorder = 'rgba(245, 158, 11, 0.30)';
                           nameCol = '#FDE68A';
-                          timeCol = '#FFFBEB';
-                        } else if (isSunrise) {
-                          pillBg = 'rgba(16, 185, 129, 0.16)';
-                          nameCol = '#A7F3D0';
-                          timeCol = '#ECFDF5';
-                          if (isPassed) cellOpacity = 0.72;
+                          timeCol = '#FFFFFF';
+                        } else if (isNextUpcoming) {
+                          pillBg = '#F8FAFC';
+                          nameCol = '#0B0E14';
+                          timeCol = '#0B0E14';
+                        } else if (isCurrentOngoing) {
+                          pillBg = ongoingSwatch.pillBg;
+                          nameCol = ongoingSwatch.ink;
+                          timeCol = ongoingSwatch.ink;
                         } else if (isPassed) {
-                          cellOpacity = 0.68;
+                          nameCol = 'rgba(255, 255, 255, 0.68)';
+                          timeCol = 'rgba(255, 255, 255, 0.68)';
                         }
 
                         return (
                           <div
                             key={slot.id}
-                            className="py-1.5 px-0.5 rounded-[12px] flex flex-col items-center justify-center transition-all"
+                            className="min-w-0 flex flex-col items-center justify-center rounded-lg py-1.5 px-0.5 transition-all"
                             style={{
                               backgroundColor: pillBg,
-                              opacity: cellOpacity,
+                              border: pillBorder !== 'transparent' ? `1px solid ${pillBorder}` : 'none',
                             }}
                           >
                             <span
-                              className="w-1 h-1 rounded-full mb-0.5"
-                              style={{
-                                backgroundColor: isTarget
-                                  ? activeColors.dot
-                                  : isMakruh
-                                  ? '#FBBF24'
-                                  : 'transparent',
-                              }}
-                            />
-                            <span
-                              className="font-medium leading-none whitespace-nowrap"
-                              style={{
-                                color: nameCol,
-                                fontSize: `${scaledNamePx}px`,
-                              }}
+                              className="text-[9px] font-medium leading-none truncate max-w-full"
+                              style={{ color: nameCol }}
                             >
                               {slot.titleCase}
                             </span>
                             <span
-                              className="font-mono font-bold tabular-nums leading-none whitespace-nowrap mt-1"
+                              className="text-[11px] font-bold tabular-nums leading-tight mt-1 whitespace-nowrap"
                               dir="ltr"
-                              style={{
-                                color: timeCol,
-                                fontSize: `${scaledTimePx}px`,
-                              }}
+                              style={{ color: timeCol }}
                             >
                               {slot.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
                             </span>
@@ -965,10 +952,10 @@ export const WidgetSettings: React.FC = () => {
                       })}
                     </div>
 
-                    {/* Bottom 2.5px Prayer Progress Bar */}
+                    {/* Ultra-Thin 2.5px Bottom Prayer Progress Bar */}
                     <div
                       className="w-full h-[2.5px] rounded-full overflow-hidden mt-1.5"
-                      style={{ backgroundColor: hexToRgba(activePreset.accentHex, 0.16) }}
+                      style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}
                     >
                       <div
                         className="h-full rounded-full transition-all duration-300"
@@ -981,7 +968,7 @@ export const WidgetSettings: React.FC = () => {
                   </div>
 
                   <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
-                    4×1 / 4×2 Flagship 6-Prayer Strip • Live Chronometer & Synced Hijri
+                    4×1 / 4×2 Flagship 6-Prayer Strip{config.showCity ? ` · ${shortCity}` : ''}
                   </div>
                 </div>
               );
