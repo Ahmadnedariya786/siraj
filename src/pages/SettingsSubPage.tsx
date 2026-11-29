@@ -716,7 +716,7 @@ const SettingsSubPage: React.FC = () => {
     };
   }, []);
 
-  // Prayer notification Hadith translation language preference ('ur' | 'en' | 'gu')
+  // Prayer notification Hadith translation language preference ('ur' | 'en')
   const [hadithLang, setHadithLang] = useState<PrayerHadithLang>(() => getPrayerHadithLang());
 
   useEffect(() => {
@@ -738,7 +738,7 @@ const SettingsSubPage: React.FC = () => {
     toast({
       title: '✨ Hadith Translation Language Updated',
       description: `Prayer alerts will display Hadith translation in ${
-        lang === 'ur' ? 'Urdu (اردو)' : lang === 'gu' ? 'Gujarati (ગુજરાતી)' : 'English'
+        lang === 'ur' ? 'Urdu (اردو)' : 'English'
       }.`,
     });
   };
@@ -1569,7 +1569,6 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   <SelectItem value="en">English</SelectItem>
                   <SelectItem value="ar">العربية (Arabic)</SelectItem>
                   <SelectItem value="ur">اردو (Urdu)</SelectItem>
-                  <SelectItem value="gu">ગુજરાતી (Gujarati)</SelectItem>
                   <SelectItem value="bn">বাংলা (Bengali)</SelectItem>
                   <SelectItem value="ru">Русский (Russian)</SelectItem>
                   <SelectItem value="fr">Français (French)</SelectItem>
@@ -2202,11 +2201,11 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                     </span>
                   </Label>
                   <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                    Choose language for Hadith translation inside prayer alerts (Urdu, English, or Gujarati)
+                    Choose language for Hadith translation inside prayer alerts (Urdu or English)
                   </p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div className="grid grid-cols-2 gap-2 pt-1">
                   {PRAYER_HADITH_LANG_OPTIONS.map((opt) => {
                     const isSelected = hadithLang === opt.id;
                     return (
@@ -2266,7 +2265,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                           direction: hadithLang === 'ur' ? 'rtl' : 'ltr',
                           textAlign: hadithLang === 'ur' ? 'right' : 'left',
                           fontSize: hadithLang === 'ur' ? '0.96rem' : '0.84rem',
-                          lineHeight: hadithLang === 'ur' ? 2.05 : hadithLang === 'gu' ? 1.65 : 1.55,
+                          lineHeight: hadithLang === 'ur' ? 2.05 : 1.55,
                           fontStyle: hadithLang === 'en' ? 'italic' : 'normal',
                           color: 'var(--text-primary)',
                         }}

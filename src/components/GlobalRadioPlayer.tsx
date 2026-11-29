@@ -683,9 +683,7 @@ export function GlobalRadioPlayer() {
         const isUrdu = contentLang === 'ur';
         const liveLabel = isUrdu
           ? (globalRadio.isPlaying ? 'لائیو' : 'روک دیا گیا')
-          : contentLang === 'gu'
-            ? (globalRadio.isPlaying ? 'લાઈવ' : 'રોકેલું છે')
-            : (globalRadio.isPlaying ? 'Live' : 'Paused');
+          : (globalRadio.isPlaying ? 'Live' : 'Paused');
 
         return (
           <div

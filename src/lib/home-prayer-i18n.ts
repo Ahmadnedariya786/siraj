@@ -1,7 +1,7 @@
 /**
  * Siraj — Centralized Multi-Language Strings for Home, Prayer Names,
- * Countdown Formatting, Quran Progress Badges, Tasbeeh & Micro-Tags (8 Languages)
- * Supports: en, ar, ur, gu, hi, bn, ru, fr with graceful English fallback.
+ * Countdown Formatting, Quran Progress Badges, Tasbeeh & Micro-Tags
+ * Supports: en, ar, ur, bn, ru, fr with graceful English fallback.
  */
 
 import type { LanguageCode } from './language-config';
@@ -43,15 +43,6 @@ export const PRAYER_NAMES_I18N: Record<LanguageCode, PrayerNameTranslations> = {
     asr: 'عصر',
     maghrib: 'مغرب',
     isha: 'عشاء',
-  },
-  gu: {
-    fajr: 'ફજર',
-    sunrise: 'સૂર્યોદય',
-    dhuhr: 'ઝુહર',
-    jummah: 'જુમા',
-    asr: 'અસર',
-    maghrib: 'મગરીબ',
-    isha: 'ઇશા',
   },
   bn: {
     fajr: 'ফজর',
@@ -110,7 +101,6 @@ export function formatLocalizedCountdown(
       en: 'due now',
       ar: 'حان الآن',
       ur: 'اب وقت ہے',
-      gu: 'હવે સમય છે',
       bn: 'এখন সময়',
       ru: 'сейчас',
       fr: 'maintenant',
@@ -126,8 +116,6 @@ export function formatLocalizedCountdown(
       return h > 0 ? `${h} گھنٹے ${m} منٹ میں` : `${m} منٹ میں`;
     case 'ar':
       return h > 0 ? `خلال ${h} س ${m} د` : `خلال ${m} د`;
-    case 'gu':
-      return h > 0 ? `${h}ક ${m}મિ. માં` : `${m}મિ. માં`;
     case 'bn':
       return h > 0 ? `${h}ঘণ্টা ${m}মিনিটে` : `${m}মিনিটে`;
     case 'ru':
@@ -149,8 +137,6 @@ export function formatLocalizedAfterPrayer(
       return `${localizedPrayer} کے بعد`;
     case 'ar':
       return `بعد ${localizedPrayer}`;
-    case 'gu':
-      return `${localizedPrayer} પછી`;
     case 'bn':
       return `${localizedPrayer}-এর পরে`;
     case 'ru':
@@ -227,22 +213,6 @@ export const QURAN_PROGRESS_I18N: Record<
       progressing: '💪 بہت خوب! آدھا قرآن مکمل ہو چکا ہے!',
       started: '📚 جاری رکھیں! آپ کا تعلق مضبوط ہو رہا ہے!',
       beginner: '🌱 آج ہی اپنے قرآنی سفر کا آغاز کریں!',
-    },
-  },
-  gu: {
-    badges: {
-      completed: 'પૂર્ણ',
-      advanced: 'ઉચ્ચ',
-      progressing: 'ચાલુ',
-      started: 'શરૂ',
-      beginner: 'પ્રારંભિક',
-    },
-    messages: {
-      completed: '🎉 મુબારક! તમે સમગ્ર કુરાન પૂર્ણ કર્યું છે!',
-      advanced: '🌟 ઉત્તમ પ્રગતિ! તમે લક્ષ્યની ખૂબ નજીક છો!',
-      progressing: '💪 ઉત્તમ કાર્ય! અડધું કુરાન પૂર્ણ થયું!',
-      started: '📚 ચાલુ રાખો! તમારી ગતિ વધી રહી છે!',
-      beginner: '🌱 આજે જ તમારી કુરાન યાત્રા શરૂ કરો!',
     },
   },
   bn: {
@@ -406,33 +376,6 @@ export const TASBEEH_I18N: Record<
     next: 'اگلا',
     skip: 'چھوڑیں',
   },
-  gu: {
-    set: 'સેટ',
-    lock: 'લૉક',
-    locked: 'લૉક કરેલ',
-    sunnahChainOn: '⛓ સુન્નત શ્રૃંખલા: ચાલુ',
-    sunnahChainMode: '⛓ સુન્નત શ્રૃંખલા મોડ',
-    setOfTarget: 'સેટ {step} / ૬ • લક્ષ્ય {target}',
-    dhikrOfChange: 'ઝિક્ર {current} / {total} • બદલો',
-    tapToCount: 'ગણવા માટે ટૅપ કરો',
-    reset: 'રીસેટ',
-    auto: 'ઑટો',
-    sound: 'અવાજ',
-    vibrate: 'વાઇબ્રેટ',
-    mute: 'શાંત',
-    totalDhikrRecorded: 'કુલ નોંધાયેલ ઝિક્ર',
-    lifetimeCount: 'તમામ સત્રોની આજીવન ગણતરી',
-    total: 'કુલ',
-    resetCounter: 'કાઉન્ટર રીસેટ કરો',
-    resetConfirmText: 'વર્તમાન કાઉન્ટરને શૂન્ય પર રીસેટ કરવું છે?',
-    cancel: 'રદ કરો',
-    exitZen: '✕ ઝેન મોડમાંથી બહાર',
-    goalProgress: 'લક્ષ્ય પ્રગતિ',
-    goal: 'લક્ષ્ય',
-    prev: 'પાછળ',
-    next: 'આગળ',
-    skip: 'છોડો',
-  },
   bn: {
     set: 'সেট',
     lock: 'লক',
@@ -523,7 +466,6 @@ export const REVELATION_TYPE_I18N: Record<
   en: { meccan: 'MECCAN', medinan: 'MEDINAN' },
   ar: { meccan: 'مكية', medinan: 'مدنية' },
   ur: { meccan: 'مکی', medinan: 'مدنی' },
-  gu: { meccan: 'મક્કી', medinan: 'મદની' },
   bn: { meccan: 'মাক্কী', medinan: 'মাদানী' },
   ru: { meccan: 'МЕККАНСКАЯ', medinan: 'МЕДИНСКАЯ' },
   fr: { meccan: 'MECQUOISE', medinan: 'MÉDINOISE' },
@@ -533,7 +475,6 @@ export const SERVICES_TOOLS_BANNER_I18N: Record<LanguageCode, string> = {
   en: 'Siraj • 18 Spiritual Tools',
   ar: 'سِراج • ١٨ أداة روحانية',
   ur: 'سِراج • ۱۸ روحانی ٹولز',
-  gu: 'સિરાજ • ૧૮ આધ્યાત્મિક સાધનો',
   bn: 'সিরাজ • ১৮টি আধ্যাত্মিক সরঞ্জাম',
   ru: 'Siraj • 18 духовных инструментов',
   fr: 'Siraj • 18 outils spirituels',

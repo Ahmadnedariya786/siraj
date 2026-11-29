@@ -70,29 +70,6 @@ const STATS_I18N = {
     loadError: 'اعداد و شمار لوڈ کرنے میں ناکامی',
     resetError: 'اعداد و شمار صاف کرنے میں ناکامی',
   },
-  gu: {
-    title: 'મીડિયા આંકડાશાસ્ત્ર',
-    subtitle: 'સાંભળવા અને જોવાની ટેવ',
-    streak: 'દિવસની સ્ટ્રીક',
-    days: 'દિવસ',
-    totalTime: 'કુલ સમય',
-    currentStreak: 'વર્તમાન સ્ટ્રીક',
-    totalSessions: 'કુલ સત્રો',
-    avgSession: 'સરેરાશ સત્ર',
-    topStation: 'ટોચનું સ્ટેશન / પ્રસારણ',
-    achievements: 'સિદ્ધિઓ',
-    unlocked: 'અનલોક થયેલ',
-    mediaBreakdown: 'મીડિયા વિશ્લેષણ',
-    noData: 'હજુ કોઈ ડેટા નથી',
-    noDataSub: 'આંકડા જોવા માટે રેડિયો સાંભળવાનું અથવા લાઈવ જોવાનું શરૂ કરો',
-    reset: 'બધા આંકડા રીસેટ કરો',
-    confirmReset: 'શું તમે ખરેખર બધા આંકડા રીસેટ કરવા માંગો છો?',
-    resetTitle: 'આંકડા રીસેટ થયા',
-    resetDesc: 'બધા આંકડા સફળતાપૂર્વક સાફ થઈ ગયા છે',
-    sessions: 'સત્રો',
-    loadError: 'આંકડા લોડ કરવામાં નિષ્ફળ',
-    resetError: 'આંકડા રીસેટ કરવામાં નિષ્ફળ',
-  },
 };
 
 const REFRESH_MINUTES_INTERVAL_MS = 30000;
@@ -336,7 +313,7 @@ export default function RadioStats() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { contentLang, isRtl } = useContentLanguage();
-  const langKey = contentLang === 'ur' || contentLang === 'gu' ? contentLang : 'en';
+  const langKey = contentLang === 'ur' ? 'ur' : 'en';
   const isUrdu = langKey === 'ur';
   const strings = STATS_I18N[langKey];
   const achievementCopy = ACHIEVEMENT_I18N[langKey];
@@ -714,7 +691,7 @@ export default function RadioStats() {
                 disabled={isResetting}
                 onClick={() => setShowResetConfirm(false)}
               >
-                {langKey === 'ur' ? 'منسوخ' : langKey === 'gu' ? 'રદ કરો' : 'Cancel'}
+                {langKey === 'ur' ? 'منسوخ' : 'Cancel'}
               </Button>
               <Button
                 type="button"

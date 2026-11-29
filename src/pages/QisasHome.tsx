@@ -104,16 +104,6 @@ export default function QisasHome() {
         "post-israelite": "مابعد بنی اسرائیل",
       };
     }
-    if (contentLang === 'gu') {
-      return {
-        all: "બધા",
-        "beginning-of-creation": "શરૂઆતનો સમય",
-        "pre-flood": "નૂહ પૂર પહેલાં",
-        patriarchal: "ઇબ્રાહીમ દોર",
-        israelite: "ઇઝરાયલી દોર",
-        "post-israelite": "અન્ય પયગંબરો",
-      };
-    }
     return {
       all: t("all"),
       "beginning-of-creation": t("qisasEraBeginning"),
@@ -126,7 +116,6 @@ export default function QisasHome() {
 
   const searchPlaceholder = useMemo(() => {
     if (contentLang === 'ur') return "انبیاء کرام کے مبارک واقعات تلاش کریں...";
-    if (contentLang === 'gu') return "પયગંબરોની વાતો શોધો...";
     return t("search");
   }, [contentLang, t]);
 
@@ -209,7 +198,7 @@ export default function QisasHome() {
             const lastReadProphet = lastReadId ? prophets.find((p) => p.id === lastReadId) : null;
             if (lastReadProphet && !loading) {
               const progress = getReadingProgress(lastReadId!, "qisas");
-              const continueLabel = contentLang === 'ur' ? 'مطالعہ جاری رکھیں' : contentLang === 'gu' ? 'વાંચન ચાલુ રાખો' : 'Continue Reading';
+              const continueLabel = contentLang === 'ur' ? 'مطالعہ جاری رکھیں' : 'Continue Reading';
               return (
                 <div>
                   <Card
@@ -299,7 +288,7 @@ export default function QisasHome() {
                   {metadata?.totalProphets || prophets.length || 24} {t("qisasProphets")}
                 </Badge>
                 <Badge className="bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)] font-semibold">
-                  EN • اردو • ગુજ
+                  EN • اردو
                 </Badge>
               </div>
             </div>

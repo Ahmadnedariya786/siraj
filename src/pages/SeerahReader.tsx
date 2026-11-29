@@ -179,14 +179,6 @@ export default function SeerahReader() {
         "final-days": "آخری ایام",
       };
     }
-    if (contentLang === "gu") {
-      return {
-        "pre-prophethood": "નબુવ્વત પહેલાં",
-        makkan: "મક્કી દોર",
-        madinan: "મદની દોર",
-        "final-days": "આખરી દિવસો",
-      };
-    }
     return {
       "pre-prophethood": t("seerahPeriodPreProphethood"),
       makkan: t("seerahPeriodMakkan"),
@@ -456,7 +448,7 @@ export default function SeerahReader() {
 
           <ChapterOpenerOrnament
             badgeText={`${periodLabels[chapter.period]} · ${
-              contentLang === "ur" ? "باب" : contentLang === "gu" ? "પ્રકરણ" : contentLang === "hi" ? "अध्याय" : t("chapter")
+              contentLang === "ur" ? "باب" : t("chapter")
             } ${chapter.number} / ${allChapters.length}`}
             arabicSubtitle={chapter.arabicTitle}
           />

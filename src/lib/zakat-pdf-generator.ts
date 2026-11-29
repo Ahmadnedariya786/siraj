@@ -3,7 +3,7 @@
  * 
  * Spec-Compliant Single-Page A4 PDF (%PDF-1.4) Generator:
  * - High-DPI Offscreen HTML5 Canvas (1240 × 1754 px at 150 DPI)
- * - Multi-Script Support: English, Urdu (Nastaliq), Gujarati, Hindi & Arabic Calligraphy
+ * - Multi-Script Support: English, Urdu (Nastaliq) & Arabic Calligraphy
  * - Pure-JS Embedded JPEG (DCTDecode) with Byte-Offset xref table & %%EOF trailer
  * - Zero external npm dependencies
  * - Native AndroidBridge shareBase64Pdf & Web Share Level 2 Integration
@@ -505,11 +505,6 @@ export const ISLAMIC_MONTH_NAMES: Record<ContentLang, readonly string[]> = {
     'جمادی الاول', 'جمادی الثانی', 'رجب', 'شعبان',
     'رمضان', 'شوال', 'ذوالقعدہ', 'ذوالحجہ',
   ],
-  gu: [
-    'મોહર્રમ', 'સફર', 'રબીઉલ અવ્વલ', 'રબીઉલ આખિર',
-    'જુમાદિલ અવ્વલ', 'જુમાદિલ આખિર', 'રજબ', 'શાબાન',
-    'રમઝાન', 'શવ્વાલ', 'ઝુલ્કદ', 'ઝુલહિજ્જ',
-  ],
 };
 
 /**
@@ -597,7 +592,7 @@ export async function getLogoEditionImage(edition: NoorLogoEditionId): Promise<H
 }
 
 /**
- * Returns a robust font string with proper font stack for Urdu, Gujarati, and English.
+ * Returns a robust font string with proper font stack for Urdu and English.
  */
 function getPdfFont(lang: ContentLang, sizePx: number, isBold = false, isMono = false): string {
   const weight = isBold ? 'bold ' : '';
@@ -606,9 +601,6 @@ function getPdfFont(lang: ContentLang, sizePx: number, isBold = false, isMono = 
   }
   if (lang === 'ur') {
     return `${weight}${sizePx + 1}px "Jameel Noori Nastaliq", "Noto Nastaliq Urdu", "Amiri", "Traditional Arabic", serif, system-ui, sans-serif`;
-  }
-  if (lang === 'gu') {
-    return `${weight}${sizePx}px "Noto Sans Gujarati", "Shruti", system-ui, -apple-system, sans-serif`;
   }
   return `${weight}${sizePx}px system-ui, -apple-system, sans-serif`;
 }
@@ -689,31 +681,6 @@ const PDF_STRINGS: Record<ContentLang, ZakatPdfStrings> = {
     ayahTranslation: '”ان کے اموال میں سے صدقہ لیجیے جس کے ذریعے آپ انہیں پاک اور بابرکت بنائیں گے۔“ (سورہ التوبہ 9:103)',
     securityNote1: 'آپ کے آلے پر مستند اسلامی شریعت (حول اور نصاب) کے مطابق حساب کیا گیا • سِراج',
     securityNote2: 'ذاتی معلومات کبھی آپ کے آلے سے باہر نہیں جاتی • 100٪ نجی، محفوظ اور آف لائن',
-  },
-  gu: {
-    brandingSub: 'નૂર કનેક્ટ — ઇસ્લામી સાથી',
-    itemizedBreakdown: 'સંપત્તિ અને દેવાની વિગતવાર ગણતરી',
-    amountHeader: 'રકમ',
-    shariahAssessmentVerdict: 'શરઈ મૂલ્યાંકન અને ઝકાત અલ-માલ સારાંશ',
-    statusMet: 'સ્થિતિ: પૂર્ણ ✓',
-    statusBelow: 'સ્થિતિ: ઓછું',
-    zakatDueBadge: 'ઝકાત વાજિબ',
-    belowNisabBadge: 'નિસાબથી ઓછું',
-    currencyLabel: 'ચલણ',
-    shariahStandardLabel: 'પ્રમાણભૂત ઇસ્લામી શરીઅત (હૌલ અને નિસાબ)',
-    monthlyInstallmentSuffix: '(12 સમાન માસિક હપ્તા)',
-    silverChoiceLabel: 'ચાંદી',
-    goldChoiceLabel: 'સોનું',
-    silverStdVal: 'ચાંદી 612.36 ગ્રામ',
-    goldStdVal: 'સોનું 87.48 ગ્રામ',
-    silverStdSub: '52.5 તોલા માનક',
-    goldStdSub: '7.5 તોલા માનક',
-    ushrDuePrefix: '🌾 વાજિબ ઉશ્ર:',
-    livestockPrefix: '🐑 પશુધન:',
-    ayahArabic: 'خُذْ مِنْ أَمْوَالِهِمْ صَدَقَةً تُطَهِّرُهُمْ وَتُزَكِّيهِمْ بِهَا',
-    ayahTranslation: '“તેમના ધનમાંથી સદકો લો જેના દ્વારા તમે તેમને પવિત્ર અને બરકતવાળા બનાવો.” (સૂરહ અત-તૌબા 9:103)',
-    securityNote1: 'પ્રમાણભૂત ઇસ્લામી શરીઅત (હૌલ અને નિસાબ) મુજબ આપના ડિવાઇસ પર ગણતરી કરેલ • નૂર કનેક્ટ',
-    securityNote2: 'વ્યક્તિગત માહિતી ક્યારેય આપના ડિવાઇસ બહાર જતી નથી • 100% ખાનગી, સુરક્ષિત અને ઑફલાઇન',
   },
 };
 

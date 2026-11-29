@@ -110,15 +110,6 @@ export default function SeerahHome() {
         "final-days": "آخری ایام",
       };
     }
-    if (contentLang === 'gu') {
-      return {
-        all: "બધા",
-        "pre-prophethood": "નબુવ્વત પહેલાં",
-        makkan: "મક્કી દોર",
-        madinan: "મદની દોર",
-        "final-days": "આખરી દિવસો",
-      };
-    }
     return {
       all: t("all"),
       "pre-prophethood": t("seerahPeriodPreProphethood"),
@@ -130,7 +121,6 @@ export default function SeerahHome() {
 
   const searchPlaceholder = useMemo(() => {
     if (contentLang === 'ur') return "سیرت مبارکہ کے ابواب تلاش کریں...";
-    if (contentLang === 'gu') return "સીરતના પ્રકરણો શોધો...";
     return t("search");
   }, [contentLang, t]);
 
@@ -265,7 +255,7 @@ export default function SeerahHome() {
                   {metadata?.totalChapters || chapters.length || 17} {t("seerahChapters")}
                 </Badge>
                 <Badge className="bg-[var(--surface-2)] text-[var(--text-secondary)] border border-[var(--border)] font-semibold">
-                  EN • اردو • ગુજ
+                  EN • اردو
                 </Badge>
               </div>
             </div>
@@ -277,7 +267,7 @@ export default function SeerahHome() {
             const lastReadChapter = lastReadId ? chapters.find(c => c.id === lastReadId) : null;
             if (lastReadChapter && !loading) {
               const progress = getReadingProgress(lastReadId!, "seerah");
-              const continueLabel = contentLang === 'ur' ? 'مطالعہ جاری رکھیں' : contentLang === 'gu' ? 'વાંચન ચાલુ રાખો' : 'Continue Reading';
+              const continueLabel = contentLang === 'ur' ? 'مطالعہ جاری رکھیں' : 'Continue Reading';
               return (
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
@@ -356,14 +346,14 @@ export default function SeerahHome() {
             className="bg-[var(--surface)] rounded-[24px] p-5 border border-[var(--border)]"
           >
             <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">
-              {contentLang === 'ur' ? 'خلاصہ و ابواب' : contentLang === 'gu' ? 'વિહંગાવલોકન' : t("overview")}
+              {contentLang === 'ur' ? 'خلاصہ و ابواب' : t("overview")}
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="text-center">
                 <div className="text-2xl font-bold text-[var(--accent-text)]">
                   {metadata?.totalChapters || chapters.length || 17}
                 </div>
-                <div className="text-sm text-[var(--text-secondary)]">{contentLang === 'ur' ? 'کل ابواب' : contentLang === 'gu' ? 'કુલ પ્રકરણો' : t("seerahChapters")}</div>
+                <div className="text-sm text-[var(--text-secondary)]">{contentLang === 'ur' ? 'کل ابواب' : t("seerahChapters")}</div>
               </div>
               <div className="text-center">
                 <div className="text-2xl font-bold text-[var(--accent)]">

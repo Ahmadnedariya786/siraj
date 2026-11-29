@@ -15,11 +15,11 @@ export function ProphetCard({ prophet, onClick, index, variant = 'grid' }: Proph
   const { t } = useLanguage();
   const { contentLang, isRtl } = useContentLanguage();
 
-  const curatedName = (contentLang === 'ur' || contentLang === 'gu')
-    ? PROPHET_NAME_TRANSLATIONS[prophet.id]?.[contentLang]
+  const curatedName = contentLang === 'ur'
+    ? PROPHET_NAME_TRANSLATIONS[prophet.id]?.ur
     : null;
-  const curatedTitle = (contentLang === 'ur' || contentLang === 'gu')
-    ? PROPHET_SUBTITLE_TRANSLATIONS[prophet.id]?.[contentLang]
+  const curatedTitle = contentLang === 'ur'
+    ? PROPHET_SUBTITLE_TRANSLATIONS[prophet.id]?.ur
     : null;
 
   const [translatedName, setTranslatedName] = useState(curatedName || prophet.name);
@@ -51,11 +51,11 @@ export function ProphetCard({ prophet, onClick, index, variant = 'grid' }: Proph
   }, [prophet.id, prophet.name, prophet.title, contentLang, curatedName, curatedTitle]);
 
   const eraLabels: Record<ProphetSummary["era"], string> = {
-    "beginning-of-creation": contentLang === 'ur' ? 'ابتدائے آفرینش' : contentLang === 'gu' ? 'શરૂઆતનો સમય' : t("qisasEraBeginning"),
-    "pre-flood": contentLang === 'ur' ? 'طوفانِ نوح سے قبل' : contentLang === 'gu' ? 'નૂહ પૂર પહેલાં' : t("qisasEraPreFlood"),
-    patriarchal: contentLang === 'ur' ? 'دورِ ابراہیمی' : contentLang === 'gu' ? 'ઇબ્રાહીમ દોર' : t("qisasEraPatriarchal"),
-    israelite: contentLang === 'ur' ? 'بنی اسرائیل کا دور' : contentLang === 'gu' ? 'ઇઝરાયલી દોર' : t("qisasEraIsraelite"),
-    "post-israelite": contentLang === 'ur' ? 'مابعد بنی اسرائیل' : contentLang === 'gu' ? 'અન્ય પયગંબરો' : t("qisasEraPostIsraelite"),
+    "beginning-of-creation": contentLang === 'ur' ? 'ابتدائے آفرینش' : t("qisasEraBeginning"),
+    "pre-flood": contentLang === 'ur' ? 'طوفانِ نوح سے قبل' : t("qisasEraPreFlood"),
+    patriarchal: contentLang === 'ur' ? 'دورِ ابراہیمی' : t("qisasEraPatriarchal"),
+    israelite: contentLang === 'ur' ? 'بنی اسرائیل کا دور' : t("qisasEraIsraelite"),
+    "post-israelite": contentLang === 'ur' ? 'مابعد بنی اسرائیل' : t("qisasEraPostIsraelite"),
   };
 
   const visibleMentions = prophet.quranMentions.slice(0, 2);

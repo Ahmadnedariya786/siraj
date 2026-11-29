@@ -28,7 +28,7 @@ interface TasbeehDhikrSheetProps {
 }
 
 const SHEET_COPY: Record<
-  "en" | "ur" | "gu",
+  "en" | "ur",
   {
     title: string;
     customSection: string;
@@ -60,16 +60,6 @@ const SHEET_COPY: Record<
     editCustom: "نیا یا ذاتی ذکر شامل کریں",
     targetPrefix: "×",
   },
-  gu: {
-    title: "ઝિક્ર પસંદ કરો",
-    customSection: "કસ્ટમ ઝિક્ર",
-    arabicPlaceholder: "અરબી (વૈકલ્પિક)",
-    namePlaceholder: "ઝિક્રનું નામ લખો",
-    targetLabel: "લક્ષ્ય",
-    applyCustom: "કસ્ટમ ઝિક્ર વાપરો",
-    editCustom: "કસ્ટમ ઝિક્ર ઉમેરો / બદલો",
-    targetPrefix: "×",
-  },
 };
 
 export function TasbeehDhikrSheet({
@@ -87,8 +77,7 @@ export function TasbeehDhikrSheet({
   const [customName, setCustomName] = useState(customDhikr?.transliteration || "");
   const [customTarget, setCustomTarget] = useState(String(customDhikr?.target || 33));
 
-  const langKey: "en" | "ur" | "gu" =
-    language === "ur" || language === "gu" ? language : "en";
+  const langKey: "en" | "ur" = language === "ur" ? "ur" : "en";
   const isUrdu = langKey === "ur";
   const copy = SHEET_COPY[langKey];
 

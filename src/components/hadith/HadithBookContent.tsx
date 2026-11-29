@@ -234,7 +234,7 @@ const HadithCard = memo(function HadithCard({ hadith, collection, book, bookmark
                   actualLang === 'ur' ? 'font-urdu' : ''
                 }`}
               >
-                {actualLang === 'ur' ? 'راوی:' : actualLang === 'gu' ? 'વર્ણનકર્તા:' : 'Narrated by:'}{' '}
+                {actualLang === 'ur' ? 'راوی:' : 'Narrated by:'}{' '}
                 {translatedNarrator || hadith.narrator}
               </p>
             )}
@@ -501,36 +501,28 @@ export function HadithBookContent() {
 
   const defaultBookDesc = contentLang === 'ur'
     ? 'احادیث مبارکہ کا مستند اور بابرکت باب جس میں نبی کریم ﷺ کے فرامین محفوظ ہیں۔'
-    : contentLang === 'gu'
-    ? 'આ પુસ્તકમાં રસૂલુલ્લાહ ﷺ ની પ્રમાણભૂત હદીસો સંગ્રહિત છે.'
     : 'Authentic traditions of the Prophet Muhammad ﷺ recorded in this chapter.';
 
   const remainingCount = filteredHadith.length - displayCount;
   const showingHadithText = contentLang === 'ur'
     ? `${filteredHadith.length} میں سے ${displayCount} احادیث دکھائی جا رہی ہیں`
-    : contentLang === 'gu'
-    ? `${filteredHadith.length} માંથી ${displayCount} હદીસ દર્શાવી રહ્યા છીએ`
     : `Showing ${displayCount} of ${filteredHadith.length} hadith`;
 
   const loadMoreText = contentLang === 'ur'
     ? `مزید لوڈ کریں (${remainingCount} باقی)`
-    : contentLang === 'gu'
-    ? `વધુ લોડ કરો (${remainingCount} બાકી)`
     : `Load More (${remainingCount} remaining)`;
 
   const showAllText = contentLang === 'ur'
     ? 'تمام دیکھیں'
-    : contentLang === 'gu'
-    ? 'બધા જુઓ'
     : 'Show All';
 
   const noHadithFoundTitle = hadithData.length === 0
-    ? (contentLang === 'ur' ? 'ابھی تک کوئی حدیث امپورٹ نہیں ہوئی' : contentLang === 'gu' ? 'હજુ સુધી કોઈ હદીસ ઇમ્પોર્ટ નથી થઈ' : 'No Hadith Imported Yet')
-    : (contentLang === 'ur' ? 'کوئی حدیث نہیں ملی' : contentLang === 'gu' ? 'કોઈ હદીસ મળી નથી' : 'No Hadith Found');
+    ? (contentLang === 'ur' ? 'ابھی تک کوئی حدیث امپورٹ نہیں ہوئی' : 'No Hadith Imported Yet')
+    : (contentLang === 'ur' ? 'کوئی حدیث نہیں ملی' : 'No Hadith Found');
 
   const noHadithFoundDesc = hadithData.length === 0
-    ? (contentLang === 'ur' ? 'یہ کتاب تشکیل شدہ ہے لیکن ابھی تک کوئی لوکل ڈیٹا فائل موجود نہیں ہے۔' : contentLang === 'gu' ? 'આ પુસ્તક સેટઅપ થયેલ છે પરંતુ હજુ કોઈ લોકલ ડેટા ફાઇલ નથી.' : 'This book is configured but has no local hadith data files yet.')
-    : (contentLang === 'ur' ? 'اپنی تلاش کو تبدیل کر کے دوبارہ کوشش کریں۔' : contentLang === 'gu' ? 'તમારા શોધ શબ્દો બદલીને ફરી પ્રયાસ કરો.' : "Try adjusting your search terms to find what you're looking for.");
+    ? (contentLang === 'ur' ? 'یہ کتاب تشکیل شدہ ہے لیکن ابھی تک کوئی لوکل ڈیٹا فائل موجود نہیں ہے۔' : 'This book is configured but has no local hadith data files yet.')
+    : (contentLang === 'ur' ? 'اپنی تلاش کو تبدیل کر کے دوبارہ کوشش کریں۔' : "Try adjusting your search terms to find what you're looking for.");
 
   if (!collectionData) {
     return (
@@ -608,7 +600,7 @@ export function HadithBookContent() {
               <AaReaderControlsButton />
               <Badge variant="secondary" className="text-xs shrink-0">
                 {loading && hadithData.length === 0
-                  ? (contentLang === 'ur' ? 'لوڈ...' : contentLang === 'gu' ? 'લોડ...' : 'Loading...')
+                  ? (contentLang === 'ur' ? 'لوڈ...' : 'Loading...')
                   : `${hadithData.length > 0 ? hadithData.length : (bookInfo?.hadithCount || 0)}`}
               </Badge>
             </div>
@@ -627,23 +619,23 @@ export function HadithBookContent() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
                 <h3 className="font-semibold text-foreground mb-2">
-                  {contentLang === 'ur' ? 'کتاب کی معلومات' : contentLang === 'gu' ? 'પુસ્તકની માહિતી' : 'Book Information'}
+                  {contentLang === 'ur' ? 'کتاب کی معلومات' : 'Book Information'}
                 </h3>
                 <div className="space-y-2">
                   <p className="text-sm">
-                    <span className="font-medium">{contentLang === 'ur' ? 'مجموعہ:' : contentLang === 'gu' ? 'સંગ્રહ:' : 'Collection:'}</span> {collectionData.title}
+                    <span className="font-medium">{contentLang === 'ur' ? 'مجموعہ:' : 'Collection:'}</span> {collectionData.title}
                   </p>
                   <p className="text-sm">
-                    <span className="font-medium">{contentLang === 'ur' ? 'کتاب نمبر:' : contentLang === 'gu' ? 'પુસ્તક ક્રમાંક:' : 'Book Number:'}</span> {bookInfo?.number ?? book}
+                    <span className="font-medium">{contentLang === 'ur' ? 'کتاب نمبر:' : 'Book Number:'}</span> {bookInfo?.number ?? book}
                   </p>
                   <p className="text-sm">
-                    <span className="font-medium">{contentLang === 'ur' ? 'کل احادیث:' : contentLang === 'gu' ? 'કુલ હદીસ:' : 'Total Hadith:'}</span> {hadithData.length > 0 ? hadithData.length : (bookInfo?.hadithCount || 0)}
+                    <span className="font-medium">{contentLang === 'ur' ? 'کل احادیث:' : 'Total Hadith:'}</span> {hadithData.length > 0 ? hadithData.length : (bookInfo?.hadithCount || 0)}
                   </p>
                 </div>
               </div>
               <div>
                 <h3 className="font-semibold text-foreground mb-2">
-                  {contentLang === 'ur' ? 'تفصیل و تعارف' : contentLang === 'gu' ? 'વર્ણન' : 'Description'}
+                  {contentLang === 'ur' ? 'تفصیل و تعارف' : 'Description'}
                 </h3>
                 <p
                   className={`text-sm text-[var(--text-secondary)] leading-relaxed ${contentLang === 'ur' ? 'font-urdu text-right' : isRtl ? 'font-arabic text-right' : 'text-left'}`}
@@ -661,7 +653,7 @@ export function HadithBookContent() {
         <div className="relative max-w-md mx-auto mb-6">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
-            placeholder={contentLang === 'ur' ? 'اس کتاب میں حدیث تلاش کریں...' : contentLang === 'gu' ? 'આ પુસ્તકમાં હદીસ શોધો...' : 'Search hadith in this book...'}
+            placeholder={contentLang === 'ur' ? 'اس کتاب میں حدیث تلاش کریں...' : 'Search hadith in this book...'}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-10 rounded-xl border-border/50 focus:border-primary/50"

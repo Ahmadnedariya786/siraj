@@ -8,7 +8,7 @@ import { moods, type Mood } from "@/data/mood-data";
 import { useContentLanguage } from "@/lib/content-translator";
 import { goBackOrFallback } from "@/lib/navigation";
 
-const FAVORITES_I18N: Record<"en" | "ur" | "gu", {
+const FAVORITES_I18N: Record<"en" | "ur", {
   title: string;
   noFavs: string;
   noFavsDesc: string;
@@ -50,27 +50,12 @@ const FAVORITES_I18N: Record<"en" | "ur" | "gu", {
     noResults: "کوئی نتیجہ نہیں ملا",
     noResultsDesc: "اپنی تلاش یا فلٹر تبدیل کر کے دیکھیں۔",
   },
-  gu: {
-    title: "પસંદીદા ઉપાયો",
-    noFavs: "હજુ કોઈ પસંદીદા નથી",
-    noFavsDesc: "તમારો સંગ્રહ બનાવવા માટે તમારા મનપસંદ ઉપાયો સાચવવાનું શરૂ કરો.",
-    browse: "ઉપાયો જુઓ",
-    searchPlaceholder: "પસંદીદા શોધો...",
-    all: "બધા",
-    playSurah: "સૂરા ચલાવો",
-    copy: "કૉપિ",
-    copied: "કૉપિ થયું",
-    remove: "દૂર કરો",
-    noResults: "કોઈ પરિણામ મળ્યું નથી",
-    noResultsDesc: "તમારી શોધ અથવા ફિલ્ટર બદલીને પ્રયાસ કરો.",
-  },
 };
 
 export default function RemedyFavorites() {
   const navigate = useNavigate();
   const { contentLang, isRtl } = useContentLanguage();
-  const langKey: "en" | "ur" | "gu" =
-    contentLang === "ur" || contentLang === "gu" ? contentLang : "en";
+  const langKey: "en" | "ur" = contentLang === "ur" ? "ur" : "en";
   const isUrdu = langKey === "ur";
   const strings = FAVORITES_I18N[langKey];
 

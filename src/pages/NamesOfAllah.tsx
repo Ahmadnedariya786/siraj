@@ -170,7 +170,6 @@ export default function NamesOfAllah() {
         item.transliteration.toLowerCase().includes(q) ||
         item.en.meaning.toLowerCase().includes(q) ||
         item.ur.meaning.includes(searchQuery.trim()) ||
-        item.gu.meaning.includes(searchQuery.trim()) ||
         item.arabic.includes(searchQuery.trim());
 
       if (showFavoritesOnly) {
@@ -223,7 +222,7 @@ export default function NamesOfAllah() {
         <AppBar title={ui.pageTitle} showBack />
 
         <div className="max-w-lg mx-auto px-4 pt-3 space-y-4">
-          {/* 3-Language Selector Pill (EN / اردو / ગુજરાતી) */}
+          {/* 2-Language Selector Pill (EN / اردو) */}
           <div className="flex justify-center">
             <ContentLanguageBar compact />
           </div>

@@ -96,7 +96,7 @@ function normalizeSurahTafsir(raw: unknown, surah: number): TafsirResponse[] {
     return entries.sort((a, b) => a.ayah - b.ayah);
 }
 
-// Curated authentic Tafsir editions strictly scoped to English, Arabic, Urdu (+ Gujarati)
+// Curated authentic Tafsir editions strictly scoped to English, Arabic, and Urdu
 // Excludes unrelated Russian, Kurdish, and Bengali editions
 export const TAFSIR_EDITIONS: TafsirEdition[] = [
     // English Tafsirs

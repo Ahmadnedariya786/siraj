@@ -290,7 +290,7 @@ export function getReaderBlockDirection(actualBodyLang: ContentLang | string): {
 
 /**
  * Unified line-height mapping:
- * - LTR (EN/GU/HI): Compact 1.6 / Standard 1.75 / Relaxed 1.9
+ * - LTR (EN): Compact 1.6 / Standard 1.75 / Relaxed 1.9
  * - RTL Nastaliq (UR/AR): Compact 2.2 / Standard 2.5 / Relaxed 2.8
  */
 export function getReaderLineHeight(
@@ -323,9 +323,6 @@ export function getArabicLineHeight(mode: ReaderLineHeightMode = 'standard'): nu
 export function getReaderFontFamily(actualBodyLang: ContentLang | string): string | undefined {
   if (actualBodyLang === 'ur') {
     return "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif";
-  }
-  if (actualBodyLang === 'gu') {
-    return "'Noto Sans Gujarati', ui-sans-serif, system-ui, sans-serif";
   }
   return undefined;
 }
@@ -399,7 +396,7 @@ export function useNastaliqFontReady(lang: ContentLang | string): boolean {
 // ─── Honorific Protection, Normalization & BiDi Punctuation Sanitizer ────────
 
 const PROPHET_NAME_PATTERN =
-  "Adam|Idris|Nuh|Nooh|Hud|Hood|Saleh|Salih|Saalih|Ibrahim|Ibraheem|Abraham|Lut|Lot|Ismail|Ismaeel|Ishmael|Ishaq|Ishaaq|Isaac|Yaqub|Yaqoob|Jacob|Yusuf|Yousuf|Joseph|Ayyub|Ayyoob|Job|Shu'?ayb|Shuayb|Shuaib|Musa|Moosa|Moses|Harun|Haroon|Aaron|Dawud|Dawood|David|Sulaiman|Sulayman|Solomon|Yunus|Yoonus|Jonah|Ilyas|Elias|Al-?Yasa|Elisha|Dhul-?Kifl|Zul-?Kifl|Zakariyya|Zakariyah|Zachariah|Yahya|John|Isa|Eesa|Jesus|Maryam|Mary|Hawa|آدم|ادریس|نوح|ہود|صالح|ابراہیم|لوط|اسماعیل|اسحاق|یعقوب|یوسف|ایوب|شعیب|موسیٰ|ہارون|داؤد|سلیمان|یونس|الیاس|الیسع|ذوالکفل|زکریا|یحییٰ|عیسیٰ|आदम|इदरीस|नूह|हूद|सालेह|इब्राहीम|लूत|इस्माईल|इस्हाक़|याक़ूब|यूसुफ़|अय्यूब|शुऐब|मूसा|हारून|दाऊद|सुलेमान|यूनुस|इलियास|अल-यसा|ज़ुल-किफ़्ल|ज़करिया|याह्या|ईसा|આદમ|ઇદરીસ|નૂહ|હૂદ|સાલેહ|ઇબ્રાહીમ|લૂત|ઇસ્માઇલ|ઇસ્હાક|યાકૂબ|યૂસુફ|અય્યૂબ|શુએબ|મૂસા|હારૂન|દાઊદ|સુલેમાન|યૂનુસ|ઇલ્યાસ|અલ-યસા|ઝુલ-કિફ્લ|ઝકરિયા|યાહ્યા|ઈસા";
+  "Adam|Idris|Nuh|Nooh|Hud|Hood|Saleh|Salih|Saalih|Ibrahim|Ibraheem|Abraham|Lut|Lot|Ismail|Ismaeel|Ishmael|Ishaq|Ishaaq|Isaac|Yaqub|Yaqoob|Jacob|Yusuf|Yousuf|Joseph|Ayyub|Ayyoob|Job|Shu'?ayb|Shuayb|Shuaib|Musa|Moosa|Moses|Harun|Haroon|Aaron|Dawud|Dawood|David|Sulaiman|Sulayman|Solomon|Yunus|Yoonus|Jonah|Ilyas|Elias|Al-?Yasa|Elisha|Dhul-?Kifl|Zul-?Kifl|Zakariyya|Zakariyah|Zachariah|Yahya|John|Isa|Eesa|Jesus|Maryam|Mary|Hawa|آدم|ادریس|نوح|ہود|صالح|ابراہیم|لوط|اسماعیل|اسحاق|یعقوب|یوسف|ایوب|شعیب|موسیٰ|ہارون|داؤد|سلیمان|یونس|الیاس|الیسع|ذوالکفل|زکریا|یحییٰ|عیسیٰ";
 
 const COMPANION_NAME_PATTERN =
   "Abu Bakr|Umar|Uthman|Ali|Aisha|Khadijah|Fatimah|Hamzah|Bilal|Salman|Abu Hurairah|Ibn Abbas|Ibn Umar|Anas|Mu'awiyah|Tamim|ابوبکر|عمر|عثمان|علی|عائشہ|خدیجہ|فاطمہ|حمزہ|ابوہریرہ";
@@ -411,14 +408,6 @@ export function getHonorificLabels(lang: ContentLang = 'en') {
       pbuh: '(ﷺ)',
       as: '(علیہ السلام)',
       ra: '(رضی اللہ عنہ)',
-    };
-  }
-  if (lang === 'gu') {
-    return {
-      swt: '(SWT)',
-      pbuh: '(ﷺ)',
-      as: '(અ.સ.)',
-      ra: '(ર.અ.)',
     };
   }
   return {
@@ -482,7 +471,7 @@ export function formatIslamicProse(rawText: string, lang: ContentLang = 'en'): s
   const arabicSwtRe =
     /\(\s*(?:سُ?بْ?حَ?ٰ?نَهُۥ?\s*وَتَعَ?ٰ?لَىٰ?|سبحانه\s*وتعالى|تَعَ?الَىٰ?)\s*\)/gu;
   const bareArabicSwtRe =
-    /(^|[\s"'“‘(>])(Allah|Allāh|اللہ|अल्लाह|અલ્લાહ)\s+(?:سُ?بْ?حَ?ٰ?نَهُۥ?\s*وَتَعَ?ٰ?لَىٰ?|سبحانه\s*وتعالى)(?=$|[\s.,;:!?'"”’<)])/giu;
+    /(^|[\s"'“‘(>])(Allah|Allāh|اللہ)\s+(?:سُ?بْ?حَ?ٰ?نَهُۥ?\s*وَتَعَ?ٰ?لَىٰ?|سبحانه\s*وتعالى)(?=$|[\s.,;:!?'"”’<)])/giu;
   const arabicAsRe =
     /\(\s*(?:عَلَ?يْ?هِ\s*ٱ?ل?سَّ?لَ?امُ?|عليه\s*السلام|عَلَ?يْ?هِمَا?\s*ٱ?ل?سَّ?لَ?امُ?)\s*\)/gu;
   const bareArabicAsRe =
@@ -502,10 +491,10 @@ export function formatIslamicProse(rawText: string, lang: ContentLang = 'en'): s
 
   // Normalize ASCII / empty honorific parentheses ("Allah ()", "Lut ()", "Prophet ()", "(saws)")
   text = text
-    .replace(/(^|[\s"'“‘(>])(Allah|Allāh|اللہ|अल्लाह|અલ્લાહ)\s*\(\s*\)/giu, `$1$2 ${labels.swt}`)
+    .replace(/(^|[\s"'“‘(>])(Allah|Allāh|اللہ)\s*\(\s*\)/giu, `$1$2 ${labels.swt}`)
     .replace(/(^|[\s"'“‘(>])(Allah|Allāh)\s*\(\s*(?:SWT|s\.w\.t\.?)\s*\)/gi, `$1$2 ${labels.swt}`)
     .replace(
-      /(^|[\s"'“‘(>])(Prophet|Messenger(?:\s+of\s+Allah)?|Prophet\s+of\s+Allah|Muhammad|Rasulullah|نبی|رسول(?:\s+اللہ)?|محمد|पैग़म्बर|रसूल|मुहम्मद|પયગંબર|રસૂલ|મુહમ્મદ)\s*\(\s*\)/giu,
+      /(^|[\s"'“‘(>])(Prophet|Messenger(?:\s+of\s+Allah)?|Prophet\s+of\s+Allah|Muhammad|Rasulullah|نبی|رسول(?:\s+اللہ)?|محمد)\s*\(\s*\)/giu,
       `$1$2 ${labels.pbuh}`
     )
     .replace(
@@ -531,7 +520,7 @@ export function formatIslamicProse(rawText: string, lang: ContentLang = 'en'): s
       `$1$2 ${labels.ra}`
     )
     // Ensure stuck tokens like "Muhammad (ﷺ)is" have a clean space after the honorific
-    .replace(/(\((?:ﷺ|SWT|AS|RA|علیہ السلام|سبحانہ و تعالیٰ|رضی اللہ عنہ|અ\.સ\.|ર\.અ\.|अ\.स\.|र\.अ\.)\))(?=\p{L}|\p{N})/gu, '$1 ')
+    .replace(/(\((?:ﷺ|SWT|AS|RA|علیہ السلام|سبحانہ و تعالیٰ|رضی اللہ عنہ)\))(?=\p{L}|\p{N})/gu, '$1 ')
     // Remove any remaining orphan empty parentheses or empty brackets
     .replace(/\(\s*\)/g, '')
     .replace(/\[\s*\]/g, '');
@@ -567,7 +556,7 @@ export function classifyProseParagraph(
 
   // Explicit major story/chapter intro or ALL-CAPS heading
   const withoutHonorifics = trimmed
-    .replace(/\((?:SWT|AS|RA|ﷺ|علیہ السلام|سبحانہ و تعالیٰ|અ\.સ\.|अ\.स\.)\)/g, '')
+    .replace(/\((?:SWT|AS|RA|ﷺ|علیہ السلام|سبحانہ و تعالیٰ)\)/g, '')
     .trim();
 
   if (index === 0 && /^The Story of Prophet\b/i.test(trimmed)) {

@@ -436,7 +436,7 @@ export function HadithDetail() {
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <ReaderHeading
                   level="h3"
-                  text={actualLang === 'ur' ? 'ترجمہ' : actualLang === 'gu' ? 'અનુવાદ' : 'Translation'}
+                  text={actualLang === 'ur' ? 'ترجمہ' : 'Translation'}
                   actualLang={actualLang}
                   clampTwoLines={false}
                 />
@@ -475,13 +475,9 @@ export function HadithDetail() {
                 dir="auto"
                 style={{ unicodeBidi: 'plaintext' }}
               >
-                {actualLang === 'en'
-                  ? `Narrated by: ${hadith.narrator}`
-                  : (actualLang === 'ur'
-                    ? `راوی: ${translatedNarrator || hadith.narrator}`
-                    : (actualLang === 'gu'
-                      ? `રાવી: ${translatedNarrator || hadith.narrator}`
-                      : `रावी: ${translatedNarrator || hadith.narrator}`))}
+                {actualLang === 'ur'
+                  ? `راوی: ${translatedNarrator || hadith.narrator}`
+                  : `Narrated by: ${hadith.narrator}`}
               </p>
             )}
 

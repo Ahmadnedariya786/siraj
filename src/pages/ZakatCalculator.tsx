@@ -713,7 +713,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
           </div>
         </div>
 
-        {/* Content Language Bar (English | Urdu | Gujarati) */}
+        {/* Content Language Bar (English | Urdu) */}
         <div className="max-w-xl mx-auto mt-2">
           <ContentLanguageBar compact />
         </div>

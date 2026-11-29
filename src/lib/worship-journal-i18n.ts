@@ -1,5 +1,5 @@
-// Siraj — Worship & Fasting Journal Localization (8 Languages)
-// en, ar, ur, gu, hi, bn, ru, fr
+// Siraj — Worship & Fasting Journal Localization
+// en, ar, ur, bn, ru, fr
 
 import type { LanguageCode } from './language-config';
 
@@ -172,48 +172,6 @@ const WORSHIP_DICTIONARIES: Record<LanguageCode, WorshipJournalStrings> = {
     markFasted: 'آج روزہ درج کریں',
     fastKept: '✓ روزہ مکمل — بارک اللہ فیک',
     weekdays: ['پ', 'ب', 'ج', 'ہ'],
-  },
-  gu: {
-    pageTitle: 'ઇબાદત અને રોઝા જર્નલ',
-    streak: 'સિલસિલો',
-    day: 'દિવસ',
-    days: 'દિવસો',
-    ontimeSalah: 'સમયસર નમાઝ',
-    sunnah: 'સુન્નત',
-    rawatibThisMo: 'આ મહિને રવાતિબ',
-    fasted: 'રોઝા',
-    thisMonth: 'આ મહિને',
-    qazaOwed: 'બાકી કઝા',
-    clearZero: '0 • પૂર્ણ',
-    left: 'બાકી',
-    pendingMakeup: 'બાકી રહેલ કઝા',
-    heatmapTitle: '3 મહિનાનું કન્સીસ્ટન્સી હીટમેપ',
-    tapCellToEdit: 'ફેરફાર માટે ટેપ કરો',
-    fastedDay: 'રોઝાનો દિવસ',
-    less: 'ઓછું',
-    today: 'આજે',
-    backToToday: 'આજના દિવસ પર પાછા',
-    offlineTimes: 'ઑફલાઇન સમય',
-    sunnahLabel: 'સુન્નત',
-    statusOnTime: 'સમયસર',
-    statusLate: 'મોડી',
-    statusMissed: 'ચૂકી ગયેલ',
-    statusMakeup: 'કઝા અદા',
-    nightWorship: 'કિયામુલ લૈલ અને વિતર',
-    witrPrayedDone: 'વિતર અદા કર્યા ✓',
-    witrPrayed: 'વિતર નમાઝ',
-    rakats: 'રકાત',
-    qiyam: 'કિયામ',
-    fastingJournal: 'રોઝા જર્નલ',
-    suhoor: 'સુહૂર (ફજર/ઇમસાક)',
-    iftaar: 'ઇફ્તાર (મગરીબ)',
-    catSunnah: 'સુન્નત',
-    catRamadan: 'રમઝાન',
-    catQaza: 'કઝા',
-    catNafl: 'નફલ',
-    markFasted: 'આજે રોઝો નોંધો',
-    fastKept: '✓ રોઝો પૂર્ણ — બારકલ્લાહુ ફીક',
-    weekdays: ['સો', 'બુ', 'શુ', 'ર'],
   },
   bn: {
     pageTitle: 'ইবাদত ও রোজার জার্নাল',

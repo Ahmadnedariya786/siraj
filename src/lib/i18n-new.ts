@@ -19,9 +19,6 @@ export async function ensureLocaleLoaded(lang: string): Promise<void> {
     case 'ur':
       mod = await import('../locales/ur.json');
       break;
-    case 'gu':
-      mod = await import('../locales/gu.json');
-      break;
     case 'bn':
       mod = await import('../locales/bn.json');
       break;
@@ -44,10 +41,13 @@ const resources = {
   en: { translation: enTranslations },
 };
 
-// Migrate any legacy 'hi' i18nextLng preference silently to 'en'
+// Migrate any legacy 'gu' or 'hi' i18nextLng preference silently to 'en'
 try {
-  if (typeof localStorage !== 'undefined' && localStorage.getItem('i18nextLng') === 'hi') {
-    localStorage.setItem('i18nextLng', 'en');
+  if (typeof localStorage !== 'undefined') {
+    const saved = localStorage.getItem('i18nextLng');
+    if (saved === 'gu' || saved === 'hi') {
+      localStorage.setItem('i18nextLng', 'en');
+    }
   }
 } catch {
   // Ignore storage migration fallback

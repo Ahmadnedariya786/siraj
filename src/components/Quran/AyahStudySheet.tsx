@@ -4,7 +4,7 @@
  * Full-featured bottom sheet for /quran/:id featuring:
  * 1. Vocalized Arabic with line-height 2.25, font scaling, audio play/repeat
  * 2. 5-Colour Smart Bookmarks with "Moves as you read" auto-advancing
- * 3. Tab 1: Translation (Sahih, Pickthall, Urdu, Hindi)
+ * 3. Tab 1: Translation (Sahih, Pickthall, Urdu)
  * 4. Tab 2: Authentic Tafsir (Ibn Kathir, Ma'arif al-Qur'an, Al-Muyassar, Urdu)
  * 5. Tab 3: Hifz Memorization Engine (Ayah repeats, range loops, learner pause factor, blur memory test)
  */
@@ -91,8 +91,6 @@ export const TRANSLATION_EDITIONS: TranslationEdition[] = [
   { id: 'ur.jalandhry', name: 'جالندھری (Urdu)', lang: 'Urdu', isRtl: true },
   { id: 'ur.maududi', name: 'مودودی (Urdu)', lang: 'Urdu', isRtl: true },
   { id: 'ur.junagarhi', name: 'جوناگڑھی (Urdu)', lang: 'Urdu', isRtl: true },
-  // Gujarati
-  { id: 'gu.omari', name: 'ઓમારી (Gujarati)', lang: 'Gujarati' },
   // International
   { id: 'bn.bengali', name: 'মুহিউদ্দীন (Bengali)', lang: 'Bengali' },
   { id: 'tr.diyanet', name: 'Diyanet (Türkçe)', lang: 'Turkish' },
@@ -224,17 +222,6 @@ export const TAFSIR_EDITIONS: TafsirEdition[] = [
     lang: 'Arabic',
     isRtl: true,
     lineHeight: 2.1,
-  },
-
-  // Gujarati Commentary
-  {
-    id: 992,
-    slug: 'guj-rabila',
-    name: 'તફસીર રબીલા (Gujarati)',
-    author: 'Rabila Al-Umari (ગુજરાતી)',
-    lang: 'Gujarati',
-    isRtl: false,
-    lineHeight: 1.8,
   },
   {
     id: 993,
@@ -477,19 +464,14 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
       }
 
       try {
-        const alQuranUrl = `https://api.alquran.cloud/v1/ayah/${surahNumber}:${activeAyah}/editions/quran-uthmani,en.sahih,en.pickthall,ur.jalandhry,hi.hindi`;
-        const gujaratiUrl = `https://quranenc.com/api/v1/translation/aya/gujarati_omari/${surahNumber}/${activeAyah}`;
-
-        const [alQuranRes, gujaratiRes] = await Promise.allSettled([
-          fetch(alQuranUrl, { signal: AbortSignal.timeout(4500) }),
-          fetch(gujaratiUrl, { signal: AbortSignal.timeout(4500) }),
-        ]);
+        const alQuranUrl = `https://api.alquran.cloud/v1/ayah/${surahNumber}:${activeAyah}/editions/quran-uthmani,en.sahih,en.pickthall,ur.jalandhry`;
+        const alQuranRes = await fetch(alQuranUrl, { signal: AbortSignal.timeout(4500) });
 
         let ar = '';
         const trans: Record<string, string> = {};
 
-        if (alQuranRes.status === 'fulfilled' && alQuranRes.value.ok) {
-          const json = await alQuranRes.value.json();
+        if (alQuranRes.ok) {
+          const json = await alQuranRes.json();
           if (json.data && Array.isArray(json.data)) {
             json.data.forEach((item: { edition?: { identifier?: string }; text?: string }) => {
               const id = item?.edition?.identifier;
@@ -502,21 +484,8 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
           }
         }
 
-        if (gujaratiRes.status === 'fulfilled' && gujaratiRes.value.ok) {
-          try {
-            const guJson = await gujaratiRes.value.json();
-            const rawGu = guJson?.result?.translation || '';
-            const cleanedGu = rawGu.replace(/^[૦-૯0-9]+\.\s*/, '').trim();
-            if (cleanedGu) {
-              trans['gu.omari'] = cleanedGu;
-            }
-          } catch {
-            // Handled Gujarati parsing
-          }
-        }
-
         // If selected edition is not in the default pack, fetch it dynamically
-        if (!trans[selectedEdition] && selectedEdition !== 'gu.omari') {
+        if (!trans[selectedEdition]) {
           try {
             const singleRes = await fetch(
               `https://api.alquran.cloud/v1/ayah/${surahNumber}:${activeAyah}/${selectedEdition}`,
@@ -698,50 +667,28 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
     });
 
     try {
-      if (selectedEdition === 'gu.omari') {
-        const url = `https://quranenc.com/api/v1/translation/sura/gujarati_omari/${surahNumber}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-        if (res.ok) {
-          const json = await res.json();
-          const items = json?.result || [];
+      const url = `https://api.alquran.cloud/v1/surah/${surahNumber}/editions/quran-uthmani,${selectedEdition}`;
+      const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.data && Array.isArray(json.data) && json.data.length >= 2) {
+          const arAyahs = json.data[0].ayahs || [];
+          const transAyahs = json.data[1].ayahs || [];
           const map: Record<string, string> = {};
-          items.forEach((item: { translation?: string; aya?: number }, idx: number) => {
-            const clean = (item.translation || '').replace(/^[૦-૯0-9]+\.\s*/, '').trim();
-            map[item.aya || idx + 1] = clean;
+          transAyahs.forEach((item: { numberInSurah?: number; text?: string }, idx: number) => {
+            map[item.numberInSurah || idx + 1] = item.text || '';
+            if (arAyahs[idx]) {
+              map['arabic_' + (item.numberInSurah || idx + 1)] = arAyahs[idx].text;
+            }
           });
           localStorage.setItem(`noor_offline_trans_${selectedEdition}_${surahNumber}`, JSON.stringify(map));
           setIsOfflineTransReady(true);
           setIsDownloadingOffline(false);
           toast({
             title: 'Translation Saved Offline ✓',
-            description: `Surah ${surahNumber} is now available offline in Gujarati.`,
+            description: `Surah ${surahNumber} is now available offline in this edition.`,
           });
           return;
-        }
-      } else {
-        const url = `https://api.alquran.cloud/v1/surah/${surahNumber}/editions/quran-uthmani,${selectedEdition}`;
-        const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.data && Array.isArray(json.data) && json.data.length >= 2) {
-            const arAyahs = json.data[0].ayahs || [];
-            const transAyahs = json.data[1].ayahs || [];
-            const map: Record<string, string> = {};
-            transAyahs.forEach((item: { numberInSurah?: number; text?: string }, idx: number) => {
-              map[item.numberInSurah || idx + 1] = item.text || '';
-              if (arAyahs[idx]) {
-                map['arabic_' + (item.numberInSurah || idx + 1)] = arAyahs[idx].text;
-              }
-            });
-            localStorage.setItem(`noor_offline_trans_${selectedEdition}_${surahNumber}`, JSON.stringify(map));
-            setIsOfflineTransReady(true);
-            setIsDownloadingOffline(false);
-            toast({
-              title: 'Translation Saved Offline ✓',
-              description: `Surah ${surahNumber} is now available offline in this edition.`,
-            });
-            return;
-          }
         }
       }
     } catch {
@@ -1551,7 +1498,7 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
             <div className="space-y-3">
               {/* Language Filter Pills */}
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-                {['All', 'Urdu', 'English', 'Arabic', 'Gujarati'].map((lang) => {
+                {['All', 'Urdu', 'English', 'Arabic'].map((lang) => {
                   const isActive = tafsirLangFilter === lang;
                   return (
                     <button

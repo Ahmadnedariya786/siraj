@@ -72,20 +72,6 @@ const PLAYER_STRINGS = {
     hd720: '720p ایچ ڈی',
     fhd1080: '1080p فل ایچ ڈی',
   },
-  gu: {
-    makkah: 'મક્કા મુકર્રમા',
-    madinah: 'મદીના મુનવ્વરા',
-    live: 'લાઈવ',
-    offline: 'ઓફલાઇન',
-    connecting: 'પવિત્ર લાઈવ સ્ટ્રીમ સાથે જોડાઈ રહ્યું છે…',
-    buffering: 'બફરિંગ',
-    unavailable: 'સ્ટ્રીમ ઉપલબ્ધ નથી',
-    retry: 'ફરી પ્રયાસ કરો',
-    auto: 'ઓટો (એડેપ્ટિવ)',
-    dataSaver: '360p (ડેટા સેવર)',
-    hd720: '720p એચડી',
-    fhd1080: '1080p ફુલ એચડી',
-  },
 };
 
 export default function IslamicStreamPlayer() {

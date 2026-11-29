@@ -160,12 +160,12 @@ export default function QisasReader() {
   const startTranslation = useCallback(
     (storyObj: ProphetStory, lang: ContentLang, signal: { aborted: boolean }) => {
       const curatedName =
-        lang === "ur" || lang === "gu" || lang === "hi"
-          ? PROPHET_NAME_TRANSLATIONS[storyObj.id]?.[lang]
+        lang === "ur"
+          ? PROPHET_NAME_TRANSLATIONS[storyObj.id]?.ur
           : null;
       const curatedTitle =
-        lang === "ur" || lang === "gu" || lang === "hi"
-          ? PROPHET_SUBTITLE_TRANSLATIONS[storyObj.id]?.[lang]
+        lang === "ur"
+          ? PROPHET_SUBTITLE_TRANSLATIONS[storyObj.id]?.ur
           : null;
 
       const cleanParas = buildCleanStoryParagraphs(storyObj.story, "en");
@@ -275,15 +275,6 @@ export default function QisasReader() {
         patriarchal: "دورِ ابراہیمی",
         israelite: "بنی اسرائیل کا دور",
         "post-israelite": "مابعد بنی اسرائیل",
-      };
-    }
-    if (contentLang === "gu") {
-      return {
-        "beginning-of-creation": "શરૂઆતનો સમય",
-        "pre-flood": "નૂહ પૂર પહેલાં",
-        patriarchal: "ઇબ્રાહીમ દોર",
-        israelite: "ઇઝરાયલી દોર",
-        "post-israelite": "અન્ય પયગંબરો",
       };
     }
     return {
@@ -578,7 +569,7 @@ export default function QisasReader() {
 
           <ChapterOpenerOrnament
             badgeText={`${eraLabels[prophet.era]} · ${
-              contentLang === "ur" ? "سلسلہ انبیاء" : contentLang === "gu" ? "પયગંબર ક્રમ" : contentLang === "hi" ? "पैग़म्बर क्रम" : t("qisasProphetOf")
+              contentLang === "ur" ? "سلسلہ انبیاء" : t("qisasProphetOf")
             } ${prophet.number} / ${allProphets.length || 24}`}
             arabicSubtitle={prophet.arabicName}
           />
@@ -633,7 +624,7 @@ export default function QisasReader() {
           {prophet.quranMentions.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-[var(--text-secondary)] mr-1">
-                {contentLang === "ur" ? "قرآن میں ذکر:" : contentLang === "gu" ? "કુરાનમાં ઉલ્લેખ:" : contentLang === "hi" ? "क़ुरआन में ज़िक्र:" : t("qisasQuranMentions")}
+                {contentLang === "ur" ? "قرآن میں ذکر:" : t("qisasQuranMentions")}
               </span>
               {visibleMentions.map((mention) => (
                 <Badge

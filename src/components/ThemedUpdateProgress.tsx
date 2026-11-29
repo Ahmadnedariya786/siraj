@@ -65,7 +65,7 @@ export interface ThemedUpdateProgressProps {
   className?: string;
 }
 
-const CALMING_CAPTIONS: Record<'en' | 'ur' | 'gu', readonly string[]> = {
+const CALMING_CAPTIONS: Record<'en' | 'ur', readonly string[]> = {
   en: [
     'SubhanAllah · multi-stream fast sync',
     'Alhamdulillah · verifying integrity',
@@ -77,12 +77,6 @@ const CALMING_CAPTIONS: Record<'en' | 'ur' | 'gu', readonly string[]> = {
     'الحمد للہ · فائل کی حفاظت کی تصدیق',
     'آپ کے لیے اپڈیٹ تیار ہو رہا ہے...',
     'اللہ اکبر · آپ کا ڈیٹا مکمل محفوظ ہے',
-  ],
-  gu: [
-    'સુબ્હાનલ્લાહ · ઝડપી અપડેટ ચાલુ છે',
-    'અલ્હમ્દુલિલ્લાહ · ફાઇલની સુરક્ષા તપાસ',
-    'તમારા માટે અપડેટ તૈયાર થઈ રહ્યું છે...',
-    'અલ્લાહુ અકબર · તમારો ડેટા સુરક્ષિત છે',
   ],
 };
 
@@ -774,7 +768,7 @@ export const ThemedUpdateProgress: React.FC<ThemedUpdateProgressProps> = ({
     return Math.max(0, Math.min(100, progress));
   }, [progress]);
 
-  const langKey: 'en' | 'ur' | 'gu' = language === 'ur' ? 'ur' : language === 'gu' ? 'gu' : 'en';
+  const langKey: 'en' | 'ur' = language === 'ur' ? 'ur' : 'en';
   const captions = CALMING_CAPTIONS[langKey];
   const [captionIndex, setCaptionIndex] = useState(0);
   const [captionVisible, setCaptionVisible] = useState(true);
@@ -855,14 +849,10 @@ export const ThemedUpdateProgress: React.FC<ThemedUpdateProgressProps> = ({
   const captionText = isInstalling
     ? langKey === 'ur'
       ? 'الحمد للہ · پیکج انسٹال کے لیے تیار ہے'
-      : langKey === 'gu'
-      ? 'અલ્હમ્દુલિલ્લાહ · ઇન્સ્ટોલ માટે તૈયાર છે'
       : 'Alhamdulillah · ready to install'
     : isError || isPaused
     ? langKey === 'ur'
       ? 'آپ کی ڈاؤن لوڈ محفوظ ہے · وہیں سے دوبارہ شروع کریں'
-      : langKey === 'gu'
-      ? 'તમારું ડાઉનલોડ સુરક્ષિત છે · ત્યાંથી ફરી શરૂ કરો'
       : 'Downloaded bytes preserved for instant resume'
     : captions[captionIndex % captions.length];
 

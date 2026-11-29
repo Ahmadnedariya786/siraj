@@ -208,7 +208,6 @@ const Hadith = () => {
   const narratorLabel = useMemo(() => {
     if (!hadith?.narrator) return null;
     if (actualLang === 'ur') return `راوی: ${hadith.narrator}`;
-    if (actualLang === 'gu') return `રાવી: ${hadith.narrator}`;
     return `Narrated by: ${hadith.narrator}`;
   }, [hadith?.narrator, actualLang]);
 

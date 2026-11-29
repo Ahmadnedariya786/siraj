@@ -1,7 +1,7 @@
 /**
  * Unified Multi-Language Islamic Content Translation Engine
  * ─────────────────────────────────────────────────────────────
- * Supports: 'en' | 'ur' (Urdu) | 'gu' (Gujarati)
+ * Supports: 'en' (English) | 'ur' (Urdu)
  * Features:
  *  - Permanent IndexedDB offline store (`siraj_translated_books_v1`)
  *  - Authentic Urdu Scholar Hadith Editions (`urd-bukhari`, `urd-muslim`, etc.) keyed by canonical global number
@@ -16,7 +16,7 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { formatIslamicProse, getHonorificLabels, getReaderLineHeight } from '@/lib/reader-typography';
 
-export type ContentLang = 'en' | 'ur' | 'gu';
+export type ContentLang = 'en' | 'ur';
 export type BookModuleType = 'hadith' | 'seerah' | 'prophet' | 'generic';
 
 export const CONTENT_LANG_STORAGE_KEY = 'noor_content_lang_v1';
@@ -35,7 +35,6 @@ export interface ContentLangOption {
 export const CONTENT_LANGUAGES: ContentLangOption[] = [
   { code: 'en', label: 'English', nativeLabel: 'English', shortLabel: 'EN', dir: 'ltr' },
   { code: 'ur', label: 'Urdu', nativeLabel: 'اردو', shortLabel: 'اردو', dir: 'rtl' },
-  { code: 'gu', label: 'Gujarati', nativeLabel: 'ગુજરાતી', shortLabel: 'ગુજ', dir: 'ltr' },
 ];
 
 export interface CachedBookTranslation {
@@ -197,8 +196,8 @@ function tokenizeSacredPhrases(text: string): string {
     .replace(/\(\s*ﷺ\s*\)|ﷺ|\(\s*(?:peace be upon him|pbuh|p\.b\.u\.h\.|s\.a\.w\.?s?\.?|saws)\s*\)/gi, ' [[SC_PBUH]] ')
     .replace(/\b(?:peace be upon him|pbuh)\b/gi, ' [[SC_PBUH]] ')
     .replace(/\(\s*(?:سُ?بْ?حَ?ٰ?نَهُۥ?\s*وَتَعَ?ٰ?لَىٰ?|سبحانه وتعالى|SWT|s\.w\.t\.?)\s*\)/giu, ' [[SC_SWT]] ')
-    .replace(/\(\s*(?:عَلَ?يْ?هِ\s*ٱ?ل?سَّ?لَ?امُ?|عليه السلام|AS|a\.s\.|alayhis[- ]salam|علیہ السلام|અ\.સ\.|अ\.स\.)\s*\)/giu, ' [[SC_AS]] ')
-    .replace(/\(\s*(?:رَضِ?يَ?\s*ٱ?للَّ?ٰ?هُ\s*عَ?نْ?هُ?م?ا?|رضی اللہ عنہ|RA|r\.a\.|ર\.અ\.|र\.अ\.)\s*\)/giu, ' [[SC_RA]] ')
+    .replace(/\(\s*(?:عَلَ?يْ?هِ\s*ٱ?ل?سَّ?لَ?امُ?|عليه السلام|AS|a\.s\.|alayhis[- ]salam|علیہ السلام)\s*\)/giu, ' [[SC_AS]] ')
+    .replace(/\(\s*(?:رَضِ?يَ?\s*ٱ?للَّ?ٰ?هُ\s*عَ?نْ?هُ?م?ا?|رضی اللہ عنہ|RA|r\.a\.)\s*\)/giu, ' [[SC_RA]] ')
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
@@ -227,7 +226,7 @@ export function sanitizeIslamicHonorifics(text: string, targetLang: ContentLang)
     .replace(/\b(?:PBUH|pbuh)\b/g, labels.pbuh)
     .replace(/\(\s*(?:AS|a\.s\.|alayhis-salam|alayhis salam)\s*\)/gi, labels.as)
     .replace(/\(\s*(?:RA|r\.a\.|radiyallahu 'anhu|radiyallahu anhu)\s*\)/gi, labels.ra)
-    .replace(/\(\s*\(\s*(ﷺ|SWT|AS|RA|علیہ السلام|سبحانہ و تعالیٰ|رضی اللہ عنہ|અ\.સ\.|ર\.અ\.|अ\.स\.|र\.अ\.)\s*\)\s*\)/gu, '($1)');
+    .replace(/\(\s*\(\s*(ﷺ|SWT|AS|RA|علیہ السلام|سبحانہ و تعالیٰ|رضی اللہ عنہ)\s*\)\s*\)/gu, '($1)');
 
   return out;
 }
@@ -921,77 +920,77 @@ export async function translateIslamicBatch(
   return Promise.all(texts.map((t) => translateIslamicText(t, targetLang)));
 }
 
-// ─── Curated & Cached Tag Chip Translator (Never Expose English Slugs in UR/GU) ─
+// ─── Curated & Cached Tag Chip Translator (Never Expose English Slugs in UR) ─
 
-const CURATED_TAG_TRANSLATIONS: Record<string, { ur: string; gu: string }> = {
-  ahzab: { ur: 'غزوۂ احزاب', gu: 'અહઝાબ' },
-  'arab-history': { ur: 'تاریخِ عرب', gu: 'અરબ ઇતિહાસ' },
-  ark: { ur: 'کشتیِ نوح', gu: 'નૂહનું વહાણ' },
-  ascension: { ur: 'معراج النبی ﷺ', gu: 'મેરાજ' },
-  badr: { ur: 'غزوۂ بدر', gu: 'બદ્રની લડાઈ' },
-  battle: { ur: 'غزوہ', gu: 'જંગ' },
-  birth: { ur: 'ولادتِ باسعادت', gu: 'જન્મ' },
-  'birth-miracle': { ur: 'معجزاتی ولادت', gu: 'ચમત્કારિક જન્મ' },
-  'children-of-israel': { ur: 'بنی اسرائیل', gu: 'બની ઇઝરાયેલ' },
-  conquest: { ur: 'فتحِ مکہ', gu: 'ફતેહ' },
-  covenant: { ur: 'عہد و میثاق', gu: 'કરાર' },
-  creation: { ur: 'تخلیقِ کائنات', gu: 'સર્જન' },
-  death: { ur: 'وصالِ مبارک', gu: 'વફાત' },
-  dreams: { ur: 'تعبیرِ خواب', gu: 'સ્વપ્ન' },
-  'early-life': { ur: 'ابتدائی حیات', gu: 'પ્રારંભિક જીવન' },
-  exodus: { ur: 'ہجرتِ بنی اسرائیل', gu: 'હિજરત' },
-  farewell: { ur: 'حجۃ الوداع', gu: 'અંતિમ વિદાય' },
-  'final-days': { ur: 'آخری ایام', gu: 'અંતિમ દિવસો' },
-  fire: { ur: 'آگ کا معجزہ', gu: 'અગ્નિ પરીક્ષા' },
-  'first-prophet': { ur: 'پہلے نبی', gu: 'પ્રથમ પયગંબર' },
-  flood: { ur: 'طوفانِ نوح', gu: 'મહાપૂર' },
-  hijrah: { ur: 'ہجرتِ مدینہ', gu: 'હિજરત' },
-  hudaibiyah: { ur: 'صلحِ حدیبیہ', gu: 'હુદૈબિયા સંધિ' },
-  idolatry: { ur: 'بت پرستی کا رد', gu: 'મૂર્તિપૂજા વિરોધ' },
-  illness: { ur: 'ابتلا و بیماری', gu: 'બીમારીમાં સબ્ર' },
-  justice: { ur: 'عدل و انصاف', gu: 'ન્યાય' },
-  kaaba: { ur: 'خانہ کعبہ', gu: 'કાબા શરીફ' },
-  kingdom: { ur: 'سلطنت و حکمرانی', gu: 'શાસન' },
-  lineage: { ur: 'نسبِ مبارک', gu: 'વંશાવળી' },
-  madinah: { ur: 'مدینہ منورہ', gu: 'મદીના' },
-  makkah: { ur: 'مکہ مکرمہ', gu: 'મક્કા' },
-  migration: { ur: 'ہجرت', gu: 'હિજરત' },
-  military: { ur: 'سرایا و مہمات', gu: 'લશ્કરી અભિયાન' },
-  miracles: { ur: 'معجزات', gu: 'મોઅજેઝા' },
-  monotheism: { ur: 'توحید', gu: 'તૌહીદ' },
-  patience: { ur: 'صبر و استقامت', gu: 'સબ્ર અને ધીરજ' },
-  persecution: { ur: 'مظالم و صبر', gu: 'અત્યાચાર અને ધીરજ' },
-  pharaoh: { ur: 'فرعون', gu: 'ફિરઔન' },
-  pilgrimage: { ur: 'حج و عمرہ', gu: 'હજ' },
-  prayer: { ur: 'نماز و دعا', gu: 'નમાઝ અને દુઆ' },
-  'pre-islam': { ur: 'عہدِ جاہلیت', gu: 'ઇસ્લામ પૂર્વે' },
-  preaching: { ur: 'دعوت و تبلیغ', gu: 'દાઅવત' },
-  prophecy: { ur: 'نبوت', gu: 'પયગંબરી' },
-  repentance: { ur: 'توبہ و استغفار', gu: 'તૌબા' },
-  return: { ur: 'واپسی', gu: 'વાપસી' },
-  revelation: { ur: 'نزولِ وحی', gu: 'વહીનું અવતરણ' },
-  sacrifice: { ur: 'قربانی', gu: 'કુરબાની' },
-  shepherd: { ur: 'گلہ بانی', gu: 'ભરવાડ' },
-  society: { ur: 'اسلامی معاشرہ', gu: 'ઇસ્લામી સમાજ' },
-  taif: { ur: 'سفرِ طائف', gu: 'તાઇફ યાત્રા' },
-  trade: { ur: 'تجارت', gu: 'વેપાર' },
-  treaty: { ur: 'معاہدہ', gu: 'સંધિ' },
-  trial: { ur: 'آزمائش', gu: 'કસોટી' },
-  tribes: { ur: 'قبائلِ عرب', gu: 'કબીલાઓ' },
-  uhud: { ur: 'غزوۂ احد', gu: 'ઉહુદની લડાઈ' },
-  well: { ur: 'کنواں', gu: 'કૂવો' },
-  whale: { ur: 'مچھلی کا واقعہ', gu: 'માછલીની ઘટના' },
-  wisdom: { ur: 'حکمت و دانائی', gu: 'હિકમત' },
-  intentions: { ur: 'نیت', gu: 'નિયત' },
-  actions: { ur: 'اعمال', gu: 'કર્મો' },
-  faith: { ur: 'ایمان', gu: 'ઈમાન' },
-  companions: { ur: 'صحابہ کرام', gu: 'સહાબા' },
-  virtue: { ur: 'فضیلت', gu: 'ફઝીલત' },
-  islam: { ur: 'اسلام', gu: 'ઇસ્લામ' },
-  general: { ur: 'عمومی', gu: 'સામાન્ય' },
-  charity: { ur: 'صدقہ و خیرات', gu: 'સદકો' },
-  knowledge: { ur: 'علم', gu: 'જ્ઞાન' },
-  manners: { ur: 'اخلاق و آداب', gu: 'શિષ્ટાચાર' },
+const CURATED_TAG_TRANSLATIONS: Record<string, { ur: string }> = {
+  ahzab: { ur: 'غزوۂ احزاب' },
+  'arab-history': { ur: 'تاریخِ عرب' },
+  ark: { ur: 'کشتیِ نوح' },
+  ascension: { ur: 'معراج النبی ﷺ' },
+  badr: { ur: 'غزوۂ بدر' },
+  battle: { ur: 'غزوہ' },
+  birth: { ur: 'ولادتِ باسعادت' },
+  'birth-miracle': { ur: 'معجزاتی ولادت' },
+  'children-of-israel': { ur: 'بنی اسرائیل' },
+  conquest: { ur: 'فتحِ مکہ' },
+  covenant: { ur: 'عہد و میثاق' },
+  creation: { ur: 'تخلیقِ کائنات' },
+  death: { ur: 'وصالِ مبارک' },
+  dreams: { ur: 'تعبیرِ خواب' },
+  'early-life': { ur: 'ابتدائی حیات' },
+  exodus: { ur: 'ہجرتِ بنی اسرائیل' },
+  farewell: { ur: 'حجۃ الوداع' },
+  'final-days': { ur: 'آخری ایام' },
+  fire: { ur: 'آگ کا معجزہ' },
+  'first-prophet': { ur: 'پہلے نبی' },
+  flood: { ur: 'طوفانِ نوح' },
+  hijrah: { ur: 'ہجرتِ مدینہ' },
+  hudaibiyah: { ur: 'صلحِ حدیبیہ' },
+  idolatry: { ur: 'بت پرستی کا رد' },
+  illness: { ur: 'ابتلا و بیماری' },
+  justice: { ur: 'عدل و انصاف' },
+  kaaba: { ur: 'خانہ کعبہ' },
+  kingdom: { ur: 'سلطنت و حکمرانی' },
+  lineage: { ur: 'نسبِ مبارک' },
+  madinah: { ur: 'مدینہ منورہ' },
+  makkah: { ur: 'مکہ مکرمہ' },
+  migration: { ur: 'ہجرت' },
+  military: { ur: 'سرایا و مہمات' },
+  miracles: { ur: 'معجزات' },
+  monotheism: { ur: 'توحید' },
+  patience: { ur: 'صبر و استقامت' },
+  persecution: { ur: 'مظالم و صبر' },
+  pharaoh: { ur: 'فرعون' },
+  pilgrimage: { ur: 'حج و عمرہ' },
+  prayer: { ur: 'نماز و دعا' },
+  'pre-islam': { ur: 'عہدِ جاہلیت' },
+  preaching: { ur: 'دعوت و تبلیغ' },
+  prophecy: { ur: 'نبوت' },
+  repentance: { ur: 'توبہ و استغفار' },
+  return: { ur: 'واپسی' },
+  revelation: { ur: 'نزولِ وحی' },
+  sacrifice: { ur: 'قربانی' },
+  shepherd: { ur: 'گلہ بانی' },
+  society: { ur: 'اسلامی معاشرہ' },
+  taif: { ur: 'سفرِ طائف' },
+  trade: { ur: 'تجارت' },
+  treaty: { ur: 'معاہدہ' },
+  trial: { ur: 'آزمائش' },
+  tribes: { ur: 'قبائلِ عرب' },
+  uhud: { ur: 'غزوۂ احد' },
+  well: { ur: 'کنواں' },
+  whale: { ur: 'مچھلی کا واقعہ' },
+  wisdom: { ur: 'حکمت و دانائی' },
+  intentions: { ur: 'نیت' },
+  actions: { ur: 'اعمال' },
+  faith: { ur: 'ایمان' },
+  companions: { ur: 'صحابہ کرام' },
+  virtue: { ur: 'فضیلت' },
+  islam: { ur: 'اسلام' },
+  general: { ur: 'عمومی' },
+  charity: { ur: 'صدقہ و خیرات' },
+  knowledge: { ur: 'علم' },
+  manners: { ur: 'اخلاق و آداب' },
 };
 
 function normalizeTagSlug(tag: string): string {
@@ -1007,7 +1006,7 @@ export function formatEnglishTagLabel(tag: string): string {
 
 /**
  * Synchronous tag lookup for UI chips.
- * In UR/GU/HI, unresolved tags return `null` so the UI renders skeleton chips
+ * In UR, unresolved tags return `null` so the UI renders skeleton chips
  * instead of flashing raw English slugs.
  */
 export function getCachedTagsSync(
@@ -1096,7 +1095,7 @@ export async function translateTagsBatch(
 export function getStoredContentLang(globalLang?: string): ContentLang {
   try {
     const saved = localStorage.getItem(CONTENT_LANG_STORAGE_KEY);
-    if (saved === 'hi') {
+    if (saved === 'gu' || saved === 'hi') {
       try {
         localStorage.setItem(CONTENT_LANG_STORAGE_KEY, 'en');
       } catch {
@@ -1104,14 +1103,14 @@ export function getStoredContentLang(globalLang?: string): ContentLang {
       }
       return 'en';
     }
-    if (saved && (saved === 'en' || saved === 'ur' || saved === 'gu')) {
+    if (saved && (saved === 'en' || saved === 'ur')) {
       return saved;
     }
   } catch {
     // Ignore storage read error
   }
 
-  if (globalLang === 'ur' || globalLang === 'gu') {
+  if (globalLang === 'ur') {
     return globalLang;
   }
   return 'en';
@@ -1122,9 +1121,9 @@ export function useContentLanguage() {
   const [contentLang, setContentLangState] = useState<ContentLang>(() => getStoredContentLang(globalLang));
 
   useEffect(() => {
-    if (globalLang === 'ur' || globalLang === 'gu' || globalLang === 'en') {
+    if (globalLang === 'ur' || globalLang === 'en') {
       const saved = localStorage.getItem(CONTENT_LANG_STORAGE_KEY);
-      if (saved === 'hi') {
+      if (saved === 'gu' || saved === 'hi') {
         try {
           localStorage.setItem(CONTENT_LANG_STORAGE_KEY, 'en');
         } catch {
@@ -1142,8 +1141,8 @@ export function useContentLanguage() {
   useEffect(() => {
     const handleLangChange = (e: Event) => {
       const customEvent = e as CustomEvent<ContentLang | string>;
-      const incoming = customEvent.detail === 'hi' ? 'en' : customEvent.detail;
-      if (incoming && (incoming === 'en' || incoming === 'ur' || incoming === 'gu') && incoming !== contentLang) {
+      const incoming = (customEvent.detail === 'gu' || customEvent.detail === 'hi') ? 'en' : customEvent.detail;
+      if (incoming && (incoming === 'en' || incoming === 'ur') && incoming !== contentLang) {
         setContentLangState(incoming);
       }
     };
@@ -1157,7 +1156,7 @@ export function useContentLanguage() {
   }, [contentLang]);
 
   const setContentLang = useCallback((newLang: ContentLang) => {
-    const safeLang: ContentLang = (newLang === 'ur' || newLang === 'gu') ? newLang : 'en';
+    const safeLang: ContentLang = newLang === 'ur' ? 'ur' : 'en';
     setContentLangState(safeLang);
     try {
       localStorage.setItem(CONTENT_LANG_STORAGE_KEY, safeLang);

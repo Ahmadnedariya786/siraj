@@ -164,7 +164,7 @@ export const extraRadioStations: ExtraRadioStation[] = [
   { id: 21130, nameAr: "تراتيل قصيرة خاشعة ومتميزة", nameEn: "Amazing Short Recitations", url: "https://backup.qurango.net/radio/tarateel", slug: "tarateel", category: 'mosque', img: "" },
 ];
 
-/** ── Station Localizations across 3 Languages ─────────────────── */
+/** ── Station Localizations across 2 Languages (EN / UR) ─────────────────── */
 export interface LocalizedStationStrings {
   title: Record<string, string>;
   subtitle: Record<string, string>;
@@ -176,48 +176,40 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Urdu Quran Translation Radio",
       ur: "ترجمہ قرآنِ مجید — اردو",
-      gu: "કુર્આન શરીફ અનુવાદ",
     },
     subtitle: {
       en: "Qari Abdul Basit • Urdu Translation",
       ur: "قاری عبد الباسط • اردو ترجمہ",
-      gu: "કારી અબ્દુલ બાસિત • અનુવાદ",
     },
   },
   translation_quran_english_basit: {
     title: {
       en: "English Quran Translation Radio",
       ur: "انگریزی ترجمہ قرآنِ کریم",
-      gu: "અંગ્રેજી કુર્આન અનુવાદ રેડિયો",
     },
     subtitle: {
       en: "Clear Verses & Meanings in English",
       ur: "انگریزی مفہوم و تلاوت",
-      gu: "અંગ્રેજી અર્થ સાથે પવિત્ર કુર્આન",
     },
   },
   translation_quran_urdu_sds_shur: {
     title: {
       en: "South Asian Quran Translation",
       ur: "جنوبی ایشیائی ترجمہ قرآن",
-      gu: "દક્ષિણ એશિયાઈ કુર્આન અનુવાદ",
     },
     subtitle: {
       en: "Sheikh Al-Shuraim & Al-Sudais",
       ur: "سعود الشریم و عبدالرحمن السدیس",
-      gu: "પવિત્ર કુર્આન સરળ અર્થ સાથે",
     },
   },
   translation_quran_french: {
     title: {
       en: "French & International Translation",
       ur: "فرانسیسی و بین الاقوامی ترجمہ قرآن",
-      gu: "ફ્રેન્ચ કુર્આન અનુવાદ",
     },
     subtitle: {
       en: "Le Saint Coran traduit en français",
       ur: "فرانسیسی زبان میں کلام الٰہی",
-      gu: "આંતરરાષ્ટ્રીય ફ્રેન્ચ ભાષાંતર",
     },
   },
 
@@ -226,48 +218,40 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Tafsir Al-Tabari Radio",
       ur: "تفسیر طبری — خلاصہ جامع البیان",
-      gu: "તફસીર અલ-તબરી",
     },
     subtitle: {
       en: "Essence of Jami' al-Bayan",
       ur: "امام ابن جریر طبری رحمہ اللہ",
-      gu: "કુર્આન શરીફનો ઊંડો અભ્યાસ",
     },
   },
   mukhtasartafsir: {
     title: {
       en: "Al-Mukhtasar fi Tafsir",
       ur: "المختصر فی تفسیر القرآن الکریم",
-      gu: "અલ-મુખ્તસર ફી તફસીર",
     },
     subtitle: {
       en: "Concise & Authentic Commentary",
       ur: "جامع اور مستند قرآنی تفاسیر",
-      gu: "સરળ અને સચોટ ખુલાસો",
     },
   },
   tafseer: {
     title: {
       en: "Quran Tafseer Radio",
       ur: "درس و تفسیر قرآنِ مجید",
-      gu: "કુર્આન તફસીર દરસ",
     },
     subtitle: {
       en: "Comprehensive Lessons & Reflections",
       ur: "آیاتِ بینات کا فہم و تدبر",
-      gu: "બોધપાઠ અને માર્ગદર્શન",
     },
   },
   gareeb_quran: {
     title: {
       en: "Tafsir Ghareeb Al-Quran",
       ur: "تفسیر غریب القرآن الکریم",
-      gu: "તફસીર ગરીબ અલ-કુર્આન",
     },
     subtitle: {
       en: "Meanings of Uncommon Vocabulary",
       ur: "قرآنی الفاظ و لغات کی تشریح",
-      gu: "વિશિષ્ટ કુર્આની શબ્દોનો અર્થ",
     },
   },
 
@@ -276,48 +260,40 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Riyad as-Salihin Hadith Radio",
       ur: "احادیث ریاض الصالحین",
-      gu: "હદીસ રિયાદુસ સાલિહીન",
     },
     subtitle: {
       en: "Gardens of the Righteous — Imam An-Nawawi",
       ur: "امام نووی رحمہ اللہ کے منتخب فرامین",
-      gu: "ઇમામ નવવીનું ઉત્કૃષ્ટ સંકલન",
     },
   },
   saheh_bokharee: {
     title: {
       en: "Sahih Al-Bukhari Radio",
       ur: "صحیح البخاری شریف",
-      gu: "સહીહ અલ-બુખારી શરીફ",
     },
     subtitle: {
       en: "Most Authentic Prophetic Traditions",
       ur: "اصح الکتب بعد کتاب اللہ",
-      gu: "રસૂલુલ્લાહ ﷺ ના સૌથી પ્રમાણભૂત વચનો",
     },
   },
   saheh_muslim: {
     title: {
       en: "Sahih Muslim Radio",
       ur: "صحیح مسلم شریف",
-      gu: "સહીહ મુસ્લિમ શરીફ",
     },
     subtitle: {
       en: "Authentic Prophetic Narrations",
       ur: "نبی کریم ﷺ کے مبارک فرامین",
-      gu: "હઝરત મુહમ્મદ ﷺ ના મુબારક ફરમાનો",
     },
   },
   alaikhtiarat_alfiqhayh_bin_baz: {
     title: {
       en: "Sunnah & Daily Fiqh Radio",
       ur: "سنت نبوی ﷺ اور فقہی مسائل",
-      gu: "સુન્નત અને રોજીંદા મસાઈલ",
     },
     subtitle: {
       en: "Matters of Worship and Transactions",
       ur: "عبادات اور معاملات کے احکام",
-      gu: "ઇબાદત અને વ્યવહારના નિયમો",
     },
   },
 
@@ -326,36 +302,30 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Surah Al-Baqarah 24/7",
       ur: "سورة البقرة — تلاوتِ متواصل",
-      gu: "સૂરહ અલ-બકરહ ૨૪/૭",
     },
     subtitle: {
       en: "Continuous Protection & Barakah",
       ur: "برکت و حفاظت • نامور قراء کی تلاوت",
-      gu: "બરકત અને શૈતાની અસરોથી રક્ષણ",
     },
   },
   Surah_Al_Mulk: {
     title: {
       en: "Surah Al-Mulk Night Recitations",
       ur: "سورة الملك — نجات دہندہ",
-      gu: "સૂરહ અલ-મુલ્ક રાત્રિ તિલાવત",
     },
     subtitle: {
       en: "Savior from the Punishment of the Grave",
       ur: "عذابِ قبر سے حفاظت کی نبوی سنت",
-      gu: "કબરના અઝાબથી બચાવનાર સૂરત",
     },
   },
   salma: {
     title: {
       en: "Ayat Al-Sakina — Verses of Serenity",
       ur: "آیاتِ سکینہ و اطمینانِ قلب",
-      gu: "આયાતે સકીના — દિલની શાંતિ",
     },
     subtitle: {
       en: "Deep Tranquility & Calming Verses",
       ur: "تلاوتِ خاشعہ • دلوں کا سکون اور راحت",
-      gu: "હૃદયને શાંતિ આપતી પવિત્ર આયતો",
     },
   },
 
@@ -364,48 +334,40 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Morning Remembrance — Adhkar Al-Sabah",
       ur: "مسنون اذکارِ صبح",
-      gu: "સવારના મસ્નૂન અઝકાર",
     },
     subtitle: {
       en: "Prophetic Fortification for Daybreak",
       ur: "صبح کی برکت اور دن بھر کی حفاظت",
-      gu: "આખા દિવસની બરકત અને સુરક્ષા",
     },
   },
   athkar_masa: {
     title: {
       en: "Evening Remembrance — Adhkar Al-Masa'",
       ur: "مسنون اذکارِ شام",
-      gu: "સાંજના મસ્નૂન અઝકાર",
     },
     subtitle: {
       en: "Evening Shield & Peaceful Night Duas",
       ur: "شام کی پناہ اور رات کا تحفظ",
-      gu: "રાત્રિની સુરક્ષા અને શાંતિ",
     },
   },
   roqiah: {
     title: {
       en: "Ruqyah Ash-Shar'iyyah 24/7",
       ur: "الرقیۃ الشرعیۃ — شفائے کامل",
-      gu: "રૂક્યા શરીફ — રોગનિવારણ",
     },
     subtitle: {
       en: "Divine Healing & Spiritual Shield",
       ur: "نظرِ بد اور ہر شر سے قرآنی دم",
-      gu: "બુરી નજર અને તકલીફોથી સુરક્ષા",
     },
   },
   eid: {
     title: {
       en: "Eid & Hajj Takbeerat",
       ur: "تکبیراتِ عید و حج مبارک",
-      gu: "ઈદ અને હજની તકબીરાત",
     },
     subtitle: {
       en: "Allahu Akbar — Sacred Chants",
       ur: "اللہ اکبر وللہ الحمد کے نغمات",
-      gu: "અલ્લાહુ અકબરના મુબારક તરાના",
     },
   },
 
@@ -414,48 +376,40 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "In the Shadows of the Prophet's ﷺ Seerah",
       ur: "فی ظلال السیرۃ النبویۃ ﷺ",
-      gu: "પયગંબર ﷺ ની પવિત્ર સીરત",
     },
     subtitle: {
       en: "400 Episodes of the Blessed Life",
       ur: "۴۰۰ اقساط پر محیط حیاتِ طیبہ",
-      gu: "૪૦૦ એપિસોડમાં મુબારક જીવનચરિત્ર",
     },
   },
   alanbiya: {
     title: {
       en: "Stories of the Prophets — Qasas Al-Anbiya",
       ur: "قصص الانبیاء علیہم السلام",
-      gu: "અંબિયા અ.સ. ના પ્રેરણાદાયી કિસ્સા",
     },
     subtitle: {
       en: "Lessons from Adam to Muhammad ﷺ",
       ur: "آدم علیہ السلام سے خاتم النبیین ﷺ تک",
-      gu: "આદમ અ.સ. થી હઝરત મુહમ્મદ ﷺ સુધી",
     },
   },
   sahabah: {
     title: {
       en: "Lives of the Sahabah & Tabi'een",
       ur: "حیاتِ صحابہ و تابعین کرام",
-      gu: "સહાબા અને તાબિઈન (રદિ.) નું જીવન",
     },
     subtitle: {
       en: "The Radiant Generation of Faith",
       ur: "ایمان اور استقامت کے درخشاں مینار",
-      gu: "ઈમાન અને બલિદાનની અનોખી મિસાલ",
     },
   },
   almukhtasar_fi_alsiyra: {
     title: {
       en: "The Abridged Seerah Nabawiyyah",
       ur: "المختصر فی السیرۃ النبویۃ",
-      gu: "સંક્ષિપ્ત પયગંબર સીરત",
     },
     subtitle: {
       en: "Milestones of the Messenger of Allah ﷺ",
       ur: "رسول اللہ ﷺ کی سیرت کے روشن سنگِ میل",
-      gu: "અલ્લાહના રસૂલ ﷺ ના મુખ્ય સંસ્મરણો",
     },
   },
 
@@ -464,36 +418,30 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "Main Quran Radio Mix 24/7",
       ur: "الإذاعۃ العامۃ — مرکزی ریڈیو مکس",
-      gu: "મુખ્ય કુર્આન રેડિયો મિક્સ",
     },
     subtitle: {
       en: "Continuous Diverse Recitations",
       ur: "عالمِ اسلام کے نامور قراء کی تلاوت",
-      gu: "વિવિધ જાણીતા કારીઓની સતત તિલાવત",
     },
   },
   tarateel: {
     title: {
       en: "Amazing Short Recitations",
       ur: "تراتیل قصیرۃ خاشعۃ",
-      gu: "શ્રેષ્ઠ ટૂંકી તિલાવત",
     },
     subtitle: {
       en: "Soul-Stirring Verses and Melodies",
       ur: "دل نشین اور منتخب قرآنی تلاوتیں",
-      gu: "દિલને સ્પર્શતી મધુર આયતો",
     },
   },
   misr: {
     title: {
       en: "Cairo & Haramain Holy Quran Radio",
       ur: "إذاعۃ القرآن الکریم — قاہرہ و حرمین",
-      gu: "કાહિરા અને હરમૈન રેડિયો",
     },
     subtitle: {
       en: "Timeless Golden Era Broadcasts",
       ur: "سنہری دور کی لازوال اور خاشع تلاوتیں",
-      gu: "ઐતિહાસિક અને પ્રખ્યાત અવાજો",
     },
   },
 
@@ -502,34 +450,30 @@ export const STATION_LOCALIZATIONS: Record<string, LocalizedStationStrings> = {
     title: {
       en: "General Fatwa Radio (Dar Al-Ifta)",
       ur: "إذاعۃ الفتاویٰ العامۃ",
-      gu: "જનરલ ફતવા રેડિયો",
     },
     subtitle: {
       en: "Authoritative Answers to Islamic Questions",
       ur: "دار الافتاء • شرعی مسائل کے مدلل جوابات",
-      gu: "શરઈ પ્રશ્નોના આધારભૂત જવાબો",
     },
   },
   ramadan: {
     title: {
       en: "Virtues & Fiqh of Ramadan",
       ur: "احکام و فضائلِ رمضان و طاعات",
-      gu: "રમઝાન અને ઇબાદતના મસાઈલ",
     },
     subtitle: {
       en: "Rulings on Fasting, Charity & Prayers",
       ur: "روزہ، تراویح، زکوٰۃ اور اعتکاف کے مسائل",
-      gu: "રોઝા, ઝકાત અને તરાવીહના અહકામ",
     },
   },
 };
 
-/** Get localized title and subtitle for any radio station in 4 languages */
+/** Get localized title and subtitle for any radio station in English or Urdu */
 export function getLocalizedStation(
   station: { id: number; name: string; nameEn?: string; url?: string; slug?: string; category?: RadioCategory },
   lang: string
 ): { title: string; subtitle: string } {
-  const effectiveLang = (['en', 'ur', 'gu'].includes(lang) ? lang : 'en');
+  const effectiveLang = (['en', 'ur'].includes(lang) ? lang : 'en');
 
   // Match by slug or URL segment
   const urlSlug = (station.url || '').split('/').filter(Boolean).pop()?.replace(/[-]/g, '_') || '';
@@ -562,12 +506,6 @@ export function getLocalizedStation(
       return {
         title: cleanAr,
         subtitle: 'اسلامی ریڈیو • تلاوتِ کلامِ پاک',
-      };
-    }
-    if (effectiveLang === 'gu') {
-      return {
-        title: cleanEn || cleanAr,
-        subtitle: 'ઇસ્લામિક રેડિયો • પવિત્ર તિલાવત',
       };
     }
     return {

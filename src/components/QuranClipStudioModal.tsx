@@ -94,7 +94,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
   const [aspectRatio, setAspectRatio] = useState<AspectRatioType>('9:16');
   const [sceneId, setSceneId] = useState<SceneId>('auto-meaning');
   const [withTashkeel, setWithTashkeel] = useState<boolean>(true);
-  const [subtitleLang, setSubtitleLang] = useState<'none' | 'en' | 'ur' | 'gu'>('en');
+  const [subtitleLang, setSubtitleLang] = useState<'none' | 'en' | 'ur'>('en');
   const [audioMastering, setAudioMastering] = useState<'haramain' | 'pure'>('haramain');
   const [autoSaveToGallery, setAutoSaveToGallery] = useState<boolean>(() => {
     try {
@@ -234,9 +234,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
         // Check if full offline translation pack exists from AyahStudySheet
         if (subtitleLang !== 'none' && !transMap[subtitleLang]) {
           const offlinePackKey =
-            subtitleLang === 'gu'
-              ? `noor_offline_trans_gu.omari_${surahNumber}`
-              : subtitleLang === 'ur'
+            subtitleLang === 'ur'
               ? `noor_offline_trans_ur.jalandhry_${surahNumber}`
               : `noor_offline_trans_en.sahih_${surahNumber}`;
           try {
@@ -261,15 +259,10 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
         // Fetch missing online
         try {
           const alquranUrl = `https://api.alquran.cloud/v1/ayah/${surahNumber}:${a}/editions/quran-uthmani,en.sahih,ur.jalandhry`;
-          const gujaratiUrl = `https://quranenc.com/api/v1/translation/aya/gujarati_omari/${surahNumber}/${a}`;
+          const alRes = await fetch(alquranUrl, { signal: AbortSignal.timeout(4000) });
 
-          const [alRes, guRes] = await Promise.allSettled([
-            fetch(alquranUrl, { signal: AbortSignal.timeout(4000) }),
-            fetch(gujaratiUrl, { signal: AbortSignal.timeout(4000) }),
-          ]);
-
-          if (alRes.status === 'fulfilled' && alRes.value.ok) {
-            const data = await alRes.value.json();
+          if (alRes.ok) {
+            const data = await alRes.json();
             if (data?.data && Array.isArray(data.data)) {
               data.data.forEach((item: { edition?: { identifier?: string }; text?: string }) => {
                 const id = item?.edition?.identifier;
@@ -277,36 +270,6 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
                 else if (id === 'en.sahih' && item.text) transMap.en = item.text;
                 else if (id === 'ur.jalandhry' && item.text) transMap.ur = item.text;
               });
-            }
-          }
-
-          if (guRes.status === 'fulfilled' && guRes.value.ok) {
-            try {
-              const guData = await guRes.value.json();
-              const rawGu = guData?.result?.translation || '';
-              const cleanGu = rawGu.replace(/^[૦-૯0-9]+\.\s*/, '').trim();
-              if (cleanGu) transMap.gu = cleanGu;
-            } catch {
-              // Handled gujarati parse
-            }
-          }
-
-          // Gujarati CDN fallback if QuranEnc fails
-          if (subtitleLang === 'gu' && !transMap.gu) {
-            try {
-              const cdnRes = await fetch(
-                `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/guj-rabila/chapters/${surahNumber}.json`,
-                { signal: AbortSignal.timeout(3000) }
-              );
-              if (cdnRes.ok) {
-                const cdnData = await cdnRes.json();
-                const v = cdnData?.chapter?.find((item: { verse: number; text: string }) => item.verse === a);
-                if (v?.text) {
-                  transMap.gu = v.text.replace(/^[૦-૯0-9]+\.\s*/, '').trim();
-                }
-              }
-            } catch {
-              // Safe CDN catch
             }
           }
 
@@ -1410,17 +1373,16 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
                 <span className="font-semibold text-[var(--text-secondary)]">Subtitles:</span>
                 {isLoadingVerses && subtitleLang !== 'none' && !versesData[fromAyah]?.translations?.[subtitleLang] && (
                   <span className="text-[10px] text-[var(--accent-text)] animate-pulse">
-                    Loading {subtitleLang === 'gu' ? 'Gujarati' : subtitleLang === 'ur' ? 'Urdu' : 'English'}...
+                    Loading {subtitleLang === 'ur' ? 'Urdu' : 'English'}...
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5">
                 {(
                   [
                     { id: 'none', label: 'Arabic' },
                     { id: 'en', label: 'English' },
                     { id: 'ur', label: 'Urdu' },
-                    { id: 'gu', label: 'Gujarati' },
                   ] as const
                 ).map((sub) => (
                   <button

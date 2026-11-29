@@ -106,10 +106,14 @@ function getCurrentTimeString(): string {
 
 function getCurrentLocale(): string {
   const stored = i18n.language || localStorage.getItem('i18nextLng');
-  if (stored) return stored.split('-')[0];
-  return (typeof navigator !== 'undefined'
+  if (stored) {
+    const code = stored.split('-')[0];
+    return code === 'gu' || code === 'hi' ? 'en' : code;
+  }
+  const nav = (typeof navigator !== 'undefined'
     ? (navigator.language || 'en')
     : 'en').split('-')[0];
+  return nav === 'gu' || nav === 'hi' ? 'en' : nav;
 }
 
 // ─────────────────────────────────────────────────────────

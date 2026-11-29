@@ -106,6 +106,10 @@ export function computeNextDaily2000Trigger(now: Date = new Date()): Date {
 function readActiveLanguage(): LanguageCode {
   try {
     const raw = window.localStorage.getItem('app-language');
+    if (raw === 'gu' || raw === 'hi') {
+      window.localStorage.setItem('app-language', 'en');
+      return 'en';
+    }
     if (raw) return raw as LanguageCode;
   } catch (err) {
     console.warn('[sajdah-reminder] read language warning:', err);

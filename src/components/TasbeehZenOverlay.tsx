@@ -36,7 +36,7 @@ interface TasbeehZenOverlayProps {
 }
 
 const ZEN_UI_COPY: Record<
-  "en" | "ur" | "gu",
+  "en" | "ur",
   { tapHint: string; infinite: string; setPrefix: string; nextPrefix: string }
 > = {
   en: {
@@ -50,12 +50,6 @@ const ZEN_UI_COPY: Record<
     infinite: "لامحدود",
     setPrefix: "سیٹ",
     nextPrefix: "اگلا",
-  },
-  gu: {
-    tapHint: "ગણવા માટે ગમે ત્યાં ટૅપ કરો",
-    infinite: "અનંત",
-    setPrefix: "સેટ",
-    nextPrefix: "આગળ",
   },
 };
 
@@ -93,8 +87,7 @@ export function TasbeehZenOverlay({
   const rippleIdRef = useRef<number>(0);
   const rippleTimersRef = useRef<number[]>([]);
 
-  const langKey: "en" | "ur" | "gu" =
-    language === "ur" || language === "gu" ? language : "en";
+  const langKey: "en" | "ur" = language === "ur" ? "ur" : "en";
   const isUrdu = langKey === "ur";
   const copy = ZEN_UI_COPY[langKey];
 

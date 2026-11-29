@@ -90,7 +90,7 @@ interface RemediesI18n {
   moodDescs: Record<string, string>;
 }
 
-const REMEDIES_I18N: Record<"en" | "ur" | "gu", RemediesI18n> = {
+const REMEDIES_I18N: Record<"en" | "ur", RemediesI18n> = {
   en: {
     title: "Islamic Wellness & Remedies",
     howFeeling: "How are you feeling?",
@@ -195,65 +195,12 @@ const REMEDIES_I18N: Record<"en" | "ur" | "gu", RemediesI18n> = {
       motivated: "حوصلہ اور استقامت",
     },
   },
-  gu: {
-    title: "ઇસ્લામિક ઉપચાર અને સુખાકારી",
-    howFeeling: "તમે કેવું અનુભવી રહ્યા છો?",
-    selectMoodDesc: "કુરાન અને સુન્નતમાંથી માર્ગદર્શન મેળવવા માટે તમારો મૂડ પસંદ કરો.",
-    searchPlaceholder: "મૂડ અથવા ઉપાયો શોધો...",
-    allTab: "બધા",
-    surahTab: "સૂરા",
-    ayahTab: "આયત",
-    duaTab: "દુઆ",
-    hadithTab: "હદીસ",
-    dhikrTab: "ઝિક્ર",
-    playSurah: "સૂરા ચલાવો",
-    copy: "કૉપિ",
-    copied: "કૉપિ થઈ ગયું!",
-    next: "આગળ",
-    chooseDifferentMood: "બીજો મૂડ પસંદ કરો",
-    todaysRemedy: "આજનો ઉપાય",
-    remedyCompleteToast: "દૈનિક ઉપાય પૂર્ણ! +25 XP",
-    copiedToast: "ક્લિપબોર્ડ પર કૉપિ થઈ ગયું",
-    savedFavoriteToast: "મનપસંદમાં સાચવ્યું",
-    removedFavoriteToast: "મનપસંદમાંથી હટાવ્યું",
-    saved: "સાચવેલા",
-    noMoodsMatch: "તમારી શોધ સાથે કોઈ મૂડ મેળ ખાતો નથી.",
-    moods: {
-      anxious: "ચિંતિત",
-      sad: "ઉદાસ",
-      happy: "ખુશ",
-      lost: "દિશાહીન",
-      grateful: "આભારી",
-      tired: "થાકેલું",
-      stressed: "તણાવગ્રસ્ત",
-      angry: "ગુસ્સામાં",
-      confused: "મૂંઝવણમાં",
-      lonely: "એકલવાયું",
-      sick: "બીમાર",
-      motivated: "પ્રેરિત",
-    },
-    moodDescs: {
-      anxious: "શાંતિ અને દિલાસો",
-      sad: "આશ્વાસન અને આશા",
-      happy: "આભાર અને આનંદ",
-      lost: "માર્ગદર્શન અને દિશા",
-      grateful: "કૃતજ્ઞતાનો ભાવ",
-      tired: "શક્તિ અને ઊર્જા",
-      stressed: "તણાવમાંથી રાહત",
-      angry: "ધૈર્ય અને માફી",
-      confused: "સ્પષ્ટતા અને સમજણ",
-      lonely: "નિકટતા અને સાથ",
-      sick: "શિફા અને આરોગ્ય",
-      motivated: "પ્રેરણા અને ઉત્સાહ",
-    },
-  },
 };
 
 export default function IslamicRemedies() {
   const navigate = useNavigate();
   const { contentLang, isRtl } = useContentLanguage();
-  const langKey: "en" | "ur" | "gu" =
-    contentLang === "ur" || contentLang === "gu" ? contentLang : "en";
+  const langKey: "en" | "ur" = contentLang === "ur" ? "ur" : "en";
   const isUrdu = langKey === "ur";
   const strings = REMEDIES_I18N[langKey];
 
@@ -679,7 +626,7 @@ export default function IslamicRemedies() {
           paddingBottom: "calc(28px + env(safe-area-inset-bottom, 0px) + var(--player-inset, 0px))",
         }}
       >
-        {/* 3-Column Equal Language Selector Bar (EN / اردو / ગુજરાતી) */}
+        {/* 2-Column Equal Language Selector Bar (EN / اردو) */}
         <ContentLanguageBar fullWidth />
 
         {/* Today's Remedy Card */}

@@ -61,10 +61,6 @@ const LIVE_PREVIEW_SAMPLE: Record<ContentLang, { arabic: string; body: string }>
     arabic: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ',
     body: 'اعمال کا دارومدار نیتوں پر ہے، اور اللہ (سبحانہ و تعالیٰ) اخلاصِ نیت کے مطابق اجر عطا فرماتا ہے۔',
   },
-  gu: {
-    arabic: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ',
-    body: 'અમલોનો આધાર નિયત પર છે, અને Allah (SWT) નિખાલસ નિયત મુજબ બદલો આપે છે.',
-  },
 };
 
 export function AaReaderControlsButton({ className = '' }: { className?: string }) {
@@ -176,7 +172,7 @@ export function AaReaderControlsButton({ className = '' }: { className?: string 
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                   Reading Language
                 </label>
-                <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]">
                   {CONTENT_LANGUAGES.map((opt) => {
                     const active = contentLang === opt.code;
                     return (

@@ -73,7 +73,7 @@ async function persistLanguage(lang: LanguageCode) {
 async function loadSavedLanguageCode(): Promise<LanguageCode | null> {
   try {
     const localSaved = localStorage.getItem(PREF_KEY);
-    if (localSaved === 'hi') {
+    if (localSaved === 'gu' || localSaved === 'hi') {
       await persistLanguage('en');
       return 'en';
     }
@@ -81,7 +81,7 @@ async function loadSavedLanguageCode(): Promise<LanguageCode | null> {
       return localSaved as LanguageCode;
     }
     const { value } = await Preferences.get({ key: PREF_KEY });
-    if (value === 'hi') {
+    if (value === 'gu' || value === 'hi') {
       await persistLanguage('en');
       return 'en';
     }
@@ -152,7 +152,7 @@ export function LanguageProvider({ children }: LanguageProviderProps) {
   const [language, setLanguageState] = useState<LanguageCode>(() => {
     try {
       const saved = localStorage.getItem(PREF_KEY);
-      if (saved === 'hi') {
+      if (saved === 'gu' || saved === 'hi') {
         localStorage.setItem(PREF_KEY, 'en');
         return 'en';
       }
