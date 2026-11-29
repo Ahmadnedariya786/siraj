@@ -23,7 +23,9 @@ export interface PrayerEntry {
 export interface DayPrayerSchedule {
   dateKey: string;                 // "2026-11-24"
   hijriDate: string;               // "9 Jumādā II 1448"
-  gregorianDate: string;           // "Tue, 24 Nov"
+  hijriLatin?: string;             // "18 Jumādā II 1448"
+  hijriArabic?: string;            // "18 جمادى الثانية ١٤٤٨"
+  gregorianDate: string;           // "Sun, Nov 29"
   prayers: PrayerEntry[];          // exactly 6 entries for this day
   fajrEndFormatted?: string;
   dhuhrEndFormatted?: string;
@@ -45,7 +47,9 @@ export interface PrayerPayload {
   prayers: PrayerEntry[];          // exactly 6 entries
   nextPrayerIndex: number;         // 0..5
   hijriDate: string;               // "5 Rajab 1447"
-  gregorianDate: string;           // "4 July 2026"
+  hijriLatin?: string;             // "18 Jumādā II 1448"
+  hijriArabic?: string;            // "18 جمادى الثانية ١٤٤٨"
+  gregorianDate: string;           // "Sun, Nov 29"
   locationLabel: string;           // "Karachi, Pakistan"
   madhab: 'HANAFI' | 'SHAFI';
   calculationMethod: string;       // 'KARACHI' | 'MWL' | 'ISNA' | ...
@@ -84,6 +88,7 @@ export interface PrayerPayload {
   showCity?: boolean;
   showCountdown?: boolean;
   showStrip?: boolean;
+  hijriScript?: 'arabic' | 'latin';
 }
 
 export interface AyahContent {

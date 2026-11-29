@@ -41,7 +41,7 @@ object WidgetPrefs {
     // ─────────── Prayer ───────────
 
     fun savePrayerPayload(context: Context, payload: PrayerPayload) {
-        privatePrefs(context).edit {
+        privatePrefs(context).edit(commit = true) {
             putString(KEY_PRAYER_PAYLOAD, payload.toJson().toString())
             putLong(KEY_LAST_PRAYER_SYNC, System.currentTimeMillis())
         }
@@ -58,7 +58,7 @@ object WidgetPrefs {
     // ─────────── Widget Customizer Style ───────────
 
     fun saveWidgetStyleConfig(context: Context, jsonConfig: String) {
-        privatePrefs(context).edit {
+        privatePrefs(context).edit(commit = true) {
             putString(KEY_WIDGET_STYLE_CONFIG, jsonConfig)
         }
     }

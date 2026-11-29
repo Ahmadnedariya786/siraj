@@ -34,11 +34,14 @@ import { usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useIslamicCalendar } from '@/hooks/useIslamicCalendar';
 import { loadStoredLocation } from '@/lib/location-state';
 import { computeFullPrayerSchedule, getCalculationMethod } from '@/lib/prayer-times';
+import { evaluateMakruhState } from '@/lib/makruh-times';
 import { getMadhab, get24HourTime } from '@/lib/storage';
-import { WidgetService } from '@/lib/widget-service';
+import { WidgetService, getUnifiedWidgetHijri } from '@/lib/widget-service';
+import { getStoredHijriOffset } from '@/lib/hijri-date';
 import {
   type WidgetStyleConfig,
   type WidgetSurfaceStyle,
+  type WidgetHijriScript,
   ACCENT_PRESETS,
   loadWidgetStyleConfig,
   saveWidgetStyleConfig,
@@ -49,30 +52,66 @@ import {
 } from '@/lib/widget-customizer';
 import { getLocalizedPrayerName } from '@/lib/home-prayer-i18n';
 
+const LUMINOUS_ACTIVE_SWATCH_MAP: Record<
+  string,
+  { pillBg: string; ink: string; dot: string }
+> = {
+  white: { pillBg: '#F8FAFC', ink: '#090D16', dot: '#0F172A' },
+  parchment: { pillBg: '#FDF6E2', ink: '#140F08', dot: '#A87C32' },
+  mint: { pillBg: '#ECFDF5', ink: '#06281E', dot: '#059669' },
+  sapphire: { pillBg: '#F0F9FF', ink: '#082032', dot: '#0284C7' },
+  rose: { pillBg: '#FFF1F2', ink: '#2A0812', dot: '#E11D48' },
+  ivory: { pillBg: '#FDF8EB', ink: '#0B101B', dot: '#B48914' },
+};
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '').trim();
+  if (clean.length !== 6) return `rgba(11, 16, 27, ${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if ([r, g, b].some((v) => Number.isNaN(v))) return `rgba(11, 16, 27, ${alpha})`;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function formatChronometerText(remainingMs: number): string {
+  const totalSec = Math.max(0, Math.floor(remainingMs / 1000));
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
 export const WidgetSettings: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { language } = useLanguage();
   const strings = useMemo(() => getWidgetCustomizerI18n(language), [language]);
-  const { hijriDate } = useIslamicCalendar();
+  useIslamicCalendar();
+  const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
 
-  const formattedHijriDate = useMemo(() => {
-    if (!hijriDate || !hijriDate.trim()) return '9 Jumādā II 1448';
-    const clean = hijriDate.trim()
-      .replace(/Jumādā\s+(al-)?ūlā/gi, 'Jumādā I')
-      .replace(/Jumādā\s+(al-)?Ākhirah/gi, 'Jumādā II')
-      .replace(/Rabīʿ\s+(al-)?Awwal/gi, 'Rabīʿ I')
-      .replace(/Rabīʿ\s+(al-)?Thānī/gi, 'Rabīʿ II')
-      .replace(/al-ola/gi, 'I')
-      .replace(/al-ōlā/gi, 'I')
-      .replace(/\s*AH$/i, '')
-      .replace(/\s*هـ$/, '')
-      .trim();
-    return clean || '9 Jumādā II 1448';
-  }, [hijriDate]);
+  useEffect(() => {
+    const syncOffset = () => setHijriOffset(getStoredHijriOffset());
+    window.addEventListener('hijri-date-offset-changed', syncOffset);
+    window.addEventListener('storage', syncOffset);
+    return () => {
+      window.removeEventListener('hijri-date-offset-changed', syncOffset);
+      window.removeEventListener('storage', syncOffset);
+    };
+  }, []);
+
+  const hijriPair = useMemo(
+    () => getUnifiedWidgetHijri(new Date(nowTick), hijriOffset),
+    // Recompute only when day or offset changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hijriOffset, new Date(nowTick).toDateString()]
+  );
 
   const { location } = usePrayerTimes();
   const [config, setConfig] = useState<WidgetStyleConfig>(() => loadWidgetStyleConfig());
+  const formattedHijriDate = (config.hijriScript ?? 'arabic') === 'latin' ? hijriPair.hijriLatin : hijriPair.hijriArabic;
   const [liveClockTime, setLiveClockTime] = useState<string>('04:17');
   const [syncedRecently, setSyncedRecently] = useState(false);
   const [pinningType, setPinningType] = useState<string | null>(null);
@@ -80,10 +119,11 @@ export const WidgetSettings: React.FC = () => {
   // Live 3-Style Interactive Preview Switcher Tab state
   const [previewTab, setPreviewTab] = useState<'next_prayer' | 'circular_clock' | 'compact_strip'>('next_prayer');
 
-  // Live TextClock simulator for preview
+  // Live TextClock & Chronometer countdown simulator for preview
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
+      setNowTick(now.getTime());
       const is24h = get24HourTime();
       if (is24h) {
         const hours = String(now.getHours()).padStart(2, '0');
@@ -100,17 +140,19 @@ export const WidgetSettings: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Location resolution: hook -> localStorage -> Vadgam/Chhapi, India
+  // Authoritative location resolution: latest stored location-storage -> hook -> Chhāpi, India
   const activeLocation = useMemo(() => {
+    const stored = loadStoredLocation();
+    if (stored && stored.locationName) return stored;
     if (location && location.locationName) return location;
-    return loadStoredLocation();
+    return stored;
   }, [location]);
 
   const displayCity = useMemo(() => {
     if (activeLocation?.locationName && activeLocation.locationName.trim()) {
       return activeLocation.locationName.trim();
     }
-    return 'Vadgām, India';
+    return 'Chhāpi, India';
   }, [activeLocation]);
 
   const lat = activeLocation?.latitude ?? 24.034072;
@@ -167,31 +209,76 @@ export const WidgetSettings: React.FC = () => {
     };
   }, [fullSchedule, language]);
 
-  // 6-Prayer Slots for both Next Prayer Bottom Strip and Compact 6-Prayer Widget
-  const prayerStripTimes = useMemo(() => {
+  // 6-Prayer Slots for both Next Prayer Bottom Strip and Flagship 6-Prayer Strip Widget
+  const prayerStripMeta = useMemo(() => {
+    const now = new Date(nowTick);
+    const nowMs = now.getTime();
+    const is24h = get24HourTime();
     const fard = fullSchedule.fardPrayers;
     const fajr = fard.find((p) => p.id === 'fajr');
     const dhuhr = fard.find((p) => p.id === 'dhuhr');
     const asr = fard.find((p) => p.id === 'asr');
     const maghrib = fard.find((p) => p.id === 'maghrib');
     const isha = fard.find((p) => p.id === 'isha');
-    const isFriday = new Date().getDay() === 5;
-    return [
-      { id: 'fajr', label: 'FAJR', name: getLocalizedPrayerName('fajr', language), time: fajr?.startTimeFormatted || '--:--', active: nextPrayerData.rawName === 'fajr' },
-      { id: 'sunrise', label: 'RISE', name: 'Sunrise', time: fullSchedule.sunriseFormatted || '--:--', active: false },
-      { id: 'dhuhr', label: isFriday ? 'JUMA' : 'DHUHR', name: isFriday ? "Jumu'ah" : getLocalizedPrayerName('dhuhr', language), time: dhuhr?.startTimeFormatted || '--:--', active: nextPrayerData.rawName === 'dhuhr' },
-      { id: 'asr', label: 'ASR', name: getLocalizedPrayerName('asr', language), time: asr?.startTimeFormatted || '--:--', active: nextPrayerData.rawName === 'asr' },
-      { id: 'maghrib', label: 'MAGH', name: getLocalizedPrayerName('maghrib', language), time: maghrib?.startTimeFormatted || '--:--', active: nextPrayerData.rawName === 'maghrib' },
-      { id: 'isha', label: 'ISHA', name: getLocalizedPrayerName('isha', language), time: isha?.startTimeFormatted || '--:--', active: nextPrayerData.rawName === 'isha' },
+    const isFriday = now.getDay() === 5;
+
+    const rawSlots = [
+      { id: 'fajr', label: 'FAJR', titleCase: 'Fajr', name: getLocalizedPrayerName('fajr', language), time: fajr?.startTimeFormatted || '--:--', epochMs: fajr?.startTime.getTime() ?? nowMs },
+      { id: 'sunrise', label: 'RISE', titleCase: 'Sunrise', name: 'Sunrise', time: fullSchedule.sunriseFormatted || '--:--', epochMs: fullSchedule.sunrise.getTime() },
+      { id: 'dhuhr', label: isFriday ? 'JUMA' : 'DHUHR', titleCase: isFriday ? 'Juma' : 'Dhuhr', name: isFriday ? "Jumu'ah" : getLocalizedPrayerName('dhuhr', language), time: dhuhr?.startTimeFormatted || '--:--', epochMs: dhuhr?.startTime.getTime() ?? nowMs },
+      { id: 'asr', label: 'ASR', titleCase: 'Asr', name: getLocalizedPrayerName('asr', language), time: asr?.startTimeFormatted || '--:--', epochMs: asr?.startTime.getTime() ?? nowMs },
+      { id: 'maghrib', label: 'MAGH', titleCase: 'Maghrib', name: getLocalizedPrayerName('maghrib', language), time: maghrib?.startTimeFormatted || '--:--', epochMs: maghrib?.startTime.getTime() ?? nowMs },
+      { id: 'isha', label: 'ISHA', titleCase: 'Isha', name: getLocalizedPrayerName('isha', language), time: isha?.startTimeFormatted || '--:--', epochMs: isha?.startTime.getTime() ?? nowMs },
     ];
-  }, [fullSchedule, language, nextPrayerData.rawName]);
+
+    const nextIdx = rawSlots.findIndex((s) => s.epochMs > nowMs);
+    const resolvedIdx = nextIdx === -1 ? 0 : nextIdx;
+    const targetSlot = rawSlots[resolvedIdx];
+    const targetMs = nextIdx === -1 ? targetSlot.epochMs + 86_400_000 : targetSlot.epochMs;
+    const prevSlot = rawSlots[resolvedIdx > 0 ? resolvedIdx - 1 : rawSlots.length - 1];
+    const prevMs = resolvedIdx > 0 ? prevSlot.epochMs : prevSlot.epochMs - 86_400_000;
+    const windowMs = targetMs - prevMs;
+    const progressPct = windowMs > 0 ? Math.min(100, Math.max(4, Math.round(((nowMs - prevMs) / windowMs) * 100))) : 50;
+
+    const makruhState = evaluateMakruhState(fullSchedule, now, is24h ? '24h' : '12h');
+    const activeMakruhId = makruhState.isMakruh ? makruhState.currentWindow?.id : null;
+
+    const slots = rawSlots.map((slot, idx) => {
+      const isTarget = idx === resolvedIdx;
+      const isMakruh =
+        (slot.id === 'sunrise' && activeMakruhId === 'tulu') ||
+        (slot.id === 'dhuhr' && activeMakruhId === 'zawal') ||
+        (slot.id === 'maghrib' && activeMakruhId === 'ghurub');
+      const isPassed = slot.epochMs <= nowMs && !isTarget && !isMakruh;
+      return {
+        ...slot,
+        active: nextPrayerData.rawName === slot.id,
+        stripTarget: isTarget,
+        isMakruh,
+        isPassed,
+      };
+    });
+
+    return {
+      slots,
+      countdownText: formatChronometerText(targetMs - nowMs),
+      progressPct,
+      isAnyMakruh: Boolean(activeMakruhId),
+      gregorianShort: now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+    };
+  }, [fullSchedule, language, nextPrayerData.rawName, nowTick]);
+
+  const prayerStripTimes = prayerStripMeta.slots;
 
   // Full Native Sync Payload Helper
   const buildFullPayload = useCallback(() => {
     return {
       themeHex: getActiveThemeHex(),
       city: displayCity,
-      hijriDateFormatted: formattedHijriDate,
+      hijriDateFormatted: hijriPair.hijriLatin,
+      hijriArabic: hijriPair.hijriArabic,
+      hijriLatin: hijriPair.hijriLatin,
+      hijriScript: config.hijriScript ?? 'arabic',
       showQazaEndTime: config.showQazaEndTime,
       prayers: prayerStripTimes.map((p) => ({
         id: p.id,
@@ -200,14 +287,17 @@ export const WidgetSettings: React.FC = () => {
         active: p.active,
       })),
     };
-  }, [displayCity, formattedHijriDate, prayerStripTimes, config.showQazaEndTime]);
+  }, [displayCity, hijriPair.hijriLatin, hijriPair.hijriArabic, config.hijriScript, config.showQazaEndTime, prayerStripTimes]);
 
   // Update helper
   const updateConfig = useCallback((patch: Partial<WidgetStyleConfig>) => {
     setConfig((prev) => {
       const next = { ...prev, ...patch };
       saveWidgetStyleConfig(next);
-      syncWidgetStyleToNative(next, buildFullPayload());
+      syncWidgetStyleToNative(next, {
+        ...buildFullPayload(),
+        hijriScript: next.hijriScript ?? 'arabic',
+      });
       return next;
     });
   }, [buildFullPayload]);
@@ -215,13 +305,14 @@ export const WidgetSettings: React.FC = () => {
   // Manual Apply & Refresh Button
   const handleApply = async () => {
     saveWidgetStyleConfig(config);
-    syncWidgetStyleToNative(config, buildFullPayload());
 
     try {
       await WidgetService.updateWidget(lat, lon, displayCity);
     } catch (err) {
       console.warn('[WidgetSettings] WidgetService.updateWidget error:', err);
     }
+
+    syncWidgetStyleToNative(config, buildFullPayload());
 
     setSyncedRecently(true);
     setTimeout(() => setSyncedRecently(false), 2200);
@@ -276,10 +367,9 @@ export const WidgetSettings: React.FC = () => {
       return `rgba(0, 0, 0, ${alpha})`;
     }
     if (config.surfaceStyle === 'frosted') {
-      return `rgba(28, 36, 52, ${Math.max(0.35, alpha * 0.85)})`;
+      return `rgba(20, 27, 41, ${Math.max(0.35, alpha * 0.85)})`;
     }
-    // Match active theme default
-    return `rgba(15, 23, 42, ${alpha})`;
+    return hexToRgba(getActiveThemeHex(), alpha);
   }, [config.surfaceStyle, config.opacity]);
 
   return (
@@ -717,63 +807,185 @@ export const WidgetSettings: React.FC = () => {
               </div>
             )}
 
-            {/* ══════ PREVIEW 3: ULTRA-COMPACT 6-PRAYER STRIP (4x1) ══════ */}
-            {previewTab === 'compact_strip' && (
-              <div className="space-y-2 py-1">
-                {/* Header Line */}
-                <div className="flex items-center justify-between text-[11px] font-medium px-1">
-                  <span className="font-semibold truncate" style={{ color: activePreset.accentHex }}>
-                    {new Date().toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' })} • {formattedHijriDate}
-                  </span>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {config.showCity && (
-                      <span className="text-[10px] opacity-80" style={{ color: activePreset.subHex }}>
-                        {displayCity.split(',')[0]}
-                      </span>
-                    )}
-                    <RotateCw className="w-3 h-3 opacity-60" style={{ color: activePreset.subHex }} />
-                  </div>
-                </div>
+            {/* ══════ PREVIEW 3: FLAGSHIP 6-PRAYER STRIP (4x1 / 4x2) ══════ */}
+            {previewTab === 'compact_strip' && (() => {
+              const activeColors =
+                LUMINOUS_ACTIVE_SWATCH_MAP[config.accentPreset] || LUMINOUS_ACTIVE_SWATCH_MAP.ivory;
+              const isArabicScript = (config.hijriScript ?? 'arabic') === 'arabic';
+              const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
+              const scaledNamePx = Math.min(12.5, Math.max(9, 10.5 * (config.fontScale / 100)));
+              const scaledTimePx = Math.min(16, Math.max(11.5, 13.5 * (config.fontScale / 100)));
+              const scaledChronoPx = Math.min(17, Math.max(12, 14.5 * (config.fontScale / 100)));
 
-                {/* 6 Equal Weight Slots Row */}
-                <div className="grid grid-cols-6 gap-1 text-center">
-                  {prayerStripTimes.map((slot) => {
-                    const isTarget = slot.active;
-                    return (
-                      <div
-                        key={slot.id}
-                        className="py-1 px-0.5 rounded-xl border flex flex-col items-center justify-center transition-all"
-                        style={{
-                          backgroundColor: isTarget ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.03)',
-                          borderColor: isTarget ? activePreset.borderHex : 'rgba(255, 255, 255, 0.08)',
-                          boxShadow: isTarget ? `0 2px 8px ${activePreset.borderHex}` : 'none',
-                        }}
-                      >
-                        <span
-                          className="text-[8.5px] font-extrabold uppercase tracking-tight truncate w-full"
-                          style={{ color: isTarget ? activePreset.accentHex : activePreset.subHex }}
+              return (
+                <div className="space-y-2 py-0.5">
+                  <div
+                    className="rounded-[20px] px-3 py-2.5 border transition-all"
+                    style={{
+                      backgroundColor: previewSurfaceBg,
+                      borderColor: hexToRgba(activePreset.accentHex, 0.28),
+                    }}
+                  >
+                    {/* 3-Zone Luxury Header Bar */}
+                    <div className="flex items-center justify-between gap-1.5 min-w-0">
+                      {/* Left: Bold Gregorian Date + City */}
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className="text-[13px] font-bold leading-tight truncate"
+                          style={{ color: activePreset.textHex }}
                         >
-                          {slot.label}
-                        </span>
-                        <span
-                          className="text-[10px] font-mono font-bold tabular-nums mt-0.5 whitespace-nowrap"
+                          {prayerStripMeta.gregorianShort}
+                        </div>
+                        {config.showCity && (
+                          <div
+                            className="text-[10px] font-medium leading-tight truncate mt-0.5"
+                            style={{ color: activePreset.textHex, opacity: 0.72 }}
+                          >
+                            {shortCity}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Center: Live Ticking Chronometer Pill */}
+                      {config.showCountdown && (
+                        <div
+                          className="px-2.5 py-1 rounded-xl font-bold tabular-nums shrink-0 leading-none"
+                          dir="ltr"
                           style={{
-                            color: activePreset.textHex,
-                            fontSize: `${0.65 * (config.fontScale / 100)}rem`,
+                            backgroundColor: prayerStripMeta.isAnyMakruh
+                              ? 'rgba(245, 158, 11, 0.20)'
+                              : hexToRgba(activePreset.accentHex, 0.16),
+                            color: prayerStripMeta.isAnyMakruh ? '#FDE68A' : activePreset.accentHex,
+                            fontSize: `${scaledChronoPx}px`,
                           }}
                         >
-                          {slot.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
+                          {prayerStripMeta.countdownText}
+                        </div>
+                      )}
 
-                <div className="text-[11px] font-medium text-center pt-0.5" style={{ color: activePreset.subHex }}>
-                  4×1 Ultra-Compact Launcher Bar • 6-Prayer Grid
+                      {/* Right: Exact Synced Hijri Date + ↻ Refresh */}
+                      <div className="min-w-0 flex-[1.2] flex items-center justify-end gap-1">
+                        <span
+                          className={`text-[11.5px] font-medium leading-tight truncate text-right ${
+                            isArabicScript ? 'font-arabic' : ''
+                          }`}
+                          dir={isArabicScript ? 'rtl' : 'ltr'}
+                          style={{ color: activePreset.textHex }}
+                        >
+                          {formattedHijriDate}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleApply}
+                          className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 active:scale-90 transition-transform"
+                          style={{ color: activePreset.accentHex }}
+                          aria-label="Refresh home widgets"
+                        >
+                          <RotateCw className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Architectural 1px Hairline Divider */}
+                    <div
+                      className="w-full h-[1px] my-1.5"
+                      style={{ backgroundColor: hexToRgba(activePreset.accentHex, 0.18) }}
+                    />
+
+                    {/* Spacious 6-Column Prayer Strip */}
+                    <div className="grid grid-cols-6 gap-[3px] text-center">
+                      {prayerStripMeta.slots.map((slot) => {
+                        const isTarget = slot.stripTarget;
+                        const isMakruh = slot.isMakruh;
+                        const isSunrise = slot.id === 'sunrise';
+                        const isPassed = slot.isPassed;
+
+                        let pillBg = 'transparent';
+                        let nameCol = activePreset.subHex;
+                        let timeCol = activePreset.textHex;
+                        let cellOpacity = 1;
+
+                        if (isTarget) {
+                          pillBg = activeColors.pillBg;
+                          nameCol = activeColors.ink;
+                          timeCol = activeColors.ink;
+                        } else if (isMakruh) {
+                          pillBg = 'rgba(245, 158, 11, 0.24)';
+                          nameCol = '#FDE68A';
+                          timeCol = '#FFFBEB';
+                        } else if (isSunrise) {
+                          pillBg = 'rgba(16, 185, 129, 0.16)';
+                          nameCol = '#A7F3D0';
+                          timeCol = '#ECFDF5';
+                          if (isPassed) cellOpacity = 0.72;
+                        } else if (isPassed) {
+                          cellOpacity = 0.68;
+                        }
+
+                        return (
+                          <div
+                            key={slot.id}
+                            className="py-1.5 px-0.5 rounded-[12px] flex flex-col items-center justify-center transition-all"
+                            style={{
+                              backgroundColor: pillBg,
+                              opacity: cellOpacity,
+                            }}
+                          >
+                            <span
+                              className="w-1 h-1 rounded-full mb-0.5"
+                              style={{
+                                backgroundColor: isTarget
+                                  ? activeColors.dot
+                                  : isMakruh
+                                  ? '#FBBF24'
+                                  : 'transparent',
+                              }}
+                            />
+                            <span
+                              className="font-medium leading-none whitespace-nowrap"
+                              style={{
+                                color: nameCol,
+                                fontSize: `${scaledNamePx}px`,
+                              }}
+                            >
+                              {slot.titleCase}
+                            </span>
+                            <span
+                              className="font-mono font-bold tabular-nums leading-none whitespace-nowrap mt-1"
+                              dir="ltr"
+                              style={{
+                                color: timeCol,
+                                fontSize: `${scaledTimePx}px`,
+                              }}
+                            >
+                              {slot.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Bottom 2.5px Prayer Progress Bar */}
+                    <div
+                      className="w-full h-[2.5px] rounded-full overflow-hidden mt-1.5"
+                      style={{ backgroundColor: hexToRgba(activePreset.accentHex, 0.16) }}
+                    >
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{
+                          width: `${prayerStripMeta.progressPct}%`,
+                          backgroundColor: activePreset.accentHex,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
+                    4×1 / 4×2 Flagship 6-Prayer Strip • Live Chronometer & Synced Hijri
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </section>
 
@@ -965,6 +1177,44 @@ export const WidgetSettings: React.FC = () => {
               checked={config.showQazaEndTime ?? true}
               onCheckedChange={(checked) => updateConfig({ showQazaEndTime: checked })}
             />
+          </div>
+
+          {/* Hijri Date Script Toggle (Arabic/Urdu vs English) */}
+          <div className="space-y-2 py-1 border-t border-[var(--border)] pt-3">
+            <div>
+              <Label className="text-sm font-bold">{strings.hijriScriptTitle}</Label>
+              <p className="text-xs text-[var(--text-secondary)]">{strings.hijriScriptSub}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'arabic', label: strings.hijriScriptArabic, sample: hijriPair.hijriArabic },
+                  { id: 'latin', label: strings.hijriScriptLatin, sample: hijriPair.hijriLatin },
+                ] as { id: WidgetHijriScript; label: string; sample: string }[]
+              ).map((opt) => {
+                const selected = (config.hijriScript ?? 'arabic') === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateConfig({ hijriScript: opt.id })}
+                    className={`py-2 px-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 active:scale-95 cursor-pointer ${
+                      selected
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent)]/30'
+                        : 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="text-xs font-bold leading-tight">{opt.label}</span>
+                    <span
+                      className="text-[10.5px] opacity-85 truncate"
+                      dir={opt.id === 'arabic' ? 'rtl' : 'ltr'}
+                    >
+                      {opt.sample}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center justify-between py-1 border-t border-[var(--border)] pt-3">

@@ -23,7 +23,9 @@ import org.json.JSONObject
 data class DayPrayerSchedule(
     val dateKey: String = "",              // "2026-11-24"
     val hijriDate: String = "",            // "9 Jumādā II 1448"
-    val gregorianDate: String = "",        // "Tue, 24 Nov"
+    val hijriLatin: String = "",           // "18 Jumādā II 1448"
+    val hijriArabic: String = "",          // "18 جمادى الثانية ١٤٤٨"
+    val gregorianDate: String = "",        // "Sun, Nov 29"
     val prayers: List<PrayerEntry> = emptyList(), // exactly 6 entries
     val fajrEndFormatted: String = "",
     val dhuhrEndFormatted: String = "",
@@ -43,6 +45,8 @@ data class DayPrayerSchedule(
     fun toJson(): JSONObject = JSONObject().apply {
         put("dateKey", dateKey)
         put("hijriDate", hijriDate)
+        put("hijriLatin", hijriLatin)
+        put("hijriArabic", hijriArabic)
         put("gregorianDate", gregorianDate)
         put("prayers", JSONArray().also { arr -> prayers.forEach { arr.put(it.toJson()) } })
         put("fajrEndFormatted", fajrEndFormatted)
@@ -75,6 +79,8 @@ data class DayPrayerSchedule(
             return DayPrayerSchedule(
                 dateKey = o.optString("dateKey", ""),
                 hijriDate = o.optString("hijriDate", ""),
+                hijriLatin = o.optString("hijriLatin", ""),
+                hijriArabic = o.optString("hijriArabic", ""),
                 gregorianDate = o.optString("gregorianDate", ""),
                 prayers = prayers,
                 fajrEndFormatted = o.optString("fajrEndFormatted", ""),
@@ -100,7 +106,9 @@ data class PrayerPayload(
     val prayers: List<PrayerEntry>,    // exactly 6: Fajr, Sunrise, Dhuhr, Asr, Maghrib, Isha
     val nextPrayerIndex: Int,           // 0..5
     val hijriDate: String,              // "5 Rajab 1447"
-    val gregorianDate: String,          // "4 July 2026"
+    val hijriLatin: String = "",        // "18 Jumādā II 1448"
+    val hijriArabic: String = "",       // "18 جمادى الثانية ١٤٤٨"
+    val gregorianDate: String,          // "Sun, Nov 29"
     val locationLabel: String,          // "Karachi, Pakistan"
     val madhab: String,                 // "HANAFI" | "SHAFI"
     val calculationMethod: String,      // "KARACHI" | "MWL" | "ISNA" | ...
@@ -130,7 +138,8 @@ data class PrayerPayload(
     val fontScale: Int = 100,
     val showCity: Boolean = true,
     val showCountdown: Boolean = true,
-    val showStrip: Boolean = true
+    val showStrip: Boolean = true,
+    val hijriScript: String = "arabic"
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("prayers", JSONArray().also { arr ->
@@ -138,6 +147,8 @@ data class PrayerPayload(
         })
         put("nextPrayerIndex", nextPrayerIndex)
         put("hijriDate", hijriDate)
+        put("hijriLatin", hijriLatin)
+        put("hijriArabic", hijriArabic)
         put("gregorianDate", gregorianDate)
         put("locationLabel", locationLabel)
         put("madhab", madhab)
@@ -169,6 +180,7 @@ data class PrayerPayload(
         put("showCity", showCity)
         put("showCountdown", showCountdown)
         put("showStrip", showStrip)
+        put("hijriScript", hijriScript)
     }
 
     companion object {
@@ -226,6 +238,8 @@ data class PrayerPayload(
                     prayers = prayers,
                     nextPrayerIndex = nextPrayerIndex,
                     hijriDate = o.optString("hijriDate", ""),
+                    hijriLatin = o.optString("hijriLatin", ""),
+                    hijriArabic = o.optString("hijriArabic", ""),
                     gregorianDate = o.optString("gregorianDate", ""),
                     locationLabel = o.optString("locationLabel", ""),
                     madhab = o.optString("madhab", "HANAFI"),
@@ -256,7 +270,8 @@ data class PrayerPayload(
                     fontScale = o.optInt("fontScale", 100),
                     showCity = o.optBoolean("showCity", true),
                     showCountdown = o.optBoolean("showCountdown", true),
-                    showStrip = o.optBoolean("showStrip", true)
+                    showStrip = o.optBoolean("showStrip", true),
+                    hijriScript = o.optString("hijriScript", "arabic")
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse PrayerPayload", e)

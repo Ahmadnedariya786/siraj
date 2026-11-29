@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -89,6 +90,35 @@ class WidgetRefreshWorker(
                 ExistingWorkPolicy.REPLACE,
                 workRequest
             )
+        }
+
+        /**
+         * Immediately updates and broadcasts ACTION_APPWIDGET_UPDATE to every single
+         * registered Siraj AppWidgetProvider class (all 7 widgets including NoorCompactStripWidget).
+         */
+        @JvmStatic
+        fun refreshAllWidgetsNow(context: Context) {
+            try {
+                val mgr = AppWidgetManager.getInstance(context) ?: return
+                WIDGET_PROVIDERS.forEach { provider ->
+                    try {
+                        val cn = ComponentName(context, provider::class.java)
+                        val ids = mgr.getAppWidgetIds(cn)
+                        if (ids != null && ids.isNotEmpty()) {
+                            val updateIntent = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                                component = cn
+                                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+                            }
+                            context.sendBroadcast(updateIntent)
+                            provider.onUpdate(context, mgr, ids)
+                        }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "refreshAllWidgetsNow failed for ${provider::class.java.simpleName}", e)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "refreshAllWidgetsNow error", e)
+            }
         }
 
         // NOTE: motion-based refresh lives in WidgetForegroundService (StepListener).

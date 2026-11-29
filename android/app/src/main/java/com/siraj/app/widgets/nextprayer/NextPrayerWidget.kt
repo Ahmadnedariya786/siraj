@@ -115,22 +115,17 @@ class NextPrayerWidget : AppWidgetProvider() {
                     Log.w(TAG, "Header title error", t)
                 }
 
-                // ─── 2. Hijri Date (Canonical Islamic month + AH, NEVER BC!) ───
-                val candidateHijri = when {
-                    style.hijriDateFormatted.isNotBlank() -> style.hijriDateFormatted
-                    payload.hijriDate.isNotBlank() && !payload.hijriDate.equals("Siraj", ignoreCase = true) -> payload.hijriDate
-                    else -> null
-                }
-                val hijriDisplay = WidgetStyleHelper.formatHijriDate(candidateHijri)
+                // ─── 2. Hijri Date (Exact JS 7-day synced payload — zero Java double-offset) ───
+                val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, null, style)
                 views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
                 try {
                     views.setTextColor(R.id.widget_hijri_date, Color.parseColor(style.accentHex))
                 } catch (_: Throwable) {}
 
-                // ─── 3. Location / City ───
+                // ─── 3. Location / City (Latest payload first, style fallback) ───
                 val locDisplay = when {
-                    style.city.isNotBlank() -> style.city
                     payload.locationLabel.isNotBlank() -> payload.locationLabel
+                    style.city.isNotBlank() -> style.city
                     else -> "Chhapi, India"
                 }
                 views.setTextViewText(R.id.widget_location, locDisplay)

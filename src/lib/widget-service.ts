@@ -19,6 +19,8 @@ import { getMadhab, get24HourTime } from './storage';
 import { isNativePlatform } from './capacitor-utils';
 import { getDailyHadith } from './daily-content';
 import { loadWidgetStyleConfig, ACCENT_PRESETS, getActiveThemeHex } from './widget-customizer';
+import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
+import { LOCATION_STORAGE_KEY } from './location-config';
 import i18n from './i18n-new';
 import type {
   PrayerPayload,
@@ -33,55 +35,63 @@ import type {
 // Date & Time Helpers
 // ─────────────────────────────────────────────────────────
 
-function getHijriDateString(forDate?: Date): string {
-  try {
-    if (!forDate) {
-      const stored = localStorage.getItem('noor_cached_hijri_date');
-      if (stored && stored.trim() && !stored.includes('Siraj')) {
-        return stored
-          .replace(/[\u014d\u014c\u00f4\u00d4]/g, 'ū')
-          .replace(/Jum[aā]d[aā]\s*(al-)?(ula|ūlā|ōlā|ola|1|i)\b/gi, 'Jumādā I')
-          .replace(/Jum[aā]d[aā]\s*(al-)?(akhirah|ākhirah|akhira|thani|thānī|2|ii)\b/gi, 'Jumādā II')
-          .replace(/Rab[iī]ʿ?\s*(al-)?(awwal|1|i)\b/gi, 'Rabīʿ I')
-          .replace(/Rab[iī]ʿ?\s*(al-)?(thani|thānī|akhir|ākhir|2|ii)\b/gi, 'Rabīʿ II')
-          .replace(/\s+(AH|هـ)\.?$/i, '')
-          .replace(/\bBC\b/g, '')
-          .replace(/\bBCE\b/g, '')
-          .trim();
-      }
-    }
-    const locale = i18n.language || 'en';
-    const fmt = new Intl.DateTimeFormat(locale + '-u-ca-islamic', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    });
-    const formatted = fmt.format(forDate || new Date());
-    return formatted
-      .replace(/[\u014d\u014c\u00f4\u00d4]/g, 'ū')
-      .replace(/Jum[aā]d[aā]\s*(al-)?(ula|ūlā|ōlā|ola|1|i)\b/gi, 'Jumādā I')
-      .replace(/Jum[aā]d[aā]\s*(al-)?(akhirah|ākhirah|akhira|thani|thānī|2|ii)\b/gi, 'Jumādā II')
-      .replace(/Rab[iī]ʿ?\s*(al-)?(awwal|1|i)\b/gi, 'Rabīʿ I')
-      .replace(/Rab[iī]ʿ?\s*(al-)?(thani|thānī|akhir|ākhir|2|ii)\b/gi, 'Rabīʿ II')
-      .replace(/\s+(AH|هـ)\.?$/i, '')
-      .replace(/\bBC\b/g, '')
-      .replace(/\bBCE\b/g, '')
-      .trim();
-  } catch {
-    return '9 Jumādā II 1448';
-  }
+const CONCISE_HIJRI_MONTHS_EN = [
+  'Muharram',
+  'Safar',
+  'Rabīʿ I',
+  'Rabīʿ II',
+  'Jumādā I',
+  'Jumādā II',
+  'Rajab',
+  'Shaʿbān',
+  'Ramaḍān',
+  'Shawwāl',
+  'Dhū al-Qaʿdah',
+  'Dhū al-Ḥijjah',
+] as const;
+
+export function toEasternArabicDigits(num: number | string): string {
+  const eastern = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(num).replace(/\d/g, (d) => eastern[Number(d)] ?? d);
 }
 
-function getGregorianDateString(): string {
+/**
+ * Single Source of Truth Hijri date pair (Latin + Arabic/Urdu) using the
+ * exact unified Hijri converter & stored Hilal offset used by Home & Calendar.
+ */
+export function getUnifiedWidgetHijri(
+  forDate: Date = new Date(),
+  overrideOffset?: number
+): { hijriLatin: string; hijriArabic: string } {
   try {
-    const locale = i18n.language || 'en';
-    return new Date().toLocaleDateString(locale, {
+    const offset = typeof overrideOffset === 'number' ? overrideOffset : getStoredHijriOffset();
+    const unified = convertGregorianToHijri(forDate, offset);
+    if (unified) {
+      const monthEn =
+        CONCISE_HIJRI_MONTHS_EN[unified.hijriMonthNumber - 1] || unified.hijriMonthEn;
+      return {
+        hijriLatin: `${unified.hijriDay} ${monthEn} ${unified.hijriYear}`,
+        hijriArabic: `${unified.hijriDay} ${unified.hijriMonthAr} ${toEasternArabicDigits(unified.hijriYear)}`,
+      };
+    }
+  } catch {
+    // Fallback handled below
+  }
+  return {
+    hijriLatin: '18 Jumādā II 1448',
+    hijriArabic: '18 جمادى الثانية ١٤٤٨',
+  };
+}
+
+function getGregorianDateString(forDate: Date = new Date()): string {
+  try {
+    return forDate.toLocaleDateString('en-US', {
       weekday: 'short',
-      day: 'numeric',
       month: 'short',
+      day: 'numeric',
     });
   } catch {
-    return 'Fri, 20 Nov';
+    return 'Sun, Nov 29';
   }
 }
 
@@ -228,10 +238,10 @@ export function buildPrayerPayload(
 
     // Precompute 7-Day Schedule (Today + Next 6 Days) for 100% Autonomous Native Refresh
     const upcomingDays: DayPrayerSchedule[] = [];
-    const locale = i18n.language || 'en';
+    const hijriScript = styleConfig.hijriScript || 'arabic';
 
     for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
-      const dayDate = new Date(now.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+      const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0, 0);
       const daySchedule = computeFullPrayerSchedule(dayDate, latitude, longitude, {
         method: methodName,
         madhab: activeMadhab,
@@ -308,14 +318,14 @@ export function buildPrayerPayload(
       const dayNum = String(dayDate.getDate()).padStart(2, '0');
       const dateKey = `${year}-${month}-${dayNum}`;
 
+      const dayHijri = getUnifiedWidgetHijri(dayDate);
+
       upcomingDays.push({
         dateKey,
-        hijriDate: dayOffset === 0 ? getHijriDateString() : getHijriDateString(dayDate),
-        gregorianDate: dayDate.toLocaleDateString(locale, {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        }),
+        hijriDate: hijriScript === 'latin' ? dayHijri.hijriLatin : dayHijri.hijriArabic,
+        hijriLatin: dayHijri.hijriLatin,
+        hijriArabic: dayHijri.hijriArabic,
+        gregorianDate: getGregorianDateString(dayDate),
         prayers: dayEntries,
         fajrEndFormatted: dayFajr?.endTimeFormatted || daySunriseFormatted,
         dhuhrEndFormatted: dayDhuhr?.endTimeFormatted || dayAsr?.startTimeFormatted,
@@ -334,12 +344,21 @@ export function buildPrayerPayload(
       });
     }
 
+    const todayHijri = upcomingDays[0]
+      ? {
+          hijriLatin: upcomingDays[0].hijriLatin || upcomingDays[0].hijriDate,
+          hijriArabic: upcomingDays[0].hijriArabic || upcomingDays[0].hijriDate,
+        }
+      : getUnifiedWidgetHijri(now);
+
     return {
       prayers: entries,
       nextPrayerIndex,
-      hijriDate: getHijriDateString(),
-      gregorianDate: getGregorianDateString(),
-      locationLabel: locationLabel || 'Vadgām, India',
+      hijriDate: hijriScript === 'latin' ? todayHijri.hijriLatin : todayHijri.hijriArabic,
+      hijriLatin: todayHijri.hijriLatin,
+      hijriArabic: todayHijri.hijriArabic,
+      gregorianDate: getGregorianDateString(now),
+      locationLabel: locationLabel || 'Chhapi, India',
       madhab: activeMadhab === 'shafi' ? 'SHAFI' : 'HANAFI',
       calculationMethod: methodName,
       currentTime24h: getCurrentTimeString(),
@@ -376,6 +395,7 @@ export function buildPrayerPayload(
       showCity: styleConfig.showCity,
       showCountdown: styleConfig.showCountdown,
       showStrip: styleConfig.showFullStrip,
+      hijriScript,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayload error:', err);
@@ -585,16 +605,18 @@ export class WidgetService {
    */
   static async syncAllWidgets(): Promise<void> {
     try {
-      const storedLoc = localStorage.getItem('user_location');
+      const storedLoc =
+        localStorage.getItem(LOCATION_STORAGE_KEY) ||
+        localStorage.getItem('user_location');
       let lat = 24.034072;
       let lon = 72.401621;
-      let name = 'Vadgām, India';
+      let name = 'Chhapi, India';
       if (storedLoc) {
         const p = JSON.parse(storedLoc);
-        if (p.latitude && p.longitude) {
+        if (typeof p.latitude === 'number' && typeof p.longitude === 'number') {
           lat = p.latitude;
           lon = p.longitude;
-          name = p.locationName || name;
+          name = p.locationName || p.city || name;
         }
       }
       await WidgetService.updateWidget(lat, lon, name);

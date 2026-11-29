@@ -25,6 +25,7 @@ object WidgetStyleHelper {
         val themeHex: String,
         val city: String,
         val hijriDateFormatted: String,
+        val hijriScript: String,
         val accentHex: String,
         val textHex: String,
         val subHex: String
@@ -41,8 +42,9 @@ object WidgetStyleHelper {
         var showQazaEndTime = true
         var fontScale = 100
         var themeHex = "#0B101B"
-        var city = "Vadgām, India"
+        var city = ""
         var hijriDateFormatted = ""
+        var hijriScript = "arabic"
 
         if (!configJson.isNullOrEmpty()) {
             try {
@@ -56,8 +58,9 @@ object WidgetStyleHelper {
                 showQazaEndTime = json.optBoolean("showQazaEndTime", true)
                 fontScale = json.optInt("fontScale", 100)
                 themeHex = json.optString("themeHex", "#0B101B")
-                city = json.optString("city", "Vadgām, India").ifEmpty { "Vadgām, India" }
+                city = json.optString("city", "")
                 hijriDateFormatted = json.optString("hijriDateFormatted", "")
+                hijriScript = json.optString("hijriScript", "arabic").ifBlank { "arabic" }
             } catch (t: Throwable) {
                 Log.w(TAG, "Error parsing widget style config", t)
             }
@@ -77,6 +80,7 @@ object WidgetStyleHelper {
             themeHex = themeHex,
             city = city,
             hijriDateFormatted = hijriDateFormatted,
+            hijriScript = hijriScript,
             accentHex = accentHex,
             textHex = textHex,
             subHex = subHex
@@ -156,6 +160,173 @@ object WidgetStyleHelper {
         }
 
         return bitmap
+    }
+
+    /**
+     * High-DPI 20dp-rounded luxury container surface for the 6-Prayer Strip widget,
+     * with subtle 1dp hairline accent border respecting surfaceStyle, opacity, and swatch.
+     */
+    @JvmStatic
+    fun renderStripBackgroundBitmap(
+        surfaceStyle: String,
+        themeHex: String,
+        opacityPercent: Int,
+        accentHex: String
+    ): Bitmap {
+        val width = 640
+        val height = 220
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val clampedOpacity = opacityPercent.coerceIn(0, 100)
+        val fillAlpha = Math.round((clampedOpacity / 100f) * 255f)
+
+        val baseColor = when (surfaceStyle.lowercase()) {
+            "oled" -> Color.BLACK
+            "frosted" -> Color.parseColor("#141B29")
+            else -> try {
+                Color.parseColor(themeHex)
+            } catch (_: Throwable) {
+                Color.parseColor("#0B101B")
+            }
+        }
+
+        val cornerRadius = 38f
+        val rect = RectF(2f, 2f, width - 2f, height - 2f)
+
+        if (fillAlpha > 0) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = baseColor
+                alpha = fillAlpha
+            }
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        try {
+            val parsedAccent = Color.parseColor(accentHex)
+            val strokeAlpha = if (fillAlpha == 0) 80 else Math.max(48, (fillAlpha * 0.28f).toInt()).coerceIn(36, 140)
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.0f
+                color = parsedAccent
+                alpha = strokeAlpha
+            }
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, strokePaint)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Error drawing strip border", t)
+        }
+
+        return bitmap
+    }
+
+    /**
+     * Crisp 2.5dp bottom prayer progress track + active accent fill bar.
+     */
+    @JvmStatic
+    fun renderStripProgressBitmap(
+        progressPercent: Float,
+        accentHex: String
+    ): Bitmap {
+        val width = 480
+        val height = 8
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val parsedAccent = try {
+            Color.parseColor(accentHex)
+        } catch (_: Throwable) {
+            Color.parseColor("#D4AF37")
+        }
+
+        val radius = height / 2f
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = parsedAccent
+            alpha = 40
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), radius, radius, trackPaint)
+
+        val fillW = (width * progressPercent.coerceIn(0.03f, 1f)).coerceAtLeast(height.toFloat())
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = parsedAccent
+            alpha = 235
+        }
+        canvas.drawRoundRect(RectF(0f, 0f, fillW, height.toFloat()), radius, radius, fillPaint)
+
+        return bitmap
+    }
+
+    /**
+     * Resolves today's pre-computed DayPrayerSchedule by exact local YYYY-MM-DD key.
+     */
+    @JvmStatic
+    fun resolveTodaySchedule(payload: PrayerPayload): DayPrayerSchedule? {
+        if (payload.upcomingDays.isEmpty()) return null
+        val todayKey = try {
+            java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        } catch (_: Throwable) {
+            ""
+        }
+        return if (todayKey.isNotEmpty()) {
+            payload.upcomingDays.firstOrNull { it.dateKey == todayKey }
+        } else {
+            null
+        }
+    }
+
+    /**
+     * Resolves the authoritative pre-computed Hijri date verbatim from the JS 7-day payload
+     * (never recomputing or double-applying Hilal offset in Java when payload is present).
+     */
+    @JvmStatic
+    fun resolveSyncedHijri(
+        payload: PrayerPayload,
+        activeDay: DayPrayerSchedule?,
+        style: ResolvedStyle
+    ): String {
+        val todayDay = resolveTodaySchedule(payload) ?: activeDay
+        val preferArabic = !style.hijriScript.equals("latin", ignoreCase = true)
+
+        if (todayDay != null) {
+            val picked = if (preferArabic) {
+                todayDay.hijriArabic.ifBlank { todayDay.hijriDate.ifBlank { todayDay.hijriLatin } }
+            } else {
+                todayDay.hijriLatin.ifBlank { todayDay.hijriDate.ifBlank { todayDay.hijriArabic } }
+            }
+            if (picked.isNotBlank() && !picked.contains("Siraj", ignoreCase = true)) {
+                return if (preferArabic) picked else formatHijriDate(picked)
+            }
+        }
+
+        val payloadPicked = if (preferArabic) {
+            payload.hijriArabic.ifBlank { payload.hijriDate.ifBlank { payload.hijriLatin } }
+        } else {
+            payload.hijriLatin.ifBlank { payload.hijriDate.ifBlank { payload.hijriArabic } }
+        }
+        if (payloadPicked.isNotBlank() && !payloadPicked.contains("Siraj", ignoreCase = true)) {
+            return if (preferArabic) payloadPicked else formatHijriDate(payloadPicked)
+        }
+
+        if (style.hijriDateFormatted.isNotBlank() && !style.hijriDateFormatted.contains("Siraj", ignoreCase = true)) {
+            return formatHijriDate(style.hijriDateFormatted)
+        }
+        return computeFallbackHijri()
+    }
+
+    /**
+     * Resolves authoritative city from the latest PrayerPayload first (prevents stale style.city
+     * shadowing updated location), falling back to style.city only if payload is blank.
+     */
+    @JvmStatic
+    fun resolveSyncedCity(payload: PrayerPayload, style: ResolvedStyle): String {
+        val raw = when {
+            payload.locationLabel.isNotBlank() -> payload.locationLabel
+            style.city.isNotBlank() -> style.city
+            else -> "Chhapi, India"
+        }
+        return raw.split(',')[0].trim().ifBlank { "Chhapi" }
     }
 
     @JvmStatic

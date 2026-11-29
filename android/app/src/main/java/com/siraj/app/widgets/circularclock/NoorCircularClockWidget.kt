@@ -205,14 +205,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, dialBitmap)
 
-                // 2. Hijri Date (from activeDay if available, else style/payload fallback)
-                val candidateHijri = when {
-                    style.hijriDateFormatted.isNotBlank() -> style.hijriDateFormatted
-                    activeDay != null && activeDay.hijriDate.isNotBlank() && !activeDay.hijriDate.contains("Siraj", ignoreCase = true) -> activeDay.hijriDate
-                    payload.hijriDate.isNotBlank() && !payload.hijriDate.contains("Siraj", ignoreCase = true) -> payload.hijriDate
-                    else -> null
-                }
-                val hijriDisplay = WidgetStyleHelper.formatHijriDate(candidateHijri)
+                // 2. Hijri Date (Exact JS 7-day synced payload — zero Java double-offset)
+                val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, activeDay, style)
                 views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
 
                 // 3. Center Pill & Subline

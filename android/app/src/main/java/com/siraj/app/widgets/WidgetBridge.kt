@@ -1,6 +1,8 @@
 package com.siraj.app.widgets
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
@@ -73,6 +75,9 @@ class WidgetBridge : Plugin() {
             val context = getContext()
             WidgetPrefs.savePrayerPayload(context, payload)
             WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, payload)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(context)
+            }
             WidgetRefreshWorker.enqueueImmediate(context)
 
             Log.d(TAG, "Prayer data synced: ${payload.prayers.size} prayers, next=${payload.nextPrayerIndex}")
@@ -103,6 +108,9 @@ class WidgetBridge : Plugin() {
 
             val context = getContext()
             WidgetPrefs.saveDailyContent(context, payload)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(context)
+            }
             WidgetRefreshWorker.enqueueImmediate(context)
 
             Log.d(TAG, "Daily content synced: ayah=${payload.ayah.reference}, hadith=${payload.hadith.source}")
@@ -133,6 +141,9 @@ class WidgetBridge : Plugin() {
 
             val context = getContext()
             WidgetPrefs.saveQuranProgress(context, payload)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(context)
+            }
             WidgetRefreshWorker.enqueueImmediate(context)
 
             Log.d(TAG, "Quran progress synced: ${payload.totalPercent}%")
@@ -157,6 +168,9 @@ class WidgetBridge : Plugin() {
 
             val context = getContext()
             WidgetPrefs.addTasbeehTotal(context, count)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(context)
+            }
             WidgetRefreshWorker.enqueueImmediate(context)
 
             Log.d(TAG, "Tasbeeh total bumped by $count")

@@ -4,6 +4,7 @@
 
 export type WidgetSurfaceStyle = 'theme' | 'oled' | 'frosted';
 export type WidgetAccentPreset = 'ivory' | 'white' | 'parchment' | 'mint' | 'sapphire' | 'rose';
+export type WidgetHijriScript = 'arabic' | 'latin';
 
 export interface WidgetStyleConfig {
   surfaceStyle: WidgetSurfaceStyle;
@@ -14,6 +15,7 @@ export interface WidgetStyleConfig {
   showFullStrip: boolean;
   fontScale: number; // 85 to 120 (in 5% steps)
   showQazaEndTime: boolean; // Display "Ends HH:MM" before Qaza on prayer widgets
+  hijriScript: WidgetHijriScript; // 'arabic' ("18 جمادى الثانية ١٤٤٨") vs 'latin' ("18 Jumādā II 1448")
 }
 
 export const WIDGET_STORAGE_KEY = 'noor_widget_style_v1';
@@ -27,6 +29,7 @@ export const DEFAULT_WIDGET_STYLE: WidgetStyleConfig = {
   showFullStrip: true,
   fontScale: 100,
   showQazaEndTime: true,
+  hijriScript: 'arabic',
 };
 
 export interface AccentPresetDef {
@@ -116,6 +119,9 @@ export function loadWidgetStyleConfig(): WidgetStyleConfig {
       showQazaEndTime: typeof parsed.showQazaEndTime === 'boolean'
         ? parsed.showQazaEndTime
         : DEFAULT_WIDGET_STYLE.showQazaEndTime,
+      hijriScript: parsed.hijriScript === 'latin' || parsed.hijriScript === 'arabic'
+        ? parsed.hijriScript
+        : DEFAULT_WIDGET_STYLE.hijriScript,
     };
   } catch {
     return { ...DEFAULT_WIDGET_STYLE };
@@ -138,6 +144,8 @@ export interface WidgetSyncPayload extends WidgetStyleConfig {
   themeName?: string;
   city?: string;
   hijriDateFormatted?: string;
+  hijriArabic?: string;
+  hijriLatin?: string;
   prayers?: Array<{ id: string; name: string; time: string; active?: boolean }>;
 }
 
@@ -188,13 +196,16 @@ export function syncWidgetStyleToNative(config: WidgetStyleConfig, extra?: Parti
       const fullPayload: WidgetSyncPayload = {
         ...config,
         themeHex: extra?.themeHex || getActiveThemeHex(),
-        city: extra?.city || 'Chhapi, India',
+        city: extra?.city || '',
         hijriDateFormatted: cleanConciseHijri(extra?.hijriDateFormatted || ''),
+        hijriArabic: extra?.hijriArabic || '',
+        hijriLatin: cleanConciseHijri(extra?.hijriLatin || extra?.hijriDateFormatted || ''),
         prayers: extra?.prayers,
         ...extra,
       };
-      // Ensure sanitized concise hijri is passed even if extra overrode it
+      // Ensure sanitized concise latin hijri is passed even if extra overrode it
       fullPayload.hijriDateFormatted = cleanConciseHijri(fullPayload.hijriDateFormatted);
+      fullPayload.hijriLatin = cleanConciseHijri(fullPayload.hijriLatin || fullPayload.hijriDateFormatted);
       bridge.syncWidgetCustomization(JSON.stringify(fullPayload));
       return true;
     }
@@ -249,6 +260,10 @@ export interface WidgetCustomizerI18n {
   showFullStripSub: string;
   showQazaEndTime: string;
   showQazaEndTimeSub: string;
+  hijriScriptTitle: string;
+  hijriScriptSub: string;
+  hijriScriptArabic: string;
+  hijriScriptLatin: string;
   fontScaleTitle: string;
   fontScaleSub: string;
   applyButton: string;
@@ -304,10 +319,14 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     showFullStripSub: 'Display complete Fajr–Isha row across the widget',
     showQazaEndTime: 'Show Qaza End Time',
     showQazaEndTimeSub: 'Display "Ends HH:MM" before Qaza on prayer widgets',
+    hijriScriptTitle: 'Hijri Date Script',
+    hijriScriptSub: 'Choose Arabic/Urdu or English script on home widgets',
+    hijriScriptArabic: 'اردو / عربي',
+    hijriScriptLatin: 'English',
     fontScaleTitle: 'Font Size Scale',
     fontScaleSub: 'Adjust text size for better readability on small screens',
     applyButton: 'Apply & Refresh Home Widgets',
-    syncedToastTitle: 'Widgets Updated',
+    syncedToastTitle: 'Home widgets refreshed',
     syncedToastDesc: 'Your home screen widgets have been synced successfully.',
     howToAddTitle: 'How to Add Widgets to Android Home Screen',
     howToAddStep1: 'Long-press any empty area on your Android Home screen.',
@@ -397,6 +416,10 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     showCountdownSub: 'اگلی نماز تک باقی وقت دکھائیں',
     showFullStrip: 'پانچوں نمازوں کی مکمل پٹی',
     showFullStripSub: 'وجٹ میں فجر تا عشاء مکمل اوقات دکھائیں',
+    hijriScriptTitle: 'ہجری تاریخ کا رسم الخط',
+    hijriScriptSub: 'وجٹس پر اردو/عربی یا انگریزی ہجری تاریخ منتخب کریں',
+    hijriScriptArabic: 'اردو / عربي',
+    hijriScriptLatin: 'English',
     fontScaleTitle: 'فونٹ سائز اسکیل',
     fontScaleSub: 'چھوٹی اسکرینوں پر واضح پڑھنے کے لیے فونٹ سائز بڑھائیں',
     applyButton: 'وجٹس لاگو اور ریفریش کریں',
@@ -443,6 +466,10 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     showCountdownSub: 'આગામી નમાઝ સુધીનો બાકી સમય દર્શાવો',
     showFullStrip: 'સંપૂર્ણ 5 નમાઝ પટ્ટી',
     showFullStripSub: 'ફજરથી ઇશા સુધીની સંપૂર્ણ પટ્ટી દર્શાવો',
+    hijriScriptTitle: 'હિજરી તારીખ લિપિ',
+    hijriScriptSub: 'હોમ વિજેટ્સ પર અરબી/ઉર્દૂ અથવા અંગ્રેજી લિપિ પસંદ કરો',
+    hijriScriptArabic: 'اردو / عربي',
+    hijriScriptLatin: 'English',
     fontScaleTitle: 'ફોન્ટ કદ સ્કેલ',
     fontScaleSub: 'વાંચન સરળતા માટે ફોન્ટનું કદ સેટ કરો',
     applyButton: 'લાગુ કરો અને વિજેટ્સ રિફ્રેશ કરો',
