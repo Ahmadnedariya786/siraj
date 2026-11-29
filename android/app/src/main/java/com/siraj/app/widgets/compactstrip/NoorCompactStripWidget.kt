@@ -314,15 +314,8 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val progressBitmap = WidgetStyleHelper.renderStripProgressBitmap(elapsedProgress, style.accentHex)
                 views.setImageViewBitmap(R.id.widget_strip_progress, progressBitmap)
 
-                // 8. Root Tap -> Deep Link to Prayers
-                val deeplink = WidgetDeeplink.buildPrayers(focus = "next")
-                val openIntent = WidgetDeeplink.toIntent(context, deeplink)
-                val openPi = PendingIntent.getActivity(
-                    context,
-                    103,
-                    openIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // 8. Root Tap -> Direct Deep Link to Home Screen Widgets Customisation
+                val openPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 103)
                 views.setOnClickPendingIntent(R.id.widget_root, openPi)
 
                 // 9. On-Widget ↻ Refresh PendingIntent (Explicit broadcast)

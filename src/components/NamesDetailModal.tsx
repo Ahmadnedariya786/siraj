@@ -8,6 +8,7 @@ import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { useToast } from '@/hooks/use-toast';
 import type { ContentLang } from '@/lib/content-translator';
 import { NAMES_UI_I18N, type AsmaNameItem } from '@/components/NamesOfAllahData';
+import { NAMES_AUDIO_URL, getCueForIndex } from '@/data/names-audio-cues';
 
 interface NamesDetailModalProps {
   selectedName: AsmaNameItem | null;
@@ -39,6 +40,9 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
   const panelRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const sliceAudioRef = useRef<HTMLAudioElement | null>(null);
+  const sliceEndSecRef = useRef<number | null>(null);
+  const sliceTimerRef = useRef<number | null>(null);
   const [isVisible, setIsVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
@@ -46,15 +50,21 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
   const isOpen = Boolean(selectedName);
   const isUrdu = contentLang === 'ur';
   const ui = NAMES_UI_I18N[contentLang] || NAMES_UI_I18N.en;
-  const speechSupported =
-    typeof window !== 'undefined' &&
-    'speechSynthesis' in window &&
-    typeof window.SpeechSynthesisUtterance === 'function';
+  const speechSupported = true;
 
   useBodyScrollLock(isOpen);
 
   const stopSpeech = useCallback(() => {
+    if (sliceTimerRef.current !== null) {
+      window.clearInterval(sliceTimerRef.current);
+      sliceTimerRef.current = null;
+    }
+    sliceEndSecRef.current = null;
     try {
+      const audio = sliceAudioRef.current;
+      if (audio) {
+        audio.pause();
+      }
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
@@ -160,21 +170,20 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
     };
   }, [isOpen, onClose]);
 
-  const handlePlayAudio = useCallback(() => {
-    if (!selectedName) return;
-    if (!speechSupported) {
+  const speakFallbackTts = useCallback(() => {
+    if (
+      !selectedName ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof window.SpeechSynthesisUtterance !== 'function'
+    ) {
       toast({
-        title: selectedName.transliteration,
+        title: selectedName?.transliteration || '',
         description: ui.audioUnsupported,
       });
+      setIsSpeaking(false);
       return;
     }
-
-    if (isSpeaking) {
-      stopSpeech();
-      return;
-    }
-
     try {
       window.speechSynthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(selectedName.arabic);
@@ -185,14 +194,75 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
       setIsSpeaking(true);
       window.speechSynthesis.speak(utterance);
     } catch (err) {
-      console.debug('[NamesDetailModal] speech playback failed:', err);
+      console.debug('[NamesDetailModal] fallback speech playback failed:', err);
       setIsSpeaking(false);
       toast({
         title: selectedName.transliteration,
         description: ui.audioUnsupported,
       });
     }
-  }, [isSpeaking, selectedName, speechSupported, stopSpeech, toast, ui.audioUnsupported]);
+  }, [selectedName, toast, ui.audioUnsupported]);
+
+  const handlePlayAudio = useCallback(() => {
+    if (!selectedName) return;
+
+    if (isSpeaking) {
+      stopSpeech();
+      return;
+    }
+
+    const cue = getCueForIndex(selectedName.number - 1);
+    const stopAt = Math.max(cue.start + 0.15, cue.end - 0.08);
+    const audio = sliceAudioRef.current;
+
+    if (!audio) {
+      speakFallbackTts();
+      return;
+    }
+
+    const startSlicePlayback = () => {
+      try {
+        sliceEndSecRef.current = stopAt;
+        audio.currentTime = cue.start;
+        if (sliceTimerRef.current !== null) {
+          window.clearInterval(sliceTimerRef.current);
+        }
+        sliceTimerRef.current = window.setInterval(() => {
+          const endTarget = sliceEndSecRef.current;
+          if (endTarget !== null && audio.currentTime >= endTarget) {
+            stopSpeech();
+          }
+        }, 30);
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          setIsSpeaking(true);
+          playPromise.catch((err) => {
+            console.debug('[NamesDetailModal] offline slice play failed, falling back:', err);
+            stopSpeech();
+            speakFallbackTts();
+          });
+        } else {
+          setIsSpeaking(true);
+        }
+      } catch (err) {
+        console.debug('[NamesDetailModal] offline slice error:', err);
+        stopSpeech();
+        speakFallbackTts();
+      }
+    };
+
+    if (audio.readyState >= 1) {
+      startSlicePlayback();
+    } else {
+      const onLoaded = () => {
+        audio.removeEventListener('loadedmetadata', onLoaded);
+        startSlicePlayback();
+      };
+      audio.addEventListener('loadedmetadata', onLoaded);
+      audio.load();
+    }
+  }, [isSpeaking, selectedName, speakFallbackTts, stopSpeech]);
 
   const handleCopy = useCallback(async () => {
     if (!selectedName) return;
@@ -276,6 +346,22 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           willChange: 'transform, opacity',
         }}
       >
+        <audio
+          ref={sliceAudioRef}
+          src={NAMES_AUDIO_URL}
+          preload="auto"
+          data-managed-audio="true"
+          onTimeUpdate={(e) => {
+            const endTarget = sliceEndSecRef.current;
+            if (endTarget !== null && e.currentTarget.currentTime >= endTarget) {
+              stopSpeech();
+            }
+          }}
+          onEnded={stopSpeech}
+          onError={() => {
+            sliceEndSecRef.current = null;
+          }}
+        />
         {/* Top Calligraphy Banner (Opaque var(--surface-2)) */}
         <div
           className="relative px-4 pt-4 pb-6 text-center border-b"

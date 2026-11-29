@@ -637,7 +637,10 @@ export const WidgetSettings: React.FC = () => {
                     </span>
                     <span className="opacity-40 text-xs shrink-0">·</span>
                     <span
-                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full border truncate max-w-[120px]"
+                      dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border truncate max-w-[120px] ${
+                        (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
+                      }`}
                       style={{
                         backgroundColor: 'rgba(255, 255, 255, 0.06)',
                         borderColor: activePreset.borderHex,
@@ -767,7 +770,10 @@ export const WidgetSettings: React.FC = () => {
                 >
                   {/* Top Micro Hijri Date */}
                   <span
-                    className="text-[10px] font-semibold tracking-tight truncate max-w-[120px]"
+                    dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
+                    className={`text-[10px] font-semibold tracking-tight truncate max-w-[120px] ${
+                      (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
+                    }`}
                     style={{ color: activePreset.accentHex }}
                   >
                     {formattedHijriDate}

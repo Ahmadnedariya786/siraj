@@ -242,15 +242,8 @@ class NextPrayerWidget : AppWidgetProvider() {
                 val contentDesc = context.getString(R.string.widget_a11y_next_prayer, nextPrayer.name, countdownStr)
                 views.setContentDescription(R.id.widget_root, contentDesc)
 
-                // ─── 12. Deep Link Intent ───
-                val deeplink = WidgetDeeplink.buildPrayers(focus = "next")
-                val intent = WidgetDeeplink.toIntent(context, deeplink)
-                val pi = PendingIntent.getActivity(
-                    context,
-                    101,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // ─── 12. Deep Link Intent -> Home Screen Widgets Customisation ───
+                val pi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 101)
                 views.setOnClickPendingIntent(R.id.widget_root, pi)
 
                 // ─── 13. On-Widget ↻ Refresh Intent (Explicit broadcast) ───

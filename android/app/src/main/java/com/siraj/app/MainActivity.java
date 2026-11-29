@@ -69,7 +69,9 @@ public class MainActivity extends BridgeActivity {
     private static final String PREFS_ONBOARDING = "noor_permission_flow_prefs";
     private static final String KEY_EXACT_ALARM_REDIRECTED = "exact_alarm_redirected";
     private static final String KEY_BATTERY_PROMPTED = "battery_whitelist_prompted";
+    private static final String EXTRA_SIRAJ_TARGET_ROUTE = "siraj_target_route";
 
+    private volatile String pendingNativeRoute = null;
     private String mPendingGeoOrigin = null;
     private GeolocationPermissions.Callback mPendingGeoCallback = null;
 
@@ -127,12 +129,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(LauncherAliasPlugin.class);
         super.onCreate(savedInstanceState);
 
-        // Consume deep-link data after bridge initialization to prevent redundant re-deliveries on resume
+        // Extract and consume widget/native route extra & deep-link URI BEFORE rotation can replay them
         Intent coldIntent = getIntent();
-        if (coldIntent != null && coldIntent.getData() != null && "siraj".equals(coldIntent.getData().getScheme())) {
-            Intent consumed = new Intent(coldIntent);
-            consumed.setData(null);
-            setIntent(consumed);
+        String coldRoute = extractAndConsumeNativeRoute(coldIntent);
+        if (coldRoute != null && !coldRoute.isEmpty()) {
+            pendingNativeRoute = coldRoute;
+            setIntent(coldIntent);
         }
 
         // Apply persisted native theme background color immediately to eliminate cold-start flash
@@ -245,6 +247,13 @@ public class MainActivity extends BridgeActivity {
                         } catch (Exception ignored) {
                             // Ignore invalid color strings safely
                         }
+                    }
+
+                    @android.webkit.JavascriptInterface
+                    public String consumePendingNativeRoute() {
+                        String route = MainActivity.this.pendingNativeRoute;
+                        MainActivity.this.pendingNativeRoute = null;
+                        return route != null ? route : "";
                     }
 
                     @android.webkit.JavascriptInterface
@@ -1938,21 +1947,63 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * Forward widget deep-link intents (noorconnect://app/...) to the JS layer
-     * via the App plugin's appUrlOpen event. With launchMode="singleTask", taps
-     * on a widget while the app is already running arrive here instead of onCreate.
+     * Extract target React route from `siraj_target_route` extra or `siraj://route/...` URI
+     * and strip them from the Intent so configuration changes (e.g. screen rotation) never replay it.
+     */
+    private String extractAndConsumeNativeRoute(Intent intent) {
+        if (intent == null) return null;
+        String route = null;
+        try {
+            String extraRoute = intent.getStringExtra(EXTRA_SIRAJ_TARGET_ROUTE);
+            if (extraRoute != null && !extraRoute.trim().isEmpty()) {
+                route = extraRoute.trim();
+                intent.removeExtra(EXTRA_SIRAJ_TARGET_ROUTE);
+            }
+            Uri data = intent.getData();
+            if (data != null && "siraj".equals(data.getScheme())) {
+                if (route == null) {
+                    String path = data.getPath();
+                    String query = data.getEncodedQuery();
+                    if (path != null && !path.isEmpty()) {
+                        route = path + (query != null && !query.isEmpty() ? "?" + query : "");
+                    }
+                }
+                intent.setData(null);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "extractAndConsumeNativeRoute failed", t);
+        }
+        if (route != null && !route.isEmpty() && !route.startsWith("/")) {
+            route = "/" + route;
+        }
+        return route;
+    }
+
+    /**
+     * Forward widget deep-link / target route intents to the live JS router cleanly on warm resume.
+     * With launchMode="singleTask", widget taps while the app is running arrive here.
      */
     @Override
     public void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        Uri data = intent.getData();
-        if (data != null && "siraj".equals(data.getScheme())) {
-            // Forward deep link once to Capacitor Bridge
-            // Then consume data from stored intent to prevent repeated launches on resume
-            Intent consumed = new Intent(intent);
-            consumed.setData(null);
-            setIntent(consumed);
+        final String route = extractAndConsumeNativeRoute(intent);
+        if (route != null && !route.isEmpty()) {
+            pendingNativeRoute = route;
+            setIntent(intent);
+            runOnUiThread(() -> {
+                try {
+                    WebView webView = (getBridge() != null) ? getBridge().getWebView() : null;
+                    if (webView != null) {
+                        JSONObject detail = new JSONObject();
+                        detail.put("route", route);
+                        String script = "window.dispatchEvent(new CustomEvent('siraj-native-route', { detail: " + detail.toString() + " }));";
+                        webView.evaluateJavascript(script, null);
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "Failed to dispatch siraj-native-route event", t);
+                }
+            });
         }
     }
 

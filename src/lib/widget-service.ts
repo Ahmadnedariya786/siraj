@@ -71,7 +71,7 @@ export function getUnifiedWidgetHijri(
         CONCISE_HIJRI_MONTHS_EN[unified.hijriMonthNumber - 1] || unified.hijriMonthEn;
       return {
         hijriLatin: `${unified.hijriDay} ${monthEn} ${unified.hijriYear}`,
-        hijriArabic: `${unified.hijriDay} ${unified.hijriMonthAr} ${toEasternArabicDigits(unified.hijriYear)}`,
+        hijriArabic: `\u200F${toEasternArabicDigits(unified.hijriDay)} ${unified.hijriMonthAr} ${toEasternArabicDigits(unified.hijriYear)}`,
       };
     }
   } catch {
@@ -79,7 +79,7 @@ export function getUnifiedWidgetHijri(
   }
   return {
     hijriLatin: '18 Jumādā II 1448',
-    hijriArabic: '18 جمادى الثانية ١٤٤٨',
+    hijriArabic: '\u200F١٨ جمادى الثانية ١٤٤٨',
   };
 }
 

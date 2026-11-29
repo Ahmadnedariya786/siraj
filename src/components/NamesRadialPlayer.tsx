@@ -446,10 +446,19 @@ export const NamesRadialPlayer: React.FC<NamesRadialPlayerProps> = ({
         preload="auto"
         data-managed-audio="true"
         onLoadedMetadata={(e) => {
-          const d = e.currentTarget.duration;
+          const el = e.currentTarget;
+          const d = el.duration;
           if (Number.isFinite(d) && d > 10) {
             setDurationSec(d);
           }
+          el.playbackRate = playbackRate;
+          el.loop = isLooping;
+        }}
+        onPlay={(e) => {
+          const el = e.currentTarget;
+          el.playbackRate = playbackRate;
+          el.loop = isLooping;
+          updateDialNeedleAtTime(el.currentTime);
         }}
         onEnded={() => {
           if (!isLooping) {

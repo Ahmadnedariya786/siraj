@@ -109,15 +109,8 @@ class QuranProgressWidget : AppWidgetProvider() {
                 val contentDesc = context.getString(R.string.widget_a11y_quran_progress, percentVal, streakVal)
                 views.setContentDescription(R.id.widget_root, contentDesc)
 
-                // ─── 7. Tap → deep-link /quran-progress ───
-                val deeplink = WidgetDeeplink.buildQuranReading()
-                val intent = WidgetDeeplink.toIntent(context, deeplink)
-                val pi = PendingIntent.getActivity(
-                    context,
-                    106,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // ─── 7. Tap → Home Screen Widgets Customisation ───
+                val pi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 106)
                 views.setOnClickPendingIntent(R.id.widget_root, pi)
 
                 mgr.updateAppWidget(appWidgetId, views)

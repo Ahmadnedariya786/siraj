@@ -296,7 +296,7 @@ object WidgetStyleHelper {
                 todayDay.hijriLatin.ifBlank { todayDay.hijriDate.ifBlank { todayDay.hijriArabic } }
             }
             if (picked.isNotBlank() && !picked.contains("Siraj", ignoreCase = true)) {
-                return if (preferArabic) picked else formatHijriDate(picked)
+                return if (preferArabic) formatArabicHijriRtl(picked) else formatHijriDate(picked)
             }
         }
 
@@ -306,13 +306,13 @@ object WidgetStyleHelper {
             payload.hijriLatin.ifBlank { payload.hijriDate.ifBlank { payload.hijriArabic } }
         }
         if (payloadPicked.isNotBlank() && !payloadPicked.contains("Siraj", ignoreCase = true)) {
-            return if (preferArabic) payloadPicked else formatHijriDate(payloadPicked)
+            return if (preferArabic) formatArabicHijriRtl(payloadPicked) else formatHijriDate(payloadPicked)
         }
 
         if (style.hijriDateFormatted.isNotBlank() && !style.hijriDateFormatted.contains("Siraj", ignoreCase = true)) {
-            return formatHijriDate(style.hijriDateFormatted)
+            return if (preferArabic) formatArabicHijriRtl(style.hijriDateFormatted) else formatHijriDate(style.hijriDateFormatted)
         }
-        return computeFallbackHijri()
+        return if (preferArabic) computeFallbackArabicHijri() else computeFallbackHijri()
     }
 
     /**
@@ -502,6 +502,66 @@ object WidgetStyleHelper {
             }
         }
         return computeFallbackHijri()
+    }
+
+    val CANONICAL_ISLAMIC_MONTHS_AR = arrayOf(
+        "محرم",
+        "صفر",
+        "ربيع الأول",
+        "ربيع الثاني",
+        "جمادى الأولى",
+        "جمادى الثانية",
+        "رجب",
+        "شعبان",
+        "رمضان",
+        "شوال",
+        "ذو القعدة",
+        "ذو الحجة"
+    )
+
+    @JvmStatic
+    fun toEasternArabicDigits(input: String): String {
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            if (ch in '0'..'9') {
+                sb.append(('\u0660'.code + (ch.code - '0'.code)).toChar())
+            } else {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Converts all digits to Eastern Arabic-Indic (٠..٩) and anchors with RLM (\u200F)
+     * so BiDi rendering keeps `<day> <Arabic month> <year>` in strict right-to-left order.
+     */
+    @JvmStatic
+    fun formatArabicHijriRtl(rawHijri: String?): String {
+        if (rawHijri.isNullOrBlank()) return computeFallbackArabicHijri()
+        val cleaned = rawHijri.trim()
+            .replace("\u200E", "")
+            .replace("(?i)\\s+(AH|هـ)\\.?$".toRegex(), "")
+            .trim()
+        if (cleaned.isBlank()) return computeFallbackArabicHijri()
+        val converted = toEasternArabicDigits(cleaned)
+        return if (converted.startsWith("\u200F")) converted else "\u200F$converted"
+    }
+
+    fun computeFallbackArabicHijri(): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val hijrah = java.time.chrono.HijrahDate.now()
+                val day = hijrah.get(java.time.temporal.ChronoField.DAY_OF_MONTH)
+                val month = hijrah.get(java.time.temporal.ChronoField.MONTH_OF_YEAR)
+                val year = hijrah.get(java.time.temporal.ChronoField.YEAR)
+                val mName = if (month in 1..12) CANONICAL_ISLAMIC_MONTHS_AR[month - 1] else "جمادى الثانية"
+                return formatArabicHijriRtl("$day $mName $year")
+            } catch (t: Throwable) {
+                Log.w(TAG, "HijrahDate Arabic error", t)
+            }
+        }
+        return "\u200F١٨ جمادى الثانية ١٤٤٨"
     }
 
     fun computeFallbackHijri(): String {

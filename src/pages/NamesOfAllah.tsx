@@ -287,13 +287,13 @@ export default function NamesOfAllah() {
                 Watch &amp; Listen • 99 Names Audio Visual
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-2">
               {/* Card 1 — English Recitation Visual */}
               <button
                 type="button"
                 data-testid="launch-names-visual-en"
                 onClick={() => openRadialPlayer('en')}
-                className="min-w-0 rounded-2xl p-3 border text-left flex items-center gap-2.5 active:scale-[0.98] transition-transform cursor-pointer"
+                className="min-w-0 rounded-2xl p-2.5 border text-left flex items-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
                 style={{
                   background: 'var(--surface)',
                   borderColor: 'var(--border)',
@@ -301,7 +301,7 @@ export default function NamesOfAllah() {
                 }}
               >
                 <div
-                  className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 relative"
+                  className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 relative"
                   style={{
                     background: 'var(--accent-soft)',
                     borderColor: 'var(--border)',
@@ -313,7 +313,7 @@ export default function NamesOfAllah() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div
-                    className="text-xs font-bold leading-tight truncate"
+                    className="text-[11px] font-bold leading-tight whitespace-nowrap"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     English Visual
@@ -323,7 +323,7 @@ export default function NamesOfAllah() {
                     className="text-[10px] leading-snug mt-0.5 break-words"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    Audio • 01:35 • Stress Relief
+                    Audio • 01:46 • Stress Relief
                   </div>
                 </div>
               </button>
@@ -333,7 +333,7 @@ export default function NamesOfAllah() {
                 type="button"
                 data-testid="launch-names-visual-ur"
                 onClick={() => openRadialPlayer('ur')}
-                className="min-w-0 rounded-2xl p-3 border text-right flex flex-row-reverse items-center gap-2.5 active:scale-[0.98] transition-transform cursor-pointer"
+                className="min-w-0 rounded-2xl p-2.5 border text-right flex flex-row-reverse items-center gap-2 active:scale-[0.98] transition-transform cursor-pointer"
                 style={{
                   background: 'var(--surface)',
                   borderColor: 'var(--border)',
@@ -341,7 +341,7 @@ export default function NamesOfAllah() {
                 }}
               >
                 <div
-                  className="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 relative"
+                  className="w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 relative"
                   style={{
                     background: 'var(--accent-soft)',
                     borderColor: 'var(--border)',
@@ -354,7 +354,7 @@ export default function NamesOfAllah() {
                 <div className="min-w-0 flex-1">
                   <div
                     dir="rtl"
-                    className="text-sm font-bold font-urdu leading-tight truncate"
+                    className="text-sm font-bold font-urdu leading-tight"
                     style={{ color: 'var(--text-primary)' }}
                   >
                     اردو ویژول
@@ -364,7 +364,7 @@ export default function NamesOfAllah() {
                     className="text-[11px] font-urdu leading-snug mt-0.5 break-words"
                     style={{ color: 'var(--text-secondary)' }}
                   >
-                    آڈیو • <bdi dir="ltr">01:35</bdi> • ذہنی سکون
+                    آڈیو • <bdi dir="ltr">01:46</bdi> • ذہنی سکون
                   </div>
                 </div>
               </button>

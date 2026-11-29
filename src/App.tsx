@@ -77,6 +77,57 @@ function DeepLinkListener() {
   const navigate = useNavigate();
   const location = useLocation();
   const lastHandledUrlRef = useRef<string | null>(null);
+  const currentLocationRef = useRef<string>(location.pathname + location.search);
+
+  useEffect(() => {
+    currentLocationRef.current = location.pathname + location.search;
+  }, [location.pathname, location.search]);
+
+  // Direct cold-start & warm-resume native widget route handoff (AndroidBridge + siraj-native-route)
+  useEffect(() => {
+    const navigateToNativeRoute = (rawRoute?: string | null) => {
+      if (!rawRoute || !rawRoute.trim()) return;
+      const targetPath = normalizeAppRoute(rawRoute);
+      if (currentLocationRef.current !== targetPath) {
+        try {
+          navigate(targetPath);
+        } catch (e) {
+          console.warn('DeepLinkListener: native route navigation failed for', targetPath, e);
+        }
+      }
+    };
+
+    try {
+      const bridge = (window as Window & {
+        AndroidBridge?: { consumePendingNativeRoute?: () => string };
+      }).AndroidBridge;
+      const pending = bridge?.consumePendingNativeRoute?.();
+      if (pending) {
+        navigateToNativeRoute(pending);
+      }
+    } catch {
+      // Safe fallback when AndroidBridge is unavailable on web
+    }
+
+    const handleNativeRouteEvent = (event: Event) => {
+      const custom = event as CustomEvent<{ route?: string }>;
+      const routeFromEvent = custom?.detail?.route;
+      try {
+        const bridge = (window as Window & {
+          AndroidBridge?: { consumePendingNativeRoute?: () => string };
+        }).AndroidBridge;
+        const consumed = bridge?.consumePendingNativeRoute?.();
+        navigateToNativeRoute(routeFromEvent || consumed);
+      } catch {
+        navigateToNativeRoute(routeFromEvent);
+      }
+    };
+
+    window.addEventListener('siraj-native-route', handleNativeRouteEvent);
+    return () => {
+      window.removeEventListener('siraj-native-route', handleNativeRouteEvent);
+    };
+  }, [navigate]);
 
   useEffect(() => {
     let cancelled = false;

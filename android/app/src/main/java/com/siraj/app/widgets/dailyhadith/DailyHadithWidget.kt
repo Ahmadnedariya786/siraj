@@ -131,15 +131,8 @@ class DailyHadithWidget : AppWidgetProvider() {
                 val scaledTrans = (12f * style.fontScale / 100f).coerceIn(10f, 16f)
                 views.setTextViewTextSize(R.id.widget_hadith_translation, TypedValue.COMPLEX_UNIT_SP, scaledTrans)
 
-                // ─── 5. Tap → deep-link /hadith ───
-                val deeplink = WidgetDeeplink.buildHadith()
-                val intent = WidgetDeeplink.toIntent(context, deeplink)
-                val pi = PendingIntent.getActivity(
-                    context,
-                    105,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // ─── 5. Tap → Home Screen Widgets Customisation ───
+                val pi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 105)
                 views.setOnClickPendingIntent(R.id.widget_root, pi)
 
                 // ─── 6. 1-Tap ↻ Refresh / Cycle Hadith Button ───

@@ -203,20 +203,8 @@ class DailyAyahWidget : AppWidgetProvider() {
                 }
                 views.setContentDescription(R.id.widget_root, contentDesc)
 
-                // ─── 7. Tap → deep-link /quran?surah=X&ayah=Y ───
-                val (surah, ayahNum) = if (payload != null) {
-                    Pair(payload.ayah.surahNumber, payload.ayah.ayahNumber)
-                } else {
-                    Pair(94, 5)
-                }
-                val deeplink = WidgetDeeplink.buildQuran(surah, ayahNum)
-                val intent = WidgetDeeplink.toIntent(context, deeplink)
-                val pi = PendingIntent.getActivity(
-                    context,
-                    104,
-                    intent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // ─── 7. Tap → Home Screen Widgets Customisation ───
+                val pi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 104)
                 views.setOnClickPendingIntent(R.id.widget_root, pi)
 
                 // ─── 8. 1-Tap ↻ Refresh Intent ───

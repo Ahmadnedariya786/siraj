@@ -283,15 +283,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 )
                 views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
 
-                // 8. Main Dial Tap -> Deep Link
-                val deeplink = WidgetDeeplink.buildPrayers(focus = "next")
-                val openIntent = WidgetDeeplink.toIntent(context, deeplink)
-                val openPi = PendingIntent.getActivity(
-                    context,
-                    102,
-                    openIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
+                // 8. Main Dial Tap -> Direct Deep Link to Home Screen Widgets Customisation
+                val openPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 102)
                 views.setOnClickPendingIntent(R.id.widget_root, openPi)
 
                 mgr.updateAppWidget(appWidgetId, views)

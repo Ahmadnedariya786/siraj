@@ -27,8 +27,8 @@ export function normalizeAppRoute(rawInput?: string | null): string {
   if (!raw) return '/';
 
   // 1. Strip scheme + authority if present
-  // Matches: "siraj://app", "/siraj://app", "siraj://", "noorconnect://app", "https://localhost", etc.
-  raw = raw.replace(/^\/?(?:siraj|noorconnect):\/\/(?:app)?(?:\/)?/i, '/');
+  // Matches: "siraj://app", "siraj://route", "/siraj://app", "siraj://", "noorconnect://app", "https://localhost", etc.
+  raw = raw.replace(/^\/?(?:siraj|noorconnect):\/\/(?:app|route)?(?:\/)?/i, '/');
   raw = raw.replace(/^https?:\/\/[^/]+(?:\/)?/i, '/');
 
   // Strip any residual scheme fragment e.g. "/siraj:/", "siraj:", "/noorconnect:"

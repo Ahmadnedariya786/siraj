@@ -35,6 +35,7 @@
             android:id="@+id/widget_hijri_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:textDirection="rtl"
             android:text="9 Jumādā II"
             android:textColor="@color/widget_accent_gold"
             android:textSize="9.5sp"

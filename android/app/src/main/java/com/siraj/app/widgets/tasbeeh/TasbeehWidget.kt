@@ -79,18 +79,11 @@ class TasbeehWidget : AppWidgetProvider() {
                 val scaledCount = (26f * style.fontScale / 100f).coerceIn(20f, 32f)
                 views.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, scaledCount)
 
-                // Tap-to-increment: large PendingIntent covering the whole root.
-                val incrementIntent = Intent(context, TasbeehReceiver::class.java).apply {
-                    action = ACTION_INCREMENT
-                    putExtra(EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
-                }
-                val incrementPi = PendingIntent.getBroadcast(
-                    context,
-                    appWidgetId * 10 + 1,
-                    incrementIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                views.setOnClickPendingIntent(R.id.widget_root, incrementPi)
+                // Tap-to-open Home Screen Widgets Customisation on body/dhikr/open-app views
+                val widgetSettingsPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 107)
+                views.setOnClickPendingIntent(R.id.widget_root, widgetSettingsPi)
+                views.setOnClickPendingIntent(R.id.widget_open_app, widgetSettingsPi)
+                views.setOnClickPendingIntent(R.id.widget_dhikr_name, widgetSettingsPi)
 
                 // Reset icon → reset session
                 val resetIntent = Intent(context, TasbeehReceiver::class.java).apply {
@@ -104,17 +97,6 @@ class TasbeehWidget : AppWidgetProvider() {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
                 )
                 views.setOnClickPendingIntent(R.id.widget_reset, resetPi)
-
-                // Open-app icon & Dhikr Name chip → deep-link /tasbeeh?dhikr=<id>
-                val openAppIntent = WidgetDeeplink.toIntent(context, WidgetDeeplink.buildTasbeeh(state.currentDhikr))
-                val openAppPi = PendingIntent.getActivity(
-                    context,
-                    appWidgetId * 10 + 3,
-                    openAppIntent,
-                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-                )
-                views.setOnClickPendingIntent(R.id.widget_open_app, openAppPi)
-                views.setOnClickPendingIntent(R.id.widget_dhikr_name, openAppPi)
 
                 mgr.updateAppWidget(appWidgetId, views)
             } catch (t: Throwable) {
