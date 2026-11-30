@@ -3192,10 +3192,10 @@ html[lang="ur"] [data-quran-arabic="true"],
 
 @keyframes sirajUpdGlint {
   0% {
-    transform: translateX(-140%) skewX(-22deg);
+    transform: translateX(-100%) skewX(-18deg);
   }
   100% {
-    transform: translateX(320%) skewX(-22deg);
+    transform: translateX(300%) skewX(-18deg);
   }
 }
 

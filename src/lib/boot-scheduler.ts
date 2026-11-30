@@ -35,6 +35,7 @@ export const WIDGET_SYNC_FRESHNESS_MS = 15 * 60 * 1000;
 export const WIDGET_SYNC_META_KEY = 'noor_widget_sync_meta_v1';
 
 export type P2FeatureKey = 'translations' | 'nasheeds' | 'quiz' | 'audio';
+export type AlarmStatusReason = 'armed' | 'os-notifications-off' | 'user-disabled' | 'pending';
 
 export interface BootChunkMetric {
   name: string;
@@ -65,11 +66,13 @@ export interface BootTraceRecord {
   p1DurationMs: number | null;
   alarmArmedAtMs: number | null;
   alarmArmedCount: number;
+  alarmStatusReason?: AlarmStatusReason;
   p2Triggered: P2FeatureKey[];
   p3StartMs: number | null;
   p3EndMs: number | null;
   p3DurationMs: number | null;
   chunks: BootChunkMetric[];
+  preInteractiveLongTasks: BootLongTaskEntry[];
   longTasksFirst5s: BootLongTaskEntry[];
   slowSyncShown: boolean;
   status: 'booting' | 'interactive' | 'p1-complete' | 'settled';
@@ -117,11 +120,13 @@ let currentTrace: BootTraceRecord = {
   p1DurationMs: null,
   alarmArmedAtMs: null,
   alarmArmedCount: 0,
+  alarmStatusReason: 'pending',
   p2Triggered: [],
   p3StartMs: null,
   p3EndMs: null,
   p3DurationMs: null,
   chunks: [],
+  preInteractiveLongTasks: [],
   longTasksFirst5s: [],
   slowSyncShown: false,
   status: 'booting',
@@ -249,6 +254,15 @@ export function subscribeP3NetworkIdle(listener: () => void): () => void {
   };
 }
 
+const recordedPreLongTaskKeys = new Set<string>();
+
+function pushPreInteractiveLongTask(entry: BootLongTaskEntry): void {
+  const key = `${entry.startMs}:${entry.durationMs}`;
+  if (recordedPreLongTaskKeys.has(key)) return;
+  recordedPreLongTaskKeys.add(key);
+  currentTrace.preInteractiveLongTasks.push(entry);
+}
+
 function pushLongTaskEntry(entry: BootLongTaskEntry): void {
   const key = `${entry.startMs}:${entry.durationMs}`;
   if (recordedLongTaskKeys.has(key)) return;
@@ -260,12 +274,16 @@ function installLongTaskObserver(ttiPerfMs: number): void {
   if (longTaskObserverInstalled || typeof window === 'undefined') return;
   longTaskObserverInstalled = true;
 
-  // Ingest ONLY post-interactive long tasks (startMs >= ttiPerfMs within first 5s post-TTI)
+  // Separate pre-interactive WebView cold-JS-parse tasks (< ttiPerfMs)
+  // from post-interactive main-thread LongTasks (startMs >= ttiPerfMs within first 5s post-TTI).
   try {
     const win = window as Window & { __NOOR_BOOT_LONG_TASKS?: BootLongTaskEntry[] };
     if (Array.isArray(win.__NOOR_BOOT_LONG_TASKS)) {
       for (const entry of win.__NOOR_BOOT_LONG_TASKS) {
-        if (entry.durationMs > 50 && entry.startMs >= ttiPerfMs && entry.startMs <= ttiPerfMs + 5000) {
+        if (entry.durationMs <= 50) continue;
+        if (entry.startMs < ttiPerfMs) {
+          pushPreInteractiveLongTask(entry);
+        } else if (entry.startMs <= ttiPerfMs + 5000) {
           pushLongTaskEntry(entry);
         }
       }
@@ -281,12 +299,16 @@ function installLongTaskObserver(ttiPerfMs: number): void {
 
     const observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) {
-        if (entry.duration > 50 && entry.startTime >= ttiPerfMs && entry.startTime <= ttiPerfMs + 5000) {
-          pushLongTaskEntry({
-            name: entry.name || 'self',
-            startMs: Math.round(entry.startTime * 10) / 10,
-            durationMs: Math.round(entry.duration * 10) / 10,
-          });
+        if (entry.duration <= 50) continue;
+        const formatted: BootLongTaskEntry = {
+          name: entry.name || 'self',
+          startMs: Math.round(entry.startTime * 10) / 10,
+          durationMs: Math.round(entry.duration * 10) / 10,
+        };
+        if (entry.startTime < ttiPerfMs) {
+          pushPreInteractiveLongTask(formatted);
+        } else if (entry.startTime <= ttiPerfMs + 5000) {
+          pushLongTaskEntry(formatted);
         }
       }
       persistCurrentTrace();
@@ -366,14 +388,30 @@ export function markP0Interactive(opts?: { homeCacheHit?: boolean }): number {
   return elapsed;
 }
 
+export function getRemainingSplashBudgetMs(targetCapMs = 750): number {
+  return Math.max(0, Math.round(targetCapMs - elapsedSinceBootMs()));
+}
+
 export function markSplashDismissed(): void {
   if (currentTrace.splashDismissMs !== null) return;
-  currentTrace.splashDismissMs = elapsedSinceBootMs();
+  let dismissAtMs = elapsedSinceBootMs();
+  if (typeof window !== 'undefined') {
+    const win = window as Window & {
+      __NOOR_SPLASH_DISMISSED_AT?: number;
+      __NOOR_DISMISS_SPLASH?: () => void;
+    };
+    win.__NOOR_DISMISS_SPLASH?.();
+    if (typeof win.__NOOR_SPLASH_DISMISSED_AT === 'number' && Number.isFinite(win.__NOOR_SPLASH_DISMISSED_AT)) {
+      const preBootElapsed = Math.max(0, Math.round((win.__NOOR_SPLASH_DISMISSED_AT - getBootOriginMs()) * 10) / 10);
+      dismissAtMs = Math.min(dismissAtMs, preBootElapsed);
+    }
+  }
+  currentTrace.splashDismissMs = dismissAtMs;
   persistCurrentTrace();
   recordBootBreadcrumb('BOOT_SPLASH', `Splash dismissed at ${currentTrace.splashDismissMs}ms`);
 }
 
-export function recordAlarmArmed(count: number): void {
+export function recordAlarmArmed(count: number, reason?: AlarmStatusReason): void {
   // Latch boot-time alarm readiness once non-zero alarms are armed (or on first boot report)
   // so subsequent route changes and reschedules never overwrite the initial boot timing.
   if (
@@ -383,8 +421,13 @@ export function recordAlarmArmed(count: number): void {
     currentTrace.alarmArmedAtMs = elapsedSinceBootMs();
   }
   currentTrace.alarmArmedCount = Math.max(currentTrace.alarmArmedCount, count);
+  if (reason) {
+    currentTrace.alarmStatusReason = reason;
+  } else if (count > 0) {
+    currentTrace.alarmStatusReason = 'armed';
+  }
   persistCurrentTrace();
-  recordBootBreadcrumb('BOOT_ALARM', `Alarms armed (${count}) at ${currentTrace.alarmArmedAtMs}ms`);
+  recordBootBreadcrumb('BOOT_ALARM', `Alarms (${currentTrace.alarmStatusReason ?? 'armed'}: ${count}) at ${currentTrace.alarmArmedAtMs}ms`);
 }
 
 export interface P1TaskSpec {
@@ -564,6 +607,7 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
   p3ReadyFlag = false;
   slowSyncActive = false;
   recordedLongTaskKeys.clear();
+  recordedPreLongTaskKeys.clear();
   p2InitializedSet.clear();
   currentTrace = {
     traceId: `boot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -580,11 +624,13 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
     p1DurationMs: null,
     alarmArmedAtMs: null,
     alarmArmedCount: 0,
+    alarmStatusReason: 'pending',
     p2Triggered: [],
     p3StartMs: null,
     p3EndMs: null,
     p3DurationMs: null,
     chunks: [],
+    preInteractiveLongTasks: [],
     longTasksFirst5s: [],
     slowSyncShown: false,
     status: 'booting',

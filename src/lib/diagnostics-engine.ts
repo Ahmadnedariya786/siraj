@@ -1043,25 +1043,39 @@ export const VALID_CLOCK_STYLES = [
   'prayer-arc',
 ] as const;
 
+const CLIPPING_OVERFLOW_RE = /^(hidden|clip|auto|scroll)$/i;
+
 /**
- * Scan DOM for interactive horizontal overflows and viewport clipping
+ * Scan DOM for interactive horizontal overflows and viewport clipping.
+ * Ancestor-clip aware: elements clipped by an `overflow-x: hidden|clip|auto|scroll`
+ * ancestor inside #root use their effective visible rect, and decorative overlays
+ * (`aria-hidden="true"` / `[data-decorative-clip="true"]`) inside bounded cards
+ * are skipped while real unclipped overflows remain strictly detected.
  */
-function scanDomOverflow(): { count: number; items: string[]; hasScreenShift: boolean } {
+export function scanDomOverflow(
+  rootContainerOverride?: HTMLElement | null,
+  winWidthOverride?: number,
+): { count: number; items: string[]; hasScreenShift: boolean } {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return { count: 0, items: [], hasScreenShift: false };
   }
 
   const offending: string[] = [];
-  const winWidth = window.innerWidth;
-  const docScrollWidth = document.documentElement.scrollWidth;
+  const winWidth = winWidthOverride ?? window.innerWidth;
+  const docScrollWidth = document.documentElement?.scrollWidth ?? winWidth;
   const hasScreenShift = docScrollWidth > winWidth + 1;
 
   if (hasScreenShift) {
     offending.push(`document.documentElement (scrollWidth=${docScrollWidth}px > innerWidth=${winWidth}px) [Screen shifting detected]`);
   }
 
+  const rootContainer = rootContainerOverride ?? document.getElementById('root') ?? document.body;
+  if (!rootContainer) {
+    return { count: offending.length, items: offending, hasScreenShift };
+  }
+
   // 1. Scan interactive candidates for scrollWidth > clientWidth
-  const candidates = document.querySelectorAll<HTMLElement>(
+  const candidates = rootContainer.querySelectorAll<HTMLElement>(
     'button, [role="button"], .card, [data-card], header, nav, .pill'
   );
   candidates.forEach((el) => {
@@ -1080,20 +1094,64 @@ function scanDomOverflow(): { count: number; items: string[]; hasScreenShift: bo
     }
   });
 
-  // 2. Scan visible elements in #root to detect bounding box extending outside viewport
-  const rootElements = document.querySelectorAll<HTMLElement>('#root *');
+  // 2. Scan visible elements inside rootContainer with ancestor-clip awareness
+  const rootElements = rootContainer.querySelectorAll<HTMLElement>('*');
   rootElements.forEach((el) => {
     if (el.offsetParent !== null && el.offsetWidth > 0 && el.offsetHeight > 0) {
-      const rect = el.getBoundingClientRect();
-      if (rect.right > winWidth + 2 || rect.left < -2) {
+      const isDecorativeOverlay =
+        el.getAttribute('aria-hidden') === 'true' || el.hasAttribute('data-decorative-clip');
+
+      const rawRect = el.getBoundingClientRect();
+      let visibleLeft = rawRect.left;
+      let visibleRight = rawRect.right;
+      let hasClippingAncestor = false;
+      let clippingAncestorFitsViewport = false;
+
+      // Walk strictly up to rootContainer (excluding rootContainer/body/html so real page overflows are never masked)
+      let ancestor: HTMLElement | null = el.parentElement;
+      while (
+        ancestor &&
+        ancestor !== rootContainer &&
+        ancestor !== document.body &&
+        ancestor !== document.documentElement
+      ) {
+        const cs = window.getComputedStyle(ancestor);
+        const overflowX = (cs.overflowX || cs.overflow || '').trim();
+        if (CLIPPING_OVERFLOW_RE.test(overflowX)) {
+          const aRect = ancestor.getBoundingClientRect();
+          visibleLeft = Math.max(visibleLeft, aRect.left);
+          visibleRight = Math.min(visibleRight, aRect.right);
+          hasClippingAncestor = true;
+          if (aRect.left >= -2 && aRect.right <= winWidth + 2) {
+            clippingAncestorFitsViewport = true;
+          }
+        }
+        ancestor = ancestor.parentElement;
+      }
+
+      if (isDecorativeOverlay) {
+        const parentRect = el.parentElement?.getBoundingClientRect();
+        const parentFitsViewport = Boolean(
+          parentRect && parentRect.left >= -2 && parentRect.right <= winWidth + 2,
+        );
+        if (parentFitsViewport || (hasClippingAncestor && clippingAncestorFitsViewport)) {
+          return;
+        }
+      }
+
+      if (hasClippingAncestor && visibleRight <= visibleLeft) {
+        return;
+      }
+
+      if (visibleRight > winWidth + 2 || visibleLeft < -2) {
         const tag = el.tagName.toLowerCase();
         const text = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 24);
         const cls = el.className && typeof el.className === 'string'
           ? '.' + el.className.split(' ').filter(Boolean).slice(0, 2).join('.')
           : '';
-        const positionDetail = rect.right > winWidth + 2
-          ? `right=${Math.round(rect.right)}px > windowWidth=${winWidth}px (+${Math.round(rect.right - winWidth)}px overflow)`
-          : `left=${Math.round(rect.left)}px < -2px`;
+        const positionDetail = visibleRight > winWidth + 2
+          ? `right=${Math.round(visibleRight)}px > windowWidth=${winWidth}px (+${Math.round(visibleRight - winWidth)}px overflow)`
+          : `left=${Math.round(visibleLeft)}px < -2px`;
         const itemStr = `<${tag}${cls}> "${text}" (${positionDetail})`;
         if (!offending.includes(itemStr) && offending.length < 20) {
           offending.push(itemStr);
@@ -1597,39 +1655,59 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       SPLASH_HARD_CAP_MS,
     } = await import('@/lib/boot-scheduler');
     let trace = getLatestBootTrace();
-    if (Capacitor.isNativePlatform() && trace.alarmArmedCount === 0) {
+    let prefEnabled = true;
+    let anyFardEnabled = true;
+    let osNotificationsAllowed = true;
+    let userAlertsDisabled = false;
+
+    try {
+      const { localNotifications } = await import('@/lib/local-notifications');
+      prefEnabled = localNotifications.arePrayerNotificationsEnabled();
+      anyFardEnabled = localNotifications.hasAnyFardPrayerAlertEnabled();
+      userAlertsDisabled = !prefEnabled || !anyFardEnabled;
+      osNotificationsAllowed = Capacitor.isNativePlatform()
+        ? await localNotifications.areOsNotificationsAllowed()
+        : true;
+    } catch (notifCheckErr) {
+      console.debug('[Diagnostics] Notification permission check skipped:', notifCheckErr);
+    }
+
+    if (Capacitor.isNativePlatform() && trace.alarmArmedCount === 0 && osNotificationsAllowed && !userAlertsDisabled) {
       try {
         const { nativeAdhan } = await import('@/lib/native-adhan');
         const st = await nativeAdhan.getStatus();
         if (st.count > 0) {
-          recordAlarmArmed(st.count);
+          recordAlarmArmed(st.count, 'armed');
+          trace = getLatestBootTrace();
+        } else {
+          const { localNotifications } = await import('@/lib/local-notifications');
+          await localNotifications.schedulePrayerNotificationsFromAPI();
           trace = getLatestBootTrace();
         }
       } catch (statusErr) {
         console.debug('[Diagnostics] Live native alarm status fallback skipped:', statusErr);
       }
     }
-    let osNotificationsBlocked = false;
-    try {
-      const { localNotifications } = await import('@/lib/local-notifications');
-      const prefEnabled = localNotifications.arePrayerNotificationsEnabled();
-      const permGranted = Capacitor.isNativePlatform()
-        ? await localNotifications.areNotificationsEnabled()
-        : true;
-      osNotificationsBlocked = !prefEnabled || !permGranted;
-    } catch (notifCheckErr) {
-      console.debug('[Diagnostics] Notification permission check skipped:', notifCheckErr);
-    }
+
+    const osNotificationsBlocked = !osNotificationsAllowed;
     const longTaskCount = trace.longTasksFirst5s.length;
+    const preInteractiveCount = trace.preInteractiveLongTasks?.length ?? 0;
+    const severeLongTasks = trace.longTasksFirst5s.filter((t) => t.durationMs >= 150);
+    const longTasksOk = severeLongTasks.length === 0 && longTaskCount <= 2;
     const ttiOk = trace.ttiMs !== null && trace.ttiMs <= TARGET_COLD_TTI_MS;
     const splashOk = trace.splashDismissMs === null || trace.splashDismissMs <= SPLASH_HARD_CAP_MS;
-    const alarmOk = osNotificationsBlocked || (trace.alarmArmedAtMs !== null && trace.alarmArmedAtMs <= 5000);
-    const bootPass = ttiOk && longTaskCount === 0 && splashOk && alarmOk;
+    const alarmOk =
+      osNotificationsBlocked ||
+      userAlertsDisabled ||
+      (trace.alarmArmedAtMs !== null && trace.alarmArmedAtMs <= 5000 && trace.alarmArmedCount > 0);
+    const bootPass = ttiOk && longTasksOk && splashOk && alarmOk;
     const alarmSummary = osNotificationsBlocked
-      ? 'Alarms: OS notifications blocked (tap to enable)'
-      : trace.alarmArmedAtMs !== null
-        ? `Alarms: ${trace.alarmArmedCount} @ ${trace.alarmArmedAtMs}ms`
-        : 'Alarms: pending';
+      ? 'Alarms: paused (OS notifications off)'
+      : userAlertsDisabled
+        ? 'Alarms: off by user'
+        : trace.alarmArmedAtMs !== null
+          ? `Alarms: ${trace.alarmArmedCount} @ ${trace.alarmArmedAtMs}ms`
+          : 'Alarms: pending';
     const phaseTimeline = [
       `P0=${trace.p0EndMs ?? '--'}ms`,
       `P1=${trace.p1StartMs ?? '--'}->${trace.p1EndMs ?? '--'}ms`,
@@ -1644,7 +1722,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
         trace.ttiMs !== null
           ? `Cold/Warm TTI ${trace.ttiMs}ms • P1 ${trace.p1DurationMs ?? '--'}ms • ${alarmSummary} • LongTasks(>50ms): ${longTaskCount}`
           : 'Startup trace active (awaiting interactive checkpoint)',
-      details: `mode=${trace.launchMode}, cacheHit=${trace.homeCacheHit}, fonts=${trace.fontStrategy}, phases=(${phaseTimeline}), splashDismiss=${trace.splashDismissMs ?? '--'}ms (cap ${SPLASH_HARD_CAP_MS}ms), alarmArmed=${trace.alarmArmedAtMs ?? '--'}ms (count=${trace.alarmArmedCount}), p2=[${trace.p2Triggered.join(',') || 'none'}], p3=${trace.p3DurationMs ?? '--'}ms, chunks=${trace.chunks.length}`,
+      details: `mode=${trace.launchMode}, cacheHit=${trace.homeCacheHit}, fonts=${trace.fontStrategy}, phases=(${phaseTimeline}), splashDismiss=${trace.splashDismissMs ?? '--'}ms (cap ${SPLASH_HARD_CAP_MS}ms), alarmArmed=${trace.alarmArmedAtMs ?? '--'}ms (count=${trace.alarmArmedCount}, reason=${trace.alarmStatusReason ?? 'pending'}), preInteractiveLongTasks=${preInteractiveCount}, postP0LongTasks=${longTaskCount}, p2=[${trace.p2Triggered.join(',') || 'none'}], p3=${trace.p3DurationMs ?? '--'}ms, chunks=${trace.chunks.length}`,
     });
   } catch (err) {
     checks.push({

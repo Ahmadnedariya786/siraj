@@ -245,16 +245,23 @@ export class LocalNotificationManager {
    */
   async schedulePrayerNotificationsFromAPI(): Promise<void> {
     return this.runSerializedSchedule(async () => {
-      if (!this.arePrayerNotificationsEnabled()) {
-        recordAlarmArmed(0);
+      if (!this.arePrayerNotificationsEnabled() || !this.hasAnyFardPrayerAlertEnabled()) {
+        recordAlarmArmed(0, 'user-disabled');
         return;
       }
+
+      const osAllowed = await this.areOsNotificationsAllowed();
 
       if (!this.isInitialized) {
         const initialized = await this.initialize();
         // On native Android, AlarmManager.setAlarmClock() must still arm alarms even if
         // POST_NOTIFICATIONS is granted later during onboarding.
-        if (!initialized && !Capacitor.isNativePlatform()) return;
+        if (!initialized && !Capacitor.isNativePlatform()) {
+          if (!osAllowed) {
+            recordAlarmArmed(0, 'os-notifications-off');
+          }
+          return;
+        }
       }
 
       try {
@@ -300,11 +307,11 @@ export class LocalNotificationManager {
           if (Capacitor.isNativePlatform()) {
             const nativeStatus = await nativeAdhan.getStatus();
             if (nativeStatus.count > 0 && nativeStatus.enabled) {
-              recordAlarmArmed(nativeStatus.count);
+              recordAlarmArmed(nativeStatus.count, 'armed');
               return;
             }
           } else {
-            recordAlarmArmed(PRAYER_NAMES.length);
+            recordAlarmArmed(PRAYER_NAMES.length, 'armed');
             return;
           }
         }
@@ -313,7 +320,7 @@ export class LocalNotificationManager {
 
         const notifications: LocalNotificationSchema[] = [];
         const nativeAlarms: NativeAdhanAlarm[] = [];
-        const monthsFetched = new Set<string>();
+        const monthsPrefetched = new Set<string>();
         const syncTimings: ServiceWorkerPrayerTimings = {};
         const playAdhanAudio = this.isPrayerAlarmEnabled();
         const adhanConfig = adhanService.getAdhanConfig();
@@ -327,7 +334,7 @@ export class LocalNotificationManager {
 
         for (let dayOffset = 0; dayOffset < SCHEDULE_WINDOW_DAYS; dayOffset += 1) {
           if (dayOffset > 0) {
-            // Yield between multi-day prayer math iterations to keep startup LongTasks <= 50ms
+            // Yield between multi-day prayer math iterations to keep startup LongTasks <= 20ms
             await new Promise<void>((resolve) => setTimeout(resolve, 0));
           }
           const targetDate = new Date(now);
@@ -338,24 +345,29 @@ export class LocalNotificationManager {
           const month = targetDate.getMonth() + 1;
           const monthKey = `${year}-${month}`;
 
-          if (!monthsFetched.has(monthKey)) {
-            await AladhanAPI.fetchMonthlyCalendar(
-              locationData.latitude,
-              locationData.longitude,
-              year,
-              month,
-              method,
-              school
-            );
-            monthsFetched.add(monthKey);
-          }
-
           const dayData = AladhanAPI.getPrayerTimesForDate(
             targetDate,
             locationData.latitude,
             locationData.longitude,
             school
           );
+
+          // Non-blocking background calendar warmup on cache miss (never stalls P1 boot alarm arming)
+          if (!dayData && !monthsPrefetched.has(monthKey)) {
+            monthsPrefetched.add(monthKey);
+            if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+              void AladhanAPI.fetchMonthlyCalendar(
+                locationData.latitude,
+                locationData.longitude,
+                year,
+                month,
+                method,
+                school
+              ).catch((fetchErr) => {
+                console.debug('[LocalNotifications] Background monthly calendar warmup skipped:', fetchErr);
+              });
+            }
+          }
 
           let rawTimings: AladhanPrayerTime;
           if (dayData && dayData.timings) {
@@ -487,14 +499,18 @@ export class LocalNotificationManager {
           if (nativeAlarms.length > 0) {
             try {
               const scheduledCount = await nativeAdhan.schedule(nativeAlarms, true);
-              recordAlarmArmed(scheduledCount > 0 ? scheduledCount : nativeAlarms.length);
+              const effectiveCount = scheduledCount > 0 ? scheduledCount : nativeAlarms.length;
+              recordAlarmArmed(effectiveCount, osAllowed ? 'armed' : 'os-notifications-off');
               localStorage.setItem(LAST_SCHEDULE_SIGNATURE_KEY, signature);
             } catch (error) {
               console.warn('Failed to schedule native adhan alarms:', error);
+              if (!osAllowed) {
+                recordAlarmArmed(0, 'os-notifications-off');
+              }
             }
           } else {
             await nativeAdhan.clear();
-            recordAlarmArmed(0);
+            recordAlarmArmed(0, !this.hasAnyFardPrayerAlertEnabled() ? 'user-disabled' : (osAllowed ? 'pending' : 'os-notifications-off'));
             localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
           }
 
@@ -511,13 +527,13 @@ export class LocalNotificationManager {
             } catch (scheduleErr) {
               console.debug('[LocalNotifications] Web notification permission fallback:', scheduleErr);
             }
-            recordAlarmArmed(notifications.length);
+            recordAlarmArmed(notifications.length, osAllowed ? 'armed' : 'os-notifications-off');
             localStorage.setItem(LAST_SCHEDULE_SIGNATURE_KEY, signature);
             if (Object.keys(syncTimings).length > 0) {
               this.syncWithServiceWorker(syncTimings);
             }
           } else {
-            recordAlarmArmed(0);
+            recordAlarmArmed(0, !this.hasAnyFardPrayerAlertEnabled() ? 'user-disabled' : (osAllowed ? 'pending' : 'os-notifications-off'));
             localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
           }
         }
@@ -814,7 +830,7 @@ export class LocalNotificationManager {
   }
 
   /**
-   * Check if notifications are enabled
+   * Check if notifications are enabled (Capacitor permission check)
    */
   async areNotificationsEnabled(): Promise<boolean> {
     try {
@@ -826,8 +842,53 @@ export class LocalNotificationManager {
     }
   }
 
+  /**
+   * Authoritative OS-level notification check (respects Android NotificationManagerCompat
+   * via AndroidBridge / native alarm kernel diagnostics as well as Capacitor permissions).
+   */
+  async areOsNotificationsAllowed(): Promise<boolean> {
+    if (!Capacitor.isNativePlatform()) {
+      return true;
+    }
+    try {
+      const bridge = typeof window !== 'undefined'
+        ? (window as Window & { AndroidBridge?: { areNotificationsEnabled?: () => boolean } }).AndroidBridge
+        : undefined;
+      if (bridge && typeof bridge.areNotificationsEnabled === 'function') {
+        const allowed = bridge.areNotificationsEnabled();
+        if (typeof allowed === 'boolean') {
+          return allowed;
+        }
+      }
+    } catch (bridgeErr) {
+      console.debug('[LocalNotifications] AndroidBridge.areNotificationsEnabled fallback:', bridgeErr);
+    }
+
+    try {
+      const diag = await nativeAdhan.getAlarmKernelDiagnostics();
+      if (diag && typeof diag.notificationsEnabled === 'boolean') {
+        return diag.notificationsEnabled;
+      }
+    } catch (diagErr) {
+      console.debug('[LocalNotifications] AlarmKernelDiagnostics notificationsEnabled fallback:', diagErr);
+    }
+
+    return this.areNotificationsEnabled();
+  }
+
   arePrayerNotificationsEnabled(): boolean {
     return localStorage.getItem(PRAYER_NOTIFICATIONS_ENABLED_KEY) !== 'false';
+  }
+
+  hasAnyFardPrayerAlertEnabled(): boolean {
+    const cfg = adhanService.getAdhanConfig();
+    return (
+      cfg.fajrEnabled !== false ||
+      cfg.dhuhrEnabled !== false ||
+      cfg.asrEnabled !== false ||
+      cfg.maghribEnabled !== false ||
+      cfg.ishaEnabled !== false
+    );
   }
 
   private isPrayerAlarmEnabled(): boolean {

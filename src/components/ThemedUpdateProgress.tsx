@@ -552,10 +552,11 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
       : Math.max(1, Math.round((clampedProgress / 100) * 16));
     return (
       <div
-        className="w-full h-[11px] flex items-center gap-[2px] px-[2px] py-[1.5px] rounded-md border overflow-hidden"
+        className="w-full h-[11px] relative flex items-center gap-[2px] px-[2px] py-[1.5px] rounded-md border overflow-hidden"
         style={{
           background: 'var(--surface-2)',
           borderColor: 'var(--border)',
+          contain: 'layout paint',
         }}
         role="progressbar"
         aria-valuemin={0}
@@ -596,6 +597,7 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
         style={{
           background: 'var(--surface-2)',
           borderColor: 'var(--border)',
+          contain: 'layout paint',
         }}
         role="progressbar"
         aria-valuemin={0}
@@ -617,7 +619,9 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
         })}
         {(isDownloading || isVerifying || isConnecting) && (
           <div
-            className="absolute inset-y-0 w-1/3 pointer-events-none siraj-upd-glint"
+            aria-hidden="true"
+            data-decorative-clip="true"
+            className="absolute inset-y-0 left-0 w-1/3 pointer-events-none siraj-upd-glint"
             style={{
               background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.42), transparent)',
             }}
@@ -633,6 +637,7 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
       style={{
         background: 'var(--surface-2)',
         borderColor: 'var(--border)',
+        contain: 'layout paint',
       }}
       role="progressbar"
       aria-valuemin={0}
@@ -641,7 +646,11 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
     >
       {/* Persian Indigo subtle geometric node markers on track */}
       {variant === 'astrolabe-pulse' && (
-        <div className="absolute inset-0 pointer-events-none">
+        <div
+          aria-hidden="true"
+          data-decorative-clip="true"
+          className="absolute inset-0 overflow-hidden pointer-events-none"
+        >
           {ASTROLABE_NODES.map((pct) => (
             <span
               key={pct}
@@ -665,11 +674,14 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
           width: `${fillWidthPct}%`,
           background: barGradient,
           opacity: isPaused ? 0.65 : 1,
+          contain: 'layout paint',
         }}
       >
         {/* Burgundy Velvet: Diagonal woven velvet ribbon */}
         {variant === 'velvet-ribbon' && !isError && !isComplete && (
           <div
+            aria-hidden="true"
+            data-decorative-clip="true"
             className={`absolute inset-y-0 left-0 w-[200%] pointer-events-none ${
               isDownloading || isVerifying || isConnecting ? 'siraj-upd-braid-slide' : ''
             }`}
@@ -683,6 +695,8 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
         {/* Imperial Violet: Liquid wave crest overlay */}
         {variant === 'amethyst-tide' && !isError && !isComplete && (
           <div
+            aria-hidden="true"
+            data-decorative-clip="true"
             className={`absolute inset-y-0 left-0 w-[200%] pointer-events-none opacity-45 ${
               isDownloading || isVerifying || isConnecting ? 'siraj-upd-braid-slide' : ''
             }`}
@@ -696,6 +710,8 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
         {/* Royal Sapphire: Traveling constellation star-nodes */}
         {variant === 'celestial-orbit' && (isDownloading || isVerifying || isConnecting) && (
           <div
+            aria-hidden="true"
+            data-decorative-clip="true"
             className="absolute inset-y-0 left-0 w-[200%] flex items-center gap-4 px-2 pointer-events-none siraj-upd-braid-slide"
           >
             <span className="w-1 h-1 rounded-full bg-white/85 shrink-0" />
@@ -714,7 +730,9 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
           isVerifying) &&
           (isDownloading || isVerifying) && (
             <div
-              className="absolute inset-y-0 w-1/3 pointer-events-none siraj-upd-glint"
+              aria-hidden="true"
+              data-decorative-clip="true"
+              className="absolute inset-y-0 left-0 w-1/3 pointer-events-none siraj-upd-glint"
               style={{
                 background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.48), transparent)',
               }}
@@ -726,7 +744,9 @@ const ThemedProgressBar: React.FC<BarProps> = ({ variant, state, clampedProgress
           isDownloading &&
           fillWidthPct >= 8 && (
             <span
-              className={`absolute right-[2px] top-1/2 -translate-y-1/2 w-[7px] h-[7px] rounded-full ${
+              aria-hidden="true"
+              data-decorative-clip="true"
+              className={`absolute right-[2px] top-1/2 -translate-y-1/2 w-[7px] h-[7px] rounded-full pointer-events-none ${
                 variant === 'obsidian-eclipse' ? 'siraj-upd-pulse-soft' : ''
               }`}
               style={{
@@ -858,9 +878,10 @@ export const ThemedUpdateProgress: React.FC<ThemedUpdateProgressProps> = ({
 
   return (
     <div
-      className={`w-full max-w-full box-border overflow-hidden flex flex-col ${
+      className={`relative w-full max-w-full box-border overflow-hidden flex flex-col ${
         compact ? 'gap-2' : 'gap-2.5'
       } ${className}`}
+      style={{ contain: 'layout paint' }}
     >
       {/* Main 360px-Safe 2-Column Row: 48x48 Visual Indicator + Progress Details */}
       <div className={`flex items-start w-full min-w-0 ${compact ? 'gap-2.5' : 'gap-3'}`}>

@@ -594,6 +594,9 @@ export class WidgetService {
         await syncPrayerData(prayerPayload);
       }
 
+      // Yield between prayer widget sync and daily content hydration to keep slices <= 20ms
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
       // 2. Push daily content (ayah + hadith)
       const dailyPayload = buildDailyContentPayload();
       if (dailyPayload) {

@@ -38,6 +38,7 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
   useEffect(() => {
     if (!isOpen) {
       setKeyInput('');
+      setShowPassword(false);
       setErrorMessage(null);
       setIsVerifying(false);
       return;
@@ -197,7 +198,7 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
                 }}
                 disabled={isVerifying || isCooldownActive}
                 placeholder={isCooldownActive ? 'Security cooldown active...' : 'Enter Owner Master Key'}
-                className="h-11 pr-10 text-sm rounded-xl font-mono"
+                className="h-11 pr-12 text-sm rounded-xl font-mono"
                 style={{
                   background: 'var(--surface-2)',
                   borderColor: errorMessage ? 'var(--danger)' : 'var(--border)',
@@ -207,12 +208,17 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
               />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  setShowPassword((prev) => !prev);
+                  inputRef.current?.focus();
+                }}
                 tabIndex={-1}
-                className="absolute right-3 p-1 rounded-md text-muted-foreground hover:text-foreground transition-colors"
+                className="absolute right-1 min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted/30 transition-colors"
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                {showPassword ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
               </button>
             </div>
 

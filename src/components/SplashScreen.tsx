@@ -5,6 +5,8 @@ import { getAnimationTier } from "@/lib/device-performance";
 import {
     BOOT_P0_COMPLETE_EVENT,
     SPLASH_HARD_CAP_MS,
+    getLatestBootTrace,
+    getRemainingSplashBudgetMs,
     markSplashDismissed,
 } from "@/lib/boot-scheduler";
 
@@ -149,13 +151,18 @@ export function SplashScreen({ animationsEnabled, showGreeting, onComplete }: Sp
 
         window.addEventListener(BOOT_P0_COMPLETE_EVENT, beginFadeAndDismiss, { once: true });
 
+        // If P0 already completed before this effect attached, dismiss immediately
+        if (getLatestBootTrace().p0EndMs !== null) {
+            beginFadeAndDismiss();
+        }
+
         const failsafeTimer = setTimeout(() => {
             beginFadeAndDismiss();
-        }, Math.max(200, SPLASH_HARD_CAP_MS - 260));
+        }, getRemainingSplashBudgetMs(SPLASH_HARD_CAP_MS - 150));
 
         const hardDeadlineTimer = setTimeout(() => {
             triggerComplete();
-        }, Math.max(300, SPLASH_HARD_CAP_MS - 80));
+        }, getRemainingSplashBudgetMs(SPLASH_HARD_CAP_MS - 80));
 
         if (!hasPrePaintSplash && !shouldAnimate) {
             const fastTimer = setTimeout(() => {

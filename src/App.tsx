@@ -25,12 +25,13 @@ import { useAutoBackup } from "@/hooks/useAutoBackup";
 import { useAnimationTier } from "@/hooks/useAnimationTier";
 import { preloadCriticalResources, isLowEndDevice, monitorFPS } from "@/lib/performance-optimizations";
 import { applyTieredVisualOverrides, getAnimationTier } from "@/lib/device-performance";
-import { recordBreadcrumb } from "@/lib/diagnostics-engine";
 import { TilawahProvider, useTilawah } from "@/contexts/TilawahContext";
 import {
+  BOOT_P0_COMPLETE_EVENT,
   runP1IdleChunks,
   scheduleP3NetworkIdle,
   SPLASH_HARD_CAP_MS,
+  getRemainingSplashBudgetMs,
   markSplashDismissed,
   markBootOrchestratorStarted,
   getLatestBootTrace,
@@ -45,6 +46,16 @@ import {
 } from "@/lib/boot-scheduler";
 import { initHomeLastStateSyncListeners } from "@/lib/home-last-state";
 
+function recordRouteBreadcrumb(type: string, message: string): void {
+  import('@/lib/diagnostics-engine')
+    .then(({ recordBreadcrumb }) => {
+      recordBreadcrumb(type, message);
+    })
+    .catch((err) => {
+      console.debug('[RouteBreadcrumb] Deferred record skipped:', err);
+    });
+}
+
 /**
  * RouteBreadcrumbTracker — automatically logs timestamped breadcrumbs on every route change.
  */
@@ -55,9 +66,9 @@ function RouteBreadcrumbTracker() {
   useEffect(() => {
     const current = (location.pathname || '/') + (location.search || '') + (location.hash || '');
     if (prevPathRef.current !== null && prevPathRef.current !== current) {
-      recordBreadcrumb('ROUTE_CHANGE', `${prevPathRef.current} -> ${current}`);
+      recordRouteBreadcrumb('ROUTE_CHANGE', `${prevPathRef.current} -> ${current}`);
     } else if (prevPathRef.current === null) {
-      recordBreadcrumb('ROUTE_INITIAL', current);
+      recordRouteBreadcrumb('ROUTE_INITIAL', current);
     }
     prevPathRef.current = current;
   }, [location]);
@@ -435,6 +446,45 @@ function AppContent({ splashActive }: { splashActive?: boolean }) {
   const { animationEnabled, greetingEnabled } = useSettings();
   const tier = useAnimationTier();
   const reduceMotion = tier.shouldReduceAnimations;
+  const [overlaysStage, setOverlaysStage] = useState<0 | 1 | 2>(() =>
+    getLatestBootTrace().p0EndMs !== null ? 1 : 0,
+  );
+
+  useEffect(() => {
+    let stage1Timer: ReturnType<typeof setTimeout> | null = null;
+    let stage2Timer: ReturnType<typeof setTimeout> | null = null;
+
+    const armStage2 = () => {
+      if (stage2Timer !== null) return;
+      stage2Timer = setTimeout(() => {
+        setOverlaysStage((prev) => (prev < 2 ? 2 : prev));
+      }, 950);
+    };
+
+    const promoteToStage1 = () => {
+      if (stage1Timer !== null) return;
+      stage1Timer = setTimeout(() => {
+        setOverlaysStage((prev) => (prev < 1 ? 1 : prev));
+        armStage2();
+      }, 0);
+    };
+
+    if (getLatestBootTrace().p0EndMs !== null) {
+      promoteToStage1();
+    } else {
+      window.addEventListener(BOOT_P0_COMPLETE_EVENT, promoteToStage1, { once: true });
+      stage1Timer = setTimeout(() => {
+        setOverlaysStage((prev) => (prev < 1 ? 1 : prev));
+        armStage2();
+      }, 900);
+    }
+
+    return () => {
+      window.removeEventListener(BOOT_P0_COMPLETE_EVENT, promoteToStage1);
+      if (stage1Timer !== null) clearTimeout(stage1Timer);
+      if (stage2Timer !== null) clearTimeout(stage2Timer);
+    };
+  }, []);
 
   return (
     <MotionConfig reducedMotion={(!animationEnabled || reduceMotion) ? "always" : "user"}>
@@ -445,19 +495,27 @@ function AppContent({ splashActive }: { splashActive?: boolean }) {
             <div className="theme-app-pattern sig-pattern-layer" aria-hidden="true" />
 
             <div className="flex flex-col min-h-screen overflow-x-hidden relative bg-transparent" style={{ position: 'relative', zIndex: 1, background: 'transparent' }}>
-              <Suspense fallback={null}>
-                <GlobalTilawahBar />
-              </Suspense>
-              <div className="flex-shrink-0">
+              {overlaysStage >= 2 && (
                 <Suspense fallback={null}>
-                  <GlobalPrayerAlarm />
-                  {greetingEnabled && <SalamGreeting splashActive={splashActive} />}
-                  <FestivePopup />
-                  <EidChecklistNotification />
-                  <FitranaCalculatorNotification />
-                  <AutoBackupRestoreDialog />
+                  <GlobalTilawahBar />
                 </Suspense>
-              </div>
+              )}
+              {overlaysStage >= 1 && (
+                <div className="flex-shrink-0">
+                  <Suspense fallback={null}>
+                    <GlobalPrayerAlarm />
+                    {greetingEnabled && <SalamGreeting splashActive={splashActive} />}
+                    {overlaysStage >= 2 && (
+                      <>
+                        <FestivePopup />
+                        <EidChecklistNotification />
+                        <FitranaCalculatorNotification />
+                        <AutoBackupRestoreDialog />
+                      </>
+                    )}
+                  </Suspense>
+                </div>
+              )}
 
               <LayoutManager>
                 <RoutedErrorBoundary>
@@ -472,12 +530,14 @@ function AppContent({ splashActive }: { splashActive?: boolean }) {
             </div>
 
             <BottomNav />
-            <Suspense fallback={null}>
-              <TilawahPlayerModal />
-              <GlobalRadioPlayer />
-              <GlobalQuranPlayer />
-              <GlobalNasheedPlayer />
-            </Suspense>
+            {overlaysStage >= 2 && (
+              <Suspense fallback={null}>
+                <TilawahPlayerModal />
+                <GlobalRadioPlayer />
+                <GlobalQuranPlayer />
+                <GlobalNasheedPlayer />
+              </Suspense>
+            )}
           </TilawahProvider>
         </BrowserRouter>
       </LazyMotionWrapper>
@@ -568,18 +628,25 @@ function AppShell() {
     }
   }, []);
 
-  // Hard cap failsafe: splash dismisses at P0 complete or at most 850ms (< 900ms cap)
+  // Hard cap failsafe: splash dismisses at P0 complete or at most 750ms from boot origin (< 900ms cap)
   useEffect(() => {
-    if (!splashEnabled) {
+    if (!splashEnabled || isWarmOrWidgetLaunch) {
       handleSplashComplete();
       forceReleaseSplashScrollLock();
       return;
     }
+    const onP0Done = () => {
+      handleSplashComplete();
+    };
+    window.addEventListener(BOOT_P0_COMPLETE_EVENT, onP0Done, { once: true });
     const timer = setTimeout(() => {
       handleSplashComplete();
       forceReleaseSplashScrollLock();
-    }, Math.max(250, SPLASH_HARD_CAP_MS - 50));
-    return () => clearTimeout(timer);
+    }, getRemainingSplashBudgetMs(SPLASH_HARD_CAP_MS - 150));
+    return () => {
+      window.removeEventListener(BOOT_P0_COMPLETE_EVENT, onP0Done);
+      clearTimeout(timer);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []); // Strictly empty dependency array []
 
@@ -624,10 +691,10 @@ function AppShell() {
     if (!bootStartedRef.current && markBootOrchestratorStarted()) {
       bootStartedRef.current = true;
 
-      // P1 — Staggered sequential idle-chunked boot slices (<=30ms per slice, zero Home pointer-events block)
+      // P1 — Staggered sequential idle-chunked boot slices (<=20ms per slice, zero Home pointer-events block)
       runP1IdleChunks([
         {
-          name: 'p1-sw-and-alarms',
+          name: 'p1-sw-init',
           delayMs: P1_SW_ALARMS_DELAY_MS, // t + 350ms
           run: async () => {
             markStartupStep('service-worker-init');
@@ -651,22 +718,36 @@ function AppShell() {
             } finally {
               completeStartupStep('service-worker-init');
             }
-
-            await yieldToMainThread(true, 200);
-
+          },
+        },
+        {
+          name: 'p1-alarms-arm',
+          delayMs: P1_SW_ALARMS_DELAY_MS + 80,
+          run: async () => {
             try {
               const { localNotifications } = await import('@/lib/local-notifications');
+              const prefEnabled = localNotifications.arePrayerNotificationsEnabled();
+              const anyFardEnabled = localNotifications.hasAnyFardPrayerAlertEnabled();
+              if (!prefEnabled || !anyFardEnabled) {
+                recordAlarmArmed(0, 'user-disabled');
+                return;
+              }
+              const osAllowed = await localNotifications.areOsNotificationsAllowed();
               await localNotifications.initialize();
-              await yieldToMainThread(true, 150);
+              await yieldToMainThread(true, 120);
               await localNotifications.schedulePrayerNotificationsFromAPI();
               const currentTrace = getLatestBootTrace();
               if (currentTrace.alarmArmedAtMs === null) {
                 if (Capacitor.isNativePlatform()) {
                   const { nativeAdhan } = await import('@/lib/native-adhan');
                   const st = await nativeAdhan.getStatus();
-                  recordAlarmArmed(st.count > 0 ? st.count : (localNotifications.arePrayerNotificationsEnabled() ? 5 : 0));
+                  if (st.count > 0) {
+                    recordAlarmArmed(st.count, osAllowed ? 'armed' : 'os-notifications-off');
+                  } else {
+                    recordAlarmArmed(0, osAllowed ? 'pending' : 'os-notifications-off');
+                  }
                 } else {
-                  recordAlarmArmed(localNotifications.arePrayerNotificationsEnabled() ? 5 : 0);
+                  recordAlarmArmed(osAllowed ? 5 : 0, osAllowed ? 'armed' : 'os-notifications-off');
                 }
               }
             } catch (e) {
@@ -675,7 +756,7 @@ function AppShell() {
           },
         },
         {
-          name: 'p1-widget-sync',
+          name: 'widget-auto-update-init',
           delayMs: P1_WIDGET_SYNC_DELAY_MS, // t + 900ms
           run: async () => {
             markStartupStep('widget-auto-update-init');
@@ -720,17 +801,25 @@ function AppShell() {
             } finally {
               completeStartupStep('widget-auto-update-init');
             }
-
-            await yieldToMainThread(true, 200);
+          },
+        },
+        {
+          name: 'p1-qaza-sajdah-sync',
+          delayMs: P1_WIDGET_SYNC_DELAY_MS + 120,
+          run: async () => {
             await import('@/lib/qaza-tracker')
               .then(({ initQazaRolloverListeners }) => initQazaRolloverListeners())
               .catch((err) => console.debug('Qaza rollover init skipped:', err));
-            await yieldToMainThread(true, 150);
+            await yieldToMainThread(true, 120);
             await import('@/lib/sajdah-reminder')
               .then(({ initSajdahReminderLifecycle }) => initSajdahReminderLifecycle())
               .catch((err) => console.debug('Sajdah reminder init skipped:', err));
-
-            await yieldToMainThread(true, 200);
+          },
+        },
+        {
+          name: 'notification-service-init',
+          delayMs: P1_WIDGET_SYNC_DELAY_MS + 240,
+          run: async () => {
             markStartupStep('notification-service-init');
             try {
               const { notificationManager } = await import('@/lib/notification-manager');
@@ -741,30 +830,44 @@ function AppShell() {
             } finally {
               completeStartupStep('notification-service-init');
             }
-
-            await yieldToMainThread(true, 150);
+          },
+        },
+        {
+          name: 'backup-restore',
+          delayMs: P1_WIDGET_SYNC_DELAY_MS + 360,
+          run: async () => {
             markStartupStep('backup-restore');
-            import('@/lib/backup-service')
-              .then(({ initBackupService }) => initBackupService())
-              .catch((e) => console.warn('Startup: initBackupService failed', e))
-              .finally(() => completeStartupStep('backup-restore'));
-
+            try {
+              const { initBackupService } = await import('@/lib/backup-service');
+              initBackupService();
+            } catch (e) {
+              console.warn('Startup: initBackupService failed', e);
+            } finally {
+              completeStartupStep('backup-restore');
+            }
+          },
+        },
+        {
+          name: 'p1-onboarding-perms',
+          delayMs: P1_WIDGET_SYNC_DELAY_MS + 480,
+          run: async () => {
             markStartupStep('onboarding-permissions-init');
-            if (Capacitor.isNativePlatform()) {
-              import('@/lib/onboarding-permissions')
-                .then(({ healPermissionOnboardingFlags, runFirstLaunchPermissionOnboarding }) => {
-                  healPermissionOnboardingFlags().catch((err) => console.debug('Heal onboarding skipped:', err));
-                  return runFirstLaunchPermissionOnboarding();
-                })
-                .catch((err) => console.warn('Startup permission onboarding error:', err))
-                .finally(() => completeStartupStep('onboarding-permissions-init'));
-            } else {
+            try {
+              if (Capacitor.isNativePlatform()) {
+                const { healPermissionOnboardingFlags, runFirstLaunchPermissionOnboarding } = await import('@/lib/onboarding-permissions');
+                await healPermissionOnboardingFlags().catch((err) => console.debug('Heal onboarding skipped:', err));
+                await yieldToMainThread(true, 120);
+                await runFirstLaunchPermissionOnboarding();
+              }
+            } catch (err) {
+              console.warn('Startup permission onboarding error:', err);
+            } finally {
               completeStartupStep('onboarding-permissions-init');
             }
           },
         },
         {
-          name: 'p1-events-and-stale-prayer',
+          name: 'islamic-events-init',
           delayMs: P1_EVENTS_PRAYER_DELAY_MS, // t + 1500ms
           run: async () => {
             try {
@@ -778,7 +881,7 @@ function AppShell() {
               console.warn('Failed to safety clear Ramadan notifications', e);
             }
 
-            await yieldToMainThread(true, 200);
+            await yieldToMainThread(true, 150);
 
             markStartupStep('islamic-events-init');
             try {
@@ -789,6 +892,8 @@ function AppShell() {
             } finally {
               completeStartupStep('islamic-events-init');
             }
+
+            await yieldToMainThread(true, 120);
 
             // Stale prayer cache check: trigger refresh if cached Home state date is from a previous day
             try {

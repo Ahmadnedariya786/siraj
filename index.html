@@ -141,6 +141,13 @@
         function dismissInitialSplash() {
           if (splashFadeStarted) return;
           splashFadeStarted = true;
+          try {
+            if (typeof window.__NOOR_SPLASH_DISMISSED_AT !== 'number') {
+              window.__NOOR_SPLASH_DISMISSED_AT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            }
+          } catch (timeErr) {
+            console.debug('Splash timestamp capture skipped:', timeErr);
+          }
           releaseSplashLocks();
           try {
             var el = document.getElementById('initial-splash');
@@ -161,8 +168,8 @@
         }
         window.__NOOR_DISMISS_SPLASH = dismissInitialSplash;
 
-        // Hard cap 800ms unconditional failsafe: smoothly fades splash and releases pointer/scroll locks
-        setTimeout(dismissInitialSplash, 800);
+        // Hard cap 750ms unconditional failsafe: smoothly fades splash and releases pointer/scroll locks
+        setTimeout(dismissInitialSplash, 750);
         window.addEventListener('noor:boot-p0-complete', function () {
           dismissInitialSplash();
         }, { once: true });

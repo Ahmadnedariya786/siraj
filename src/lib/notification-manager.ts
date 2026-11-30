@@ -892,21 +892,26 @@ export class NotificationManager {
       return;
     }
 
-    await Promise.all([
-      this.checkRamadanCountdown(),
-      this.checkEidGreetings(),
-      this.checkFridayKahfReminder(),
-      this.checkDailyHadith(),
-      this.checkQuranicVerses(),
-      this.checkDhikrReminders(),
-      this.checkIslamicKnowledge(),
-      this.checkMotivationalMessages(),
-      this.checkTahajjudReminders(),
-      this.checkDuhaReminders(),
-      this.checkFastingDaysReminders(),
-      this.checkQuranTrackerReminders(),
-      this.checkBedtimeDuaReminders(),
-    ]);
+    const reminderChecks: Array<() => Promise<void> | void> = [
+      () => this.checkRamadanCountdown(),
+      () => this.checkEidGreetings(),
+      () => this.checkFridayKahfReminder(),
+      () => this.checkDailyHadith(),
+      () => this.checkQuranicVerses(),
+      () => this.checkDhikrReminders(),
+      () => this.checkIslamicKnowledge(),
+      () => this.checkMotivationalMessages(),
+      () => this.checkTahajjudReminders(),
+      () => this.checkDuhaReminders(),
+      () => this.checkFastingDaysReminders(),
+      () => this.checkQuranTrackerReminders(),
+      () => this.checkBedtimeDuaReminders(),
+    ];
+
+    for (const runCheck of reminderChecks) {
+      await runCheck();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    }
   }
 
   // Check notifications (alias used on app resume / wake to catch any missed reminders)
@@ -920,17 +925,12 @@ export class NotificationManager {
     if (this.intervalId !== null) {
       return;
     }
-    // Prevent duplicate permission check intervals
-    if (this.permissionCheckInterval !== null) {
-      // interval already running
-    }
-    this.ensureLoaded();
 
     // On low-end devices, check less frequently to reduce battery/CPU impact
     const checkInterval = isLowEndDevice() ? 300000 : 60000;
 
     this.intervalId = setInterval(() => {
-      this.checkAllNotifications();
+      void this.checkAllNotifications();
     }, checkInterval);
 
     // For APK users, add persistent permission checking
@@ -953,8 +953,13 @@ export class NotificationManager {
       }, 30 * 60 * 1000); // 30 minutes
     }
 
-    // Check immediately on start
-    this.checkAllNotifications();
+    // Defer hydration & initial reminder scan to yielded micro-slices (<= 20ms each)
+    setTimeout(() => {
+      this.ensureLoaded();
+      setTimeout(() => {
+        void this.checkAllNotifications();
+      }, 0);
+    }, 0);
   }
 
   // Get notification history

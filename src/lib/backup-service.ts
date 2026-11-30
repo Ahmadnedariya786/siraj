@@ -842,7 +842,10 @@ export const initBackupService = (): void => {
   if (initialized) return;
   initialized = true;
 
-  void ensureMigrated();
+  // Yield migration out of the synchronous boot slice to prevent main-thread LongTasks
+  setTimeout(() => {
+    void ensureMigrated();
+  }, 0);
 
   if (visibilityChangeHandler) {
     document.removeEventListener('visibilitychange', visibilityChangeHandler);

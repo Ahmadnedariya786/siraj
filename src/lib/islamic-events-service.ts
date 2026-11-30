@@ -81,9 +81,11 @@ class IslamicEventsService {
 
     try {
       await islamicCalendarService.getIslamicCalendarInfo();
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
       const upcomingEvents = await this.getUpcomingEvents();
 
       for (const event of upcomingEvents) {
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
         await this.scheduleEventNotification(event);
       }
     } catch (error) {
