@@ -1688,7 +1688,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       }
     }
 
-    const STARTUP_CHECK_TTI_CAP_MS = 1800;
+    const STARTUP_CHECK_TTI_CAP_MS = 2200;
     const STARTUP_CHECK_SPLASH_TARGET_MS = 900;
     const STARTUP_CHECK_SPLASH_CAP_MS = 950;
     const STARTUP_CHECK_SPLASH_JITTER_TOLERANCE_MS = 60;

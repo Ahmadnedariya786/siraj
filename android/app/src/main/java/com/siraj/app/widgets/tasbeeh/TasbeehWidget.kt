@@ -61,7 +61,7 @@ class TasbeehWidget : AppWidgetProvider() {
                 val progressFraction = (state.sessionCount.toFloat() / target.toFloat()).coerceIn(0f, 1f)
 
                 val ringBitmap = WidgetStyleHelper.renderProgressRingBitmap(
-                    sizePx = 320,
+                    sizePx = 280,
                     progressPercent = progressFraction,
                     accentHex = style.accentHex
                 )
@@ -87,7 +87,7 @@ class TasbeehWidget : AppWidgetProvider() {
                 } catch (_: Throwable) {}
 
                 // ─── 4. Font Scaling ───
-                val scaledCount = (28f * style.fontScale / 100f).coerceIn(22f, 34f)
+                val scaledCount = (24f * style.fontScale / 100f).coerceIn(18f, 28f)
                 views.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, scaledCount)
 
                 // ─── 5. Tap-to-open Siraj Widget Settings on outer card & top dhikr title ───

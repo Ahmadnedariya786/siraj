@@ -2,10 +2,9 @@
 <!--
   Interactive Tasbeeh Counter Widget (2×2)
   ─────────────────────────────────────────────────
-  - High-DPI circular dhikr progress ring (count / target)
-  - Top Arabic Dhikr chip (tap -> opens Siraj Widget Settings)
-  - Center bold tabular counter + "+1" interactive tap target
-  - Bottom-left "↺" reset button + Total today
+  - Top Arabic Dhikr chip (cleanly above ring, tap -> opens Siraj Widget Settings)
+  - Dedicated 98dp×98dp circular dhikr progress ring wrapping ONLY center counter + "+1"
+  - Bottom Total today (cleanly below ring) + Corner "↺" reset button
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -21,30 +20,25 @@
         android:scaleType="fitXY"
         android:contentDescription="@null" />
 
-    <!-- High-DPI circular dhikr progress ring -->
-    <ImageView
-        android:id="@+id/widget_target_ring"
-        android:layout_width="136dp"
-        android:layout_height="136dp"
-        android:layout_gravity="center"
-        android:scaleType="fitCenter"
-        android:contentDescription="@null" />
-
-    <!-- Main vertical layout -->
+    <!-- Main vertical layout with guaranteed clearance above & below ring -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="10dp"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
         android:layoutDirection="locale"
         android:textDirection="locale">
 
-        <!-- Top Arabic Dhikr chip (tap opens Siraj) -->
+        <!-- Top Arabic Dhikr chip (cleanly above ring, tap opens Siraj) -->
         <TextView
             android:id="@+id/widget_dhikr_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
             android:background="@drawable/widget_chip_shape"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
@@ -52,7 +46,7 @@
             android:paddingBottom="2.5dp"
             android:text="سُبْحَانَ اللهِ"
             android:textColor="@color/widget_accent_gold"
-            android:textSize="11sp"
+            android:textSize="10.5sp"
             android:textStyle="bold"
             android:singleLine="true"
             android:ellipsize="end"
@@ -64,60 +58,75 @@
             android:layout_height="wrap_content"
             android:visibility="gone" />
 
-        <!-- Interactive Center Counter + "+1" Tap Area -->
-        <LinearLayout
-            android:id="@+id/widget_count_area"
-            android:layout_width="104dp"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp">
+        <!-- Dedicated Center Ring Container (96dp × 96dp) -->
+        <FrameLayout
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center">
 
-            <TextView
-                android:id="@+id/widget_count"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-condensed"
-                android:letterSpacing="-0.03"
-                android:text="0"
-                android:textColor="#FFFFFF"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                android:includeFontPadding="false" />
+            <!-- High-DPI circular dhikr progress ring -->
+            <ImageView
+                android:id="@+id/widget_target_ring"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitCenter"
+                android:contentDescription="@null" />
 
-            <TextView
-                android:id="@+id/widget_target"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="/ 33"
-                android:textColor="#94A3B8"
-                android:textSize="9.5sp"
-                android:textStyle="bold"
-                android:includeFontPadding="false" />
+            <!-- Interactive Center Counter + "+1" Tap Area -->
+            <LinearLayout
+                android:id="@+id/widget_count_area"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:padding="6dp">
 
-            <TextView
-                android:id="@+id/widget_btn_increment"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:background="@drawable/widget_chip_shape"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp"
-                android:text="+1"
-                android:textColor="@color/widget_accent_gold"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:includeFontPadding="false" />
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-condensed"
+                    android:letterSpacing="-0.03"
+                    android:text="0"
+                    android:textColor="#FFFFFF"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false" />
 
-        <!-- Total today -->
+                <TextView
+                    android:id="@+id/widget_target"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="/ 33"
+                    android:textColor="#94A3B8"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/widget_btn_increment"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/widget_chip_shape"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:paddingTop="2dp"
+                    android:paddingBottom="2dp"
+                    android:text="+1"
+                    android:textColor="@color/widget_accent_gold"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Total today (cleanly below ring) -->
         <TextView
             android:id="@+id/widget_total_today"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:text="Total: 0"
             android:textColor="#94A3B8"
             android:textSize="9sp"

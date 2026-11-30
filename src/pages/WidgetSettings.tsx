@@ -1179,43 +1179,46 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 7: INTERACTIVE TASBEEH (2x2) ══════ */}
             {previewTab === 'tasbeeh' && (
-              <div className="flex flex-col items-center justify-center py-1 space-y-2">
-                <div className="relative w-40 h-40 flex flex-col items-center justify-center select-none">
-                  <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full">
-                    <circle cx="80" cy="80" r="72" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.2" strokeWidth="7" />
+              <div className="relative flex flex-col items-center justify-center py-1.5 space-y-1.5 select-none">
+                {/* Top Arabic Dhikr chip cleanly above ring */}
+                <span
+                  className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border font-arabic"
+                  style={{
+                    backgroundColor: 'rgba(255,255,255,0.08)',
+                    borderColor: activePreset.borderHex,
+                    color: activePreset.accentHex,
+                  }}
+                >
+                  سُبْحَانَ اللهِ
+                </span>
+
+                {/* Dedicated circular ring wrapping ONLY counter + / 33 + +1 */}
+                <div className="relative w-28 h-28 flex flex-col items-center justify-center">
+                  <svg viewBox="0 0 120 120" className="absolute inset-0 w-full h-full">
+                    <circle cx="60" cy="60" r="52" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.2" strokeWidth="6" />
                     <circle
-                      cx="80"
-                      cy="80"
-                      r="72"
+                      cx="60"
+                      cy="60"
+                      r="52"
                       fill="none"
                       stroke={activePreset.accentHex}
-                      strokeWidth="7"
+                      strokeWidth="6"
                       strokeLinecap="round"
-                      strokeDasharray={2 * Math.PI * 72}
-                      strokeDashoffset={2 * Math.PI * 72 * (1 - (tasbeehPreviewCount % 33) / 33)}
-                      transform="rotate(-90 80 80)"
+                      strokeDasharray={2 * Math.PI * 52}
+                      strokeDashoffset={2 * Math.PI * 52 * (1 - (tasbeehPreviewCount % 33) / 33)}
+                      transform="rotate(-90 60 60)"
                     />
                   </svg>
-                  <span
-                    className="relative z-10 text-[10px] font-bold px-2.5 py-0.5 rounded-full border font-arabic"
-                    style={{
-                      backgroundColor: 'rgba(255,255,255,0.08)',
-                      borderColor: activePreset.borderHex,
-                      color: activePreset.accentHex,
-                    }}
-                  >
-                    سُبْحَانَ اللهِ
-                  </span>
-                  <div className="relative z-10 text-2xl font-extrabold font-mono tabular-nums mt-1" style={{ color: activePreset.textHex }}>
+                  <div className="relative z-10 text-2xl font-extrabold font-mono tabular-nums leading-none" style={{ color: activePreset.textHex }}>
                     {tasbeehPreviewCount}
                   </div>
-                  <div className="relative z-10 text-[9.5px] font-semibold" style={{ color: activePreset.subHex }}>
+                  <div className="relative z-10 text-[9px] font-semibold mt-0.5" style={{ color: activePreset.subHex }}>
                     / 33
                   </div>
                   <button
                     type="button"
                     onClick={() => setTasbeehPreviewCount((c) => (c + 1 >= 33 ? 0 : c + 1))}
-                    className="relative z-10 mt-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold border active:scale-95 transition-transform cursor-pointer"
+                    className="relative z-10 mt-1 px-2.5 py-0.5 rounded-full text-[10.5px] font-bold border active:scale-95 transition-transform cursor-pointer"
                     style={{
                       backgroundColor: 'rgba(255,255,255,0.10)',
                       borderColor: activePreset.borderHex,
@@ -1224,16 +1227,22 @@ export const WidgetSettings: React.FC = () => {
                   >
                     +1
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTasbeehPreviewCount(0)}
-                    className="absolute left-1 bottom-1 z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer"
-                    style={{ color: activePreset.subHex }}
-                    aria-label="Reset tasbeeh preview"
-                  >
-                    ↺
-                  </button>
                 </div>
+
+                {/* Total today cleanly below ring */}
+                <div className="text-[10px] font-medium" style={{ color: activePreset.subHex }}>
+                  Total: {tasbeehPreviewCount}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setTasbeehPreviewCount(0)}
+                  className="absolute left-1 bottom-1 z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer"
+                  style={{ color: activePreset.subHex }}
+                  aria-label="Reset tasbeeh preview"
+                >
+                  ↺
+                </button>
                 <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
                   2×2 Interactive Tasbeeh • Tap +1 to Count on Home Screen
                 </div>
