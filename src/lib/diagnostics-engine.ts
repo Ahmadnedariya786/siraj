@@ -1651,7 +1651,6 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     const {
       getLatestBootTrace,
       recordAlarmArmed,
-      TARGET_COLD_TTI_MS,
       SPLASH_HARD_CAP_MS,
     } = await import('@/lib/boot-scheduler');
     let trace = getLatestBootTrace();
@@ -1689,18 +1688,51 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       }
     }
 
+    const STARTUP_CHECK_TTI_CAP_MS = 1800;
+    const STARTUP_CHECK_SPLASH_CAP_MS = 950;
+    const SEVERE_LONGTASK_THRESHOLD_MS = 150;
+    const MAX_LONGTASK_CAP_MS = 180;
+
     const osNotificationsBlocked = !osNotificationsAllowed;
     const longTaskCount = trace.longTasksFirst5s.length;
     const preInteractiveCount = trace.preInteractiveLongTasks?.length ?? 0;
-    const severeLongTasks = trace.longTasksFirst5s.filter((t) => t.durationMs >= 150);
-    const longTasksOk = severeLongTasks.length === 0 && longTaskCount <= 2;
-    const ttiOk = trace.ttiMs !== null && trace.ttiMs <= TARGET_COLD_TTI_MS;
-    const splashOk = trace.splashDismissMs === null || trace.splashDismissMs <= SPLASH_HARD_CAP_MS;
-    const alarmOk =
-      osNotificationsBlocked ||
-      userAlertsDisabled ||
-      (trace.alarmArmedAtMs !== null && trace.alarmArmedAtMs <= 5000 && trace.alarmArmedCount > 0);
-    const bootPass = ttiOk && longTasksOk && splashOk && alarmOk;
+    const severeLongTasks = Array.isArray(trace.severePostP0LongTasks) && trace.severePostP0LongTasks.length > 0
+      ? trace.severePostP0LongTasks
+      : trace.longTasksFirst5s.filter((t) => t.durationMs > SEVERE_LONGTASK_THRESHOLD_MS);
+    const severeCount = severeLongTasks.length;
+    const maxPostP0LongTaskMs = Math.round(
+      Math.max(
+        trace.maxPostP0LongTaskMs ?? 0,
+        trace.longTasksFirst5s.reduce((mx, t) => Math.max(mx, t.durationMs), 0),
+      ) * 10,
+    ) / 10;
+
+    const warnReasons: string[] = [];
+    if (trace.ttiMs === null) {
+      warnReasons.push('tti=pending');
+    } else if (trace.ttiMs > STARTUP_CHECK_TTI_CAP_MS) {
+      warnReasons.push(`tti=${trace.ttiMs}ms>${STARTUP_CHECK_TTI_CAP_MS}ms`);
+    }
+    if (trace.splashDismissMs !== null && trace.splashDismissMs > STARTUP_CHECK_SPLASH_CAP_MS) {
+      warnReasons.push(`splashDismiss=${trace.splashDismissMs}ms>${STARTUP_CHECK_SPLASH_CAP_MS}ms`);
+    }
+    if (severeCount > 0) {
+      warnReasons.push(`severePostP0LongTasks=${severeCount}(>150ms)`);
+    }
+    if (maxPostP0LongTaskMs > MAX_LONGTASK_CAP_MS) {
+      warnReasons.push(`maxLongTask=${maxPostP0LongTaskMs}ms>${MAX_LONGTASK_CAP_MS}ms`);
+    }
+    if (!osNotificationsBlocked && !userAlertsDisabled) {
+      if (trace.alarmArmedAtMs === null) {
+        warnReasons.push('alarms=pending');
+      } else if (trace.alarmArmedAtMs > 5000) {
+        warnReasons.push(`alarmArmed=${trace.alarmArmedAtMs}ms>5000ms`);
+      } else if (trace.alarmArmedCount <= 0) {
+        warnReasons.push('alarmCount=0');
+      }
+    }
+
+    const bootPass = warnReasons.length === 0;
     const alarmSummary = osNotificationsBlocked
       ? 'Alarms: paused (OS notifications off)'
       : userAlertsDisabled
@@ -1714,6 +1746,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       `P2=[${trace.p2Triggered.join(',') || 'lazy'}]`,
       `P3=${trace.p3StartMs ?? '--'}->${trace.p3EndMs ?? '--'}ms`,
     ].join(' • ');
+    const warnSuffix = warnReasons.length > 0 ? `, warnReasons=[${warnReasons.join('; ')}]` : '';
     checks.push({
       id: 'startup-boot-trace',
       name: 'Startup',
@@ -1722,7 +1755,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
         trace.ttiMs !== null
           ? `Cold/Warm TTI ${trace.ttiMs}ms • P1 ${trace.p1DurationMs ?? '--'}ms • ${alarmSummary} • LongTasks(>50ms): ${longTaskCount}`
           : 'Startup trace active (awaiting interactive checkpoint)',
-      details: `mode=${trace.launchMode}, cacheHit=${trace.homeCacheHit}, fonts=${trace.fontStrategy}, phases=(${phaseTimeline}), splashDismiss=${trace.splashDismissMs ?? '--'}ms (cap ${SPLASH_HARD_CAP_MS}ms), alarmArmed=${trace.alarmArmedAtMs ?? '--'}ms (count=${trace.alarmArmedCount}, reason=${trace.alarmStatusReason ?? 'pending'}), preInteractiveLongTasks=${preInteractiveCount}, postP0LongTasks=${longTaskCount}, p2=[${trace.p2Triggered.join(',') || 'none'}], p3=${trace.p3DurationMs ?? '--'}ms, chunks=${trace.chunks.length}`,
+      details: `mode=${trace.launchMode}, cacheHit=${trace.homeCacheHit}, fonts=${trace.fontStrategy}, phases=(${phaseTimeline}), splashDismiss=${trace.splashDismissMs ?? '--'}ms (cap ${STARTUP_CHECK_SPLASH_CAP_MS}ms / hard ${SPLASH_HARD_CAP_MS}ms), alarmArmed=${trace.alarmArmedAtMs ?? '--'}ms (count=${trace.alarmArmedCount}, reason=${trace.alarmStatusReason ?? 'pending'}), preInteractiveLongTasks=${preInteractiveCount}, postP0LongTasks=${longTaskCount}, maxLongTask=${maxPostP0LongTaskMs}ms, severe(>150ms)=${severeCount}, p2=[${trace.p2Triggered.join(',') || 'none'}], p3=${trace.p3DurationMs ?? '--'}ms, chunks=${trace.chunks.length}${warnSuffix}`,
     });
   } catch (err) {
     checks.push({

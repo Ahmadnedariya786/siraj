@@ -393,18 +393,30 @@ export const getLastAutoBackupTime = async (): Promise<string | null> => {
   return latest ? latest.timestamp : null;
 };
 
+const AUTO_SNAPSHOT_FRESH_HOUR_MS = 60 * 60 * 1000;
+const LAST_AUTO_SNAPSHOT_TS_KEY = 'noor_backup_last_snapshot_ms';
+
 /**
  * Create a snapshot of all user data, always overwriting the previous one.
  * Safe to call from anywhere: concurrent calls are serialized (single-flight)
  * and a 60s minimum interval prevents burst writes (e.g. interval tick + app
- * pause firing together).
+ * pause firing together). Automatic idle snapshots also skip if already fresh
+ * within the last hour.
  */
-export const takeSnapshot = async (): Promise<BackupResult<SnapshotInfo | null>> => {
+export const takeSnapshot = async (options?: { minFreshnessMs?: number }): Promise<BackupResult<SnapshotInfo | null>> => {
   if (snapshotQueue) return snapshotQueue;
   snapshotQueue = (async () => {
     try {
       const now = Date.now();
-      if (now - lastSnapshotAt < SNAPSHOT_MIN_INTERVAL_MS) {
+      const freshnessWindowMs = options?.minFreshnessMs ?? SNAPSHOT_MIN_INTERVAL_MS;
+      let persistedTs = 0;
+      try {
+        persistedTs = Number(localStorage.getItem(LAST_AUTO_SNAPSHOT_TS_KEY) || '0') || 0;
+      } catch {
+        persistedTs = 0;
+      }
+      const latestTs = Math.max(lastSnapshotAt, persistedTs);
+      if (latestTs > 0 && now - latestTs < freshnessWindowMs) {
         return { success: true, data: await readLatestSnapshot() };
       }
 
@@ -417,6 +429,11 @@ export const takeSnapshot = async (): Promise<BackupResult<SnapshotInfo | null>>
       const result = await writeSnapshot(payload);
       if (result.success) {
         lastSnapshotAt = now;
+        try {
+          localStorage.setItem(LAST_AUTO_SNAPSHOT_TS_KEY, String(now));
+        } catch (storageErr) {
+          console.debug('BackupService: snapshot timestamp store skipped:', storageErr);
+        }
       }
       return result;
     } catch (error) {
@@ -431,9 +448,9 @@ export const takeSnapshot = async (): Promise<BackupResult<SnapshotInfo | null>>
   }
 };
 
-/** Backwards-compatible name used by the auto-backup hook. */
+/** Backwards-compatible name used by the auto-backup hook (skips if fresh within 1 hour). */
 export const autoBackup = async (): Promise<string> => {
-  const result = await takeSnapshot();
+  const result = await takeSnapshot({ minFreshnessMs: AUTO_SNAPSHOT_FRESH_HOUR_MS });
   if (!result.success) throw new Error(result.error || 'Auto-backup failed');
   return 'ok';
 };

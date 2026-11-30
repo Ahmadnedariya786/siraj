@@ -36,12 +36,12 @@ import {
   markBootOrchestratorStarted,
   getLatestBootTrace,
   recordAlarmArmed,
+  disconnectBootLongTaskObserver,
   yieldToMainThread,
   P1_SW_ALARMS_DELAY_MS,
   P1_WIDGET_SYNC_DELAY_MS,
   P1_EVENTS_PRAYER_DELAY_MS,
   P3_NETWORK_IDLE_DELAY_MS,
-  WIDGET_SYNC_FRESHNESS_MS,
   WIDGET_SYNC_META_KEY,
 } from "@/lib/boot-scheduler";
 import { initHomeLastStateSyncListeners } from "@/lib/home-last-state";
@@ -66,6 +66,7 @@ function RouteBreadcrumbTracker() {
   useEffect(() => {
     const current = (location.pathname || '/') + (location.search || '') + (location.hash || '');
     if (prevPathRef.current !== null && prevPathRef.current !== current) {
+      disconnectBootLongTaskObserver('route-change');
       recordRouteBreadcrumb('ROUTE_CHANGE', `${prevPathRef.current} -> ${current}`);
     } else if (prevPathRef.current === null) {
       recordRouteBreadcrumb('ROUTE_INITIAL', current);
@@ -766,13 +767,20 @@ function AppShell() {
                 const parsed = JSON.parse(savedLocation);
                 if (parsed && typeof parsed === 'object' && typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
                   const { latitude, longitude, locationName } = parsed;
-                  const widgetSig = `${latitude.toFixed(3)}|${longitude.toFixed(3)}|${locationName || ''}|${new Date().toDateString()}`;
+                  const nowDate = new Date();
+                  const todayIso = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`;
+                  const offsetsSig = localStorage.getItem('prayer-offsets') || '';
+                  const methodSig = localStorage.getItem('calculation-method') || '';
+                  const madhabSig = localStorage.getItem('madhab') || '';
+                  const timeFmtSig = localStorage.getItem('24-hour-time') || '';
+                  const hijriSig = localStorage.getItem('hijri-date-offset') || '';
+                  const widgetSig = `${todayIso}|${latitude.toFixed(3)}|${longitude.toFixed(3)}|${locationName || ''}|${offsetsSig}|${methodSig}|${madhabSig}|${timeFmtSig}|${hijriSig}`;
                   let isFresh = false;
                   try {
                     const metaRaw = localStorage.getItem(WIDGET_SYNC_META_KEY);
                     if (metaRaw) {
                       const meta = JSON.parse(metaRaw) as { sig?: string; syncedAt?: number };
-                      if (meta?.sig === widgetSig && typeof meta.syncedAt === 'number' && (Date.now() - meta.syncedAt) < WIDGET_SYNC_FRESHNESS_MS) {
+                      if (meta?.sig === widgetSig) {
                         isFresh = true;
                       }
                     }
@@ -833,23 +841,8 @@ function AppShell() {
           },
         },
         {
-          name: 'backup-restore',
-          delayMs: P1_WIDGET_SYNC_DELAY_MS + 360,
-          run: async () => {
-            markStartupStep('backup-restore');
-            try {
-              const { initBackupService } = await import('@/lib/backup-service');
-              initBackupService();
-            } catch (e) {
-              console.warn('Startup: initBackupService failed', e);
-            } finally {
-              completeStartupStep('backup-restore');
-            }
-          },
-        },
-        {
           name: 'p1-onboarding-perms',
-          delayMs: P1_WIDGET_SYNC_DELAY_MS + 480,
+          delayMs: P1_WIDGET_SYNC_DELAY_MS + 360,
           run: async () => {
             markStartupStep('onboarding-permissions-init');
             try {
@@ -911,8 +904,23 @@ function AppShell() {
         },
       ]);
 
-      // P3 — Network-idle prefetch (OTA update check + greeting warm-up + bullion rates, strictly >= 2200ms)
+      // P3 — Network-idle prefetch (backup-restore + bullion rates, strictly >= 2200ms)
       scheduleP3NetworkIdle([
+        {
+          name: 'backup-restore',
+          allowOffline: true,
+          run: async () => {
+            markStartupStep('backup-restore');
+            try {
+              const { initBackupService } = await import('@/lib/backup-service');
+              initBackupService();
+            } catch (e) {
+              console.warn('Startup: initBackupService failed', e);
+            } finally {
+              completeStartupStep('backup-restore');
+            }
+          },
+        },
         {
           name: 'p3-bullion-rates-prefetch',
           run: async () => {

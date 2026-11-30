@@ -36,6 +36,7 @@ export const WIDGET_SYNC_META_KEY = 'noor_widget_sync_meta_v1';
 
 export type P2FeatureKey = 'translations' | 'nasheeds' | 'quiz' | 'audio';
 export type AlarmStatusReason = 'armed' | 'os-notifications-off' | 'user-disabled' | 'pending';
+export type LongTaskDisconnectReason = 'route-change' | 'p1-complete' | 'window-cap';
 
 export interface BootChunkMetric {
   name: string;
@@ -74,6 +75,9 @@ export interface BootTraceRecord {
   chunks: BootChunkMetric[];
   preInteractiveLongTasks: BootLongTaskEntry[];
   longTasksFirst5s: BootLongTaskEntry[];
+  severePostP0LongTasks: BootLongTaskEntry[];
+  maxPostP0LongTaskMs: number;
+  longTaskObserverDisconnectedReason?: LongTaskDisconnectReason;
   slowSyncShown: boolean;
   status: 'booting' | 'interactive' | 'p1-complete' | 'settled';
 }
@@ -128,6 +132,8 @@ let currentTrace: BootTraceRecord = {
   chunks: [],
   preInteractiveLongTasks: [],
   longTasksFirst5s: [],
+  severePostP0LongTasks: [],
+  maxPostP0LongTaskMs: 0,
   slowSyncShown: false,
   status: 'booting',
 };
@@ -141,6 +147,10 @@ let p1CompletionPromise: Promise<void> = Promise.resolve();
 let p3Scheduled = false;
 let p3ReadyFlag = false;
 let longTaskObserverInstalled = false;
+let longTaskObserverDisconnected = false;
+let activeLongTaskObserver: PerformanceObserver | null = null;
+let longTaskWindowTimer: ReturnType<typeof setTimeout> | null = null;
+let longTaskRouteCleanup: (() => void) | null = null;
 const recordedLongTaskKeys = new Set<string>();
 const p2InitializedSet = new Set<P2FeatureKey>();
 const slowSyncListeners = new Set<(slow: boolean) => void>();
@@ -268,14 +278,48 @@ function pushLongTaskEntry(entry: BootLongTaskEntry): void {
   if (recordedLongTaskKeys.has(key)) return;
   recordedLongTaskKeys.add(key);
   currentTrace.longTasksFirst5s.push(entry);
+  if (entry.durationMs > currentTrace.maxPostP0LongTaskMs) {
+    currentTrace.maxPostP0LongTaskMs = entry.durationMs;
+  }
+  if (entry.durationMs > 150) {
+    currentTrace.severePostP0LongTasks.push(entry);
+  }
+}
+
+export function disconnectBootLongTaskObserver(reason: LongTaskDisconnectReason = 'route-change'): void {
+  if (longTaskObserverDisconnected) return;
+  longTaskObserverDisconnected = true;
+  currentTrace.longTaskObserverDisconnectedReason = reason;
+
+  if (longTaskWindowTimer !== null) {
+    clearTimeout(longTaskWindowTimer);
+    longTaskWindowTimer = null;
+  }
+  if (longTaskRouteCleanup) {
+    try {
+      longTaskRouteCleanup();
+    } catch (cleanupErr) {
+      console.debug('[BootTrace] Route cleanup skipped:', cleanupErr);
+    }
+    longTaskRouteCleanup = null;
+  }
+  if (activeLongTaskObserver) {
+    try {
+      activeLongTaskObserver.disconnect();
+    } catch (disconnectErr) {
+      console.debug('[BootTrace] LongTaskObserver disconnect skipped:', disconnectErr);
+    }
+    activeLongTaskObserver = null;
+  }
+  persistCurrentTrace();
 }
 
 function installLongTaskObserver(ttiPerfMs: number): void {
-  if (longTaskObserverInstalled || typeof window === 'undefined') return;
+  if (longTaskObserverInstalled || longTaskObserverDisconnected || typeof window === 'undefined') return;
   longTaskObserverInstalled = true;
 
   // Separate pre-interactive WebView cold-JS-parse tasks (< ttiPerfMs)
-  // from post-interactive main-thread LongTasks (startMs >= ttiPerfMs within first 5s post-TTI).
+  // from post-interactive main-thread LongTasks (startMs >= ttiPerfMs within p0End + 4000ms).
   try {
     const win = window as Window & { __NOOR_BOOT_LONG_TASKS?: BootLongTaskEntry[] };
     if (Array.isArray(win.__NOOR_BOOT_LONG_TASKS)) {
@@ -283,7 +327,7 @@ function installLongTaskObserver(ttiPerfMs: number): void {
         if (entry.durationMs <= 50) continue;
         if (entry.startMs < ttiPerfMs) {
           pushPreInteractiveLongTask(entry);
-        } else if (entry.startMs <= ttiPerfMs + 5000) {
+        } else if (entry.startMs <= ttiPerfMs + 4000) {
           pushLongTaskEntry(entry);
         }
       }
@@ -292,12 +336,23 @@ function installLongTaskObserver(ttiPerfMs: number): void {
     console.debug('[BootTrace] Pre-JS long task import skipped:', err);
   }
 
+  const onRouteChange = () => {
+    disconnectBootLongTaskObserver('route-change');
+  };
+  window.addEventListener('popstate', onRouteChange, { once: true });
+  window.addEventListener('noor:boot-route-changed', onRouteChange, { once: true });
+  longTaskRouteCleanup = () => {
+    window.removeEventListener('popstate', onRouteChange);
+    window.removeEventListener('noor:boot-route-changed', onRouteChange);
+  };
+
   try {
     if (typeof PerformanceObserver === 'undefined') return;
     const supported = (PerformanceObserver as unknown as { supportedEntryTypes?: string[] }).supportedEntryTypes;
     if (Array.isArray(supported) && !supported.includes('longtask')) return;
 
     const observer = new PerformanceObserver((list) => {
+      if (longTaskObserverDisconnected) return;
       for (const entry of list.getEntries()) {
         if (entry.duration <= 50) continue;
         const formatted: BootLongTaskEntry = {
@@ -307,20 +362,17 @@ function installLongTaskObserver(ttiPerfMs: number): void {
         };
         if (entry.startTime < ttiPerfMs) {
           pushPreInteractiveLongTask(formatted);
-        } else if (entry.startTime <= ttiPerfMs + 5000) {
+        } else if (entry.startTime <= ttiPerfMs + 4000) {
           pushLongTaskEntry(formatted);
         }
       }
       persistCurrentTrace();
     });
+    activeLongTaskObserver = observer;
     observer.observe({ type: 'longtask', buffered: true });
-    setTimeout(() => {
-      try {
-        observer.disconnect();
-      } catch (err) {
-        console.debug('[BootTrace] LongTaskObserver disconnect skipped:', err);
-      }
-    }, 5200);
+    longTaskWindowTimer = setTimeout(() => {
+      disconnectBootLongTaskObserver('window-cap');
+    }, 4000);
   } catch (err) {
     console.debug('[BootTrace] LongTask PerformanceObserver unsupported:', err);
   }
@@ -433,6 +485,7 @@ export function recordAlarmArmed(count: number, reason?: AlarmStatusReason): voi
 export interface P1TaskSpec {
   name: string;
   delayMs?: number;
+  allowOffline?: boolean;
   run: () => Promise<void> | void;
 }
 
@@ -504,6 +557,7 @@ export async function runP1IdleChunks(tasks: P1TaskSpec[]): Promise<void> {
     if (currentTrace.status !== 'settled') {
       currentTrace.status = 'p1-complete';
     }
+    disconnectBootLongTaskObserver('p1-complete');
     persistCurrentTrace();
     recordBootBreadcrumb('BOOT_P1', `P1 complete in ${currentTrace.p1DurationMs}ms`);
   }
@@ -553,7 +607,7 @@ export function scheduleP3NetworkIdle(tasks: P1TaskSpec[], delayMs = P3_NETWORK_
 
     const online = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
     for (const task of tasks) {
-      if (!online) {
+      if (!online && !task.allowOffline) {
         currentTrace.chunks.push({
           name: `${task.name}:offline-skipped`,
           phase: 'P3',
@@ -606,6 +660,24 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
   p3Scheduled = false;
   p3ReadyFlag = false;
   slowSyncActive = false;
+  longTaskObserverInstalled = false;
+  longTaskObserverDisconnected = false;
+  if (longTaskWindowTimer !== null) {
+    clearTimeout(longTaskWindowTimer);
+    longTaskWindowTimer = null;
+  }
+  if (longTaskRouteCleanup) {
+    longTaskRouteCleanup();
+    longTaskRouteCleanup = null;
+  }
+  if (activeLongTaskObserver) {
+    try {
+      activeLongTaskObserver.disconnect();
+    } catch (disconnectErr) {
+      console.debug('[BootTrace] Reset disconnect skipped:', disconnectErr);
+    }
+    activeLongTaskObserver = null;
+  }
   recordedLongTaskKeys.clear();
   recordedPreLongTaskKeys.clear();
   p2InitializedSet.clear();
@@ -632,6 +704,8 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
     chunks: [],
     preInteractiveLongTasks: [],
     longTasksFirst5s: [],
+    severePostP0LongTasks: [],
+    maxPostP0LongTaskMs: 0,
     slowSyncShown: false,
     status: 'booting',
   };
