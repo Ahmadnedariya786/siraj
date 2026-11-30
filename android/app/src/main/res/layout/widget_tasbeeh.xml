@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Tasbeeh Counter Widget (2×2) — 2026 Premium Redesign
+  Interactive Tasbeeh Counter Widget (2×2)
   ─────────────────────────────────────────────────
-  BACKGROUND : Faint target ring overlay
-  TOP        : Dhikr name chip (SubhanAllah, Alhamdulillah, etc.)
-  CENTER     : Large count number (hero) + target pill
-  BOTTOM     : Today total + Reset button (bottom-left) + Open App (bottom-right)
-  ─────────────────────────────────────────────────
+  - High-DPI circular dhikr progress ring (count / target)
+  - Top Arabic Dhikr chip (tap -> opens Siraj Widget Settings)
+  - Center bold tabular counter + "+1" interactive tap target
+  - Bottom-left "↺" reset button + Total today
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -14,7 +13,7 @@
     android:layout_height="match_parent"
     android:background="@android:color/transparent">
 
-    <!-- Dynamically rendered offscreen rounded background & opacity bitmap -->
+    <!-- Luxury rounded surface + accent border -->
     <ImageView
         android:id="@+id/widget_bg_image"
         android:layout_width="match_parent"
@@ -22,129 +21,121 @@
         android:scaleType="fitXY"
         android:contentDescription="@null" />
 
-    <!-- Faint target ring background overlay -->
+    <!-- High-DPI circular dhikr progress ring -->
     <ImageView
         android:id="@+id/widget_target_ring"
-        android:layout_width="128dp"
-        android:layout_height="128dp"
+        android:layout_width="136dp"
+        android:layout_height="136dp"
         android:layout_gravity="center"
-        android:contentDescription="@null"
-        android:src="@drawable/widget_tasbeeh_target_ring" />
+        android:scaleType="fitCenter"
+        android:contentDescription="@null" />
 
-    <!-- Main content (vertical) with 8dp padding for clean 2x2 compact fit -->
+    <!-- Main vertical layout -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:gravity="center"
-        android:padding="8dp"
+        android:padding="10dp"
         android:layoutDirection="locale"
         android:textDirection="locale">
 
-        <!-- Top row: dhikr name chip -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/widget_dhikr_name"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/widget_chip_shape"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp"
-                android:letterSpacing="0.06"
-                android:text="@string/widget_tasbeeh_subhanallah"
-                android:textAllCaps="true"
-                android:textColor="@color/widget_accent_gold"
-                android:textSize="10sp"
-                android:textStyle="bold"
-                android:singleLine="true"
-                android:ellipsize="end" />
-
-            <!-- Stale data badge (permanently gone) -->
-            <TextView
-                android:id="@+id/widget_stale_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/widget_stale_badge"
-                android:paddingStart="6dp"
-                android:paddingEnd="6dp"
-                android:paddingTop="2dp"
-                android:paddingBottom="2dp"
-                android:text="@string/widget_stale_badge_text"
-                android:textColor="@android:color/white"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
-        </LinearLayout>
-
-        <!-- Huge count number -->
+        <!-- Top Arabic Dhikr chip (tap opens Siraj) -->
         <TextView
-            android:id="@+id/widget_count"
+            android:id="@+id/widget_dhikr_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:fontFamily="sans-serif-condensed"
-            android:letterSpacing="-0.04"
-            android:text="0"
-            android:textColor="@color/widget_accent_emerald"
-            android:textSize="26sp"
+            android:background="@drawable/widget_chip_shape"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="2.5dp"
+            android:paddingBottom="2.5dp"
+            android:text="سُبْحَانَ اللهِ"
+            android:textColor="@color/widget_accent_gold"
+            android:textSize="11sp"
             android:textStyle="bold"
+            android:singleLine="true"
+            android:ellipsize="end"
             android:includeFontPadding="false" />
 
-        <!-- Target pill -->
         <TextView
-            android:id="@+id/widget_target"
+            android:id="@+id/widget_stale_badge"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="0dp"
-            android:text="@string/widget_tasbeeh_target_default"
-            android:textColor="@color/widget_accent_gold"
-            android:textSize="10sp"
-            android:alpha="0.8" />
+            android:visibility="gone" />
+
+        <!-- Interactive Center Counter + "+1" Tap Area -->
+        <LinearLayout
+            android:id="@+id/widget_count_area"
+            android:layout_width="104dp"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <TextView
+                android:id="@+id/widget_count"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-condensed"
+                android:letterSpacing="-0.03"
+                android:text="0"
+                android:textColor="#FFFFFF"
+                android:textSize="28sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/widget_target"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="/ 33"
+                android:textColor="#94A3B8"
+                android:textSize="9.5sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/widget_btn_increment"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/widget_chip_shape"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:text="+1"
+                android:textColor="@color/widget_accent_gold"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+        </LinearLayout>
 
         <!-- Total today -->
         <TextView
             android:id="@+id/widget_total_today"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="@string/widget_tasbeeh_total_today_default"
-            android:textColor="@color/widget_text_secondary"
-            android:textSize="10sp" />
+            android:text="Total: 0"
+            android:textColor="#94A3B8"
+            android:textSize="9sp"
+            android:singleLine="true"
+            android:includeFontPadding="false" />
     </LinearLayout>
 
-    <!-- Reset icon (bottom-left) -->
-    <ImageView
+    <!-- Corner Reset "↺" button (bottom-start) -->
+    <TextView
         android:id="@+id/widget_reset"
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:layout_gravity="bottom|start"
-        android:alpha="0.6"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/widget_tasbeeh_reset_desc"
-        android:padding="7dp"
-        android:src="@drawable/widget_ornament_corner"
-        android:tint="@color/widget_text_secondary" />
-
-    <!-- Open-in-app chevron (bottom-right) -->
-    <ImageView
-        android:id="@+id/widget_open_app"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_gravity="bottom|end"
-        android:alpha="0.6"
-        android:background="?android:attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/widget_tasbeeh_open_app_desc"
-        android:padding="7dp"
-        android:rotation="180"
-        android:src="@drawable/widget_ornament_corner"
-        android:tint="@color/widget_text_secondary" />
+        android:layout_margin="4dp"
+        android:gravity="center"
+        android:text="↺"
+        android:textColor="#B3FFFFFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
 
 </FrameLayout>

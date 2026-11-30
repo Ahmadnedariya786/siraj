@@ -15,20 +15,20 @@ import android.util.Log
 import android.util.TypedValue
 import android.widget.RemoteViews
 import com.siraj.app.R
-import com.siraj.app.widgets.TasbeehState
 import com.siraj.app.widgets.WidgetDeeplink
 import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
-import com.siraj.app.widgets.WidgetRefreshWorker
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 
 /**
- * Tasbeeh Counter Widget (2×2)
+ * Interactive Tasbeeh Counter Widget (2×2)
  *
  * Behavior:
- *  - Tap anywhere on the widget body → increment count via [TasbeehReceiver]
- *  - Tap reset icon (bottom-left) → reset session count
- *  - Tap open-app icon (bottom-right) → deep-link to /tasbeeh
+ *  - Tap center counter / "+1" button -> atomic native increment via [TasbeehReceiver]
+ *  - Tap corner "↺" button -> reset session count via [TasbeehReceiver]
+ *  - Tap top Dhikr chip or outer card -> open Siraj Home Screen Widgets Customisation
  */
 class TasbeehWidget : AppWidgetProvider() {
 
@@ -45,7 +45,7 @@ class TasbeehWidget : AppWidgetProvider() {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_tasbeeh)
 
-                // ─── 1. Customizer Styles (Background & Colors) ───
+                // ─── 1. Customizer Styles (Background & High-DPI Ring) ───
                 val style = WidgetStyleHelper.parseConfig(context)
                 val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
@@ -57,10 +57,19 @@ class TasbeehWidget : AppWidgetProvider() {
 
                 // ─── 2. Data State ───
                 val state = WidgetPrefs.getTasbeehState(context)
+                val target = state.targetPerSession.coerceAtLeast(1)
+                val progressFraction = (state.sessionCount.toFloat() / target.toFloat()).coerceIn(0f, 1f)
 
-                views.setTextViewText(R.id.widget_dhikr_name, localizedDhikr(context, state.currentDhikr))
+                val ringBitmap = WidgetStyleHelper.renderProgressRingBitmap(
+                    sizePx = 320,
+                    progressPercent = progressFraction,
+                    accentHex = style.accentHex
+                )
+                views.setImageViewBitmap(R.id.widget_target_ring, ringBitmap)
+
+                views.setTextViewText(R.id.widget_dhikr_name, arabicDhikr(state.currentDhikr))
                 views.setTextViewText(R.id.widget_count, state.sessionCount.toString())
-                views.setTextViewText(R.id.widget_target, context.getString(R.string.widget_tasbeeh_target_format, state.targetPerSession))
+                views.setTextViewText(R.id.widget_target, "/ $target")
                 views.setTextViewText(R.id.widget_total_today, context.getString(R.string.widget_tasbeeh_total_today_format, state.totalCount))
 
                 // ─── 3. Swatches & Colors ───
@@ -69,23 +78,38 @@ class TasbeehWidget : AppWidgetProvider() {
                     val textCol = Color.parseColor(style.textHex)
                     val subCol = Color.parseColor(style.subHex)
 
-                    views.setTextColor(R.id.widget_count, accentCol)
                     views.setTextColor(R.id.widget_dhikr_name, accentCol)
+                    views.setTextColor(R.id.widget_count, textCol)
                     views.setTextColor(R.id.widget_target, subCol)
-                    views.setTextColor(R.id.widget_total_today, textCol)
+                    views.setTextColor(R.id.widget_btn_increment, accentCol)
+                    views.setTextColor(R.id.widget_total_today, subCol)
+                    views.setTextColor(R.id.widget_reset, subCol)
                 } catch (_: Throwable) {}
 
                 // ─── 4. Font Scaling ───
-                val scaledCount = (26f * style.fontScale / 100f).coerceIn(20f, 32f)
+                val scaledCount = (28f * style.fontScale / 100f).coerceIn(22f, 34f)
                 views.setTextViewTextSize(R.id.widget_count, TypedValue.COMPLEX_UNIT_SP, scaledCount)
 
-                // Tap-to-open Home Screen Widgets Customisation on body/dhikr/open-app views
+                // ─── 5. Tap-to-open Siraj Widget Settings on outer card & top dhikr title ───
                 val widgetSettingsPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 107)
                 views.setOnClickPendingIntent(R.id.widget_root, widgetSettingsPi)
-                views.setOnClickPendingIntent(R.id.widget_open_app, widgetSettingsPi)
                 views.setOnClickPendingIntent(R.id.widget_dhikr_name, widgetSettingsPi)
 
-                // Reset icon → reset session
+                // ─── 6. Interactive "+1" Increment Intent on counter area & "+1" pill ───
+                val incIntent = Intent(context, TasbeehReceiver::class.java).apply {
+                    action = ACTION_INCREMENT
+                    putExtra(EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
+                }
+                val incPi = PendingIntent.getBroadcast(
+                    context,
+                    appWidgetId * 10 + 1,
+                    incIntent,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                )
+                views.setOnClickPendingIntent(R.id.widget_count_area, incPi)
+                views.setOnClickPendingIntent(R.id.widget_btn_increment, incPi)
+
+                // ─── 7. Corner "↺" Reset Intent ───
                 val resetIntent = Intent(context, TasbeehReceiver::class.java).apply {
                     action = ACTION_RESET
                     putExtra(EXTRA_APPWIDGET_IDS, intArrayOf(appWidgetId))
@@ -114,14 +138,10 @@ class TasbeehWidget : AppWidgetProvider() {
             }
         }
 
-        /**
-         * Haptic feedback for tasbeeh taps.
-         */
         fun hapticTick(context: Context, completed: Boolean = false) {
             try {
                 if (completed) {
-                    val pattern = longArrayOf(0, 50, 30, 50)
-                    vibrate(context, pattern, -1)
+                    vibrate(context, longArrayOf(0, 50, 30, 50), -1)
                 } else {
                     vibrate(context, longArrayOf(0, 20), -1)
                 }
@@ -152,13 +172,13 @@ class TasbeehWidget : AppWidgetProvider() {
             }
         }
 
-        private fun localizedDhikr(context: Context, dhikr: String): String {
-            return when (dhikr) {
-                "SubhanAllah" -> context.getString(R.string.widget_tasbeeh_subhanallah)
-                "Alhamdulillah" -> context.getString(R.string.widget_tasbeeh_alhamdulillah)
-                "Allahu Akbar" -> context.getString(R.string.widget_tasbeeh_allahuakbar)
-                "La ilaha illa Allah", "La ilaha illallah" -> context.getString(R.string.widget_tasbeeh_lailaha)
-                else -> dhikr
+        private fun arabicDhikr(dhikr: String): String {
+            return when {
+                dhikr.contains("Subhan", ignoreCase = true) -> "سُبْحَانَ اللهِ"
+                dhikr.contains("Hamd", ignoreCase = true) -> "الْحَمْدُ لِلَّهِ"
+                dhikr.contains("Akbar", ignoreCase = true) -> "اللهُ أَكْبَرُ"
+                dhikr.contains("ilaha", ignoreCase = true) -> "لَا إِلٰهَ إِلَّا اللهُ"
+                else -> "سُبْحَانَ اللهِ"
             }
         }
     }
@@ -171,28 +191,11 @@ class TasbeehWidget : AppWidgetProvider() {
         }
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: android.os.Bundle
-    ) {
-        try {
-            val minWidth = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            val minHeight = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val maxWidth = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
-            val maxHeight = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-
-            Log.d(TAG, "Widget resized: min=${minWidth}x${minHeight}, max=${maxWidth}x${maxHeight}")
-            updateWidget(context, appWidgetManager, appWidgetId)
-        } catch (t: Throwable) {
-            Log.e(TAG, "onAppWidgetOptionsChanged error", t)
-        }
-    }
-
     override fun onEnabled(context: Context) {
         try {
             WidgetForegroundService.start(context)
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
             Log.d(TAG, "Widget enabled")
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
@@ -201,6 +204,7 @@ class TasbeehWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetForegroundService.stop(context)
             }

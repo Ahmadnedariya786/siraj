@@ -8,7 +8,7 @@
     android:targetCellHeight="1"
     android:maxResizeWidth="420dp"
     android:maxResizeHeight="180dp"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
     android:previewImage="@drawable/widget_preview_dark_card"
     android:previewLayout="@layout/widget_compact_strip"

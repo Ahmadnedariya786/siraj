@@ -381,6 +381,67 @@ object WidgetStyleHelper {
         }
     }
 
+    /**
+     * Editorial luxury card surface (20dp radius, 1dp subtle accent border, 3dp vertical manuscript accent bar on start edge).
+     */
+    @JvmStatic
+    fun renderEditorialBackgroundBitmap(
+        surfaceStyle: String,
+        themeHex: String,
+        opacityPercent: Int,
+        accentHex: String
+    ): Bitmap {
+        val width = 480
+        val height = 240
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val clampedOpacity = opacityPercent.coerceIn(0, 100)
+        val fillAlpha = Math.round((clampedOpacity / 100f) * 255f)
+        val baseColor = when (surfaceStyle.lowercase()) {
+            "oled" -> Color.BLACK
+            "frosted" -> Color.parseColor("#141B29")
+            else -> try {
+                Color.parseColor(themeHex)
+            } catch (_: Throwable) {
+                Color.parseColor("#0B101B")
+            }
+        }
+
+        val cornerRadius = 36f
+        val rect = RectF(2f, 2f, width - 2f, height - 2f)
+
+        if (fillAlpha > 0) {
+            val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = baseColor
+                alpha = fillAlpha
+            }
+            canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+        val strokeAlpha = if (fillAlpha == 0) 80 else Math.max(55, (fillAlpha * 0.40f).toInt()).coerceIn(40, 200)
+        val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.2f
+            color = parsedAccent
+            alpha = strokeAlpha
+        }
+        canvas.drawRoundRect(rect, cornerRadius, cornerRadius, strokePaint)
+
+        // 3dp vertical manuscript accent bar on start edge (inset cleanly inside rounded corners)
+        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = parsedAccent
+            alpha = 225
+        }
+        val barRect = RectF(16f, 28f, 22f, height - 28f)
+        canvas.drawRoundRect(barRect, 3f, 3f, barPaint)
+
+        return bitmap
+    }
+
     @JvmStatic
     fun renderCircularDialBitmap(
         surfaceStyle: String,
@@ -389,7 +450,7 @@ object WidgetStyleHelper {
         accentHex: String,
         progressPercent: Float
     ): Bitmap {
-        val size = 260
+        val size = 540 // 3x high-DPI for 180dp dial
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
@@ -401,61 +462,197 @@ object WidgetStyleHelper {
             "frosted" -> Color.parseColor("#141B29")
             else -> try {
                 Color.parseColor(themeHex)
-            } catch (t: Throwable) {
+            } catch (_: Throwable) {
                 Color.parseColor("#0B101B")
             }
         }
 
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
         val cx = size / 2f
         val cy = size / 2f
-        val radius = (size / 2f) - 12f
+        val outerRadius = (size / 2f) - 16f
 
-        // 1. Draw circular background disc
+        // 1. Deep layered circular watch face disc with subtle radial depth
         if (fillAlpha > 0) {
+            val centerShade = Color.argb(
+                fillAlpha,
+                Math.min(255, Color.red(baseColor) + 12),
+                Math.min(255, Color.green(baseColor) + 14),
+                Math.min(255, Color.blue(baseColor) + 18)
+            )
+            val edgeShade = Color.argb(fillAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
             val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.FILL
-                color = baseColor
-                alpha = fillAlpha
+                shader = android.graphics.RadialGradient(
+                    cx, cy * 0.85f, outerRadius,
+                    centerShade, edgeShade, android.graphics.Shader.TileMode.CLAMP
+                )
             }
-            canvas.drawCircle(cx, cy, radius, fillPaint)
+            canvas.drawCircle(cx, cy, outerRadius, fillPaint)
         }
 
-        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+        // 2. Subtle metallic outer rim (1.5dp -> 4.5px) & inner hairline bezel
+        val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4.5f
+            color = parsedAccent
+            alpha = if (fillAlpha == 0) 110 else 75
+        }
+        canvas.drawCircle(cx, cy, outerRadius, rimPaint)
 
-        // 2. 360-degree track ring (subtle low-opacity)
+        val innerBezelRadius = outerRadius - 32f
+        val innerBezelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f
+            color = Color.WHITE
+            alpha = 32
+        }
+        canvas.drawCircle(cx, cy, innerBezelRadius, innerBezelPaint)
+
+        // 3. 60 crisp watch-dial micro-ticks with bolder 12-hour cardinal markers
+        val tickOuter = outerRadius - 10f
+        val minorTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.0f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.WHITE
+            alpha = 65
+        }
+        val majorTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4.0f
+            strokeCap = Paint.Cap.ROUND
+            color = parsedAccent
+            alpha = 195
+        }
+        for (i in 0 until 60) {
+            val isMajor = (i % 5 == 0)
+            val tickLen = if (isMajor) 14f else 7f
+            val angle = Math.toRadians((i * 6.0) - 90.0)
+            val cosA = Math.cos(angle).toFloat()
+            val sinA = Math.sin(angle).toFloat()
+            val startR = tickOuter - tickLen
+            canvas.drawLine(
+                cx + startR * cosA, cy + startR * sinA,
+                cx + tickOuter * cosA, cy + tickOuter * sinA,
+                if (isMajor) majorTickPaint else minorTickPaint
+            )
+        }
+
+        // 4. 360-degree track ring
+        val arcRadius = outerRadius - 24f
         val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3.5f
+            strokeWidth = 12.0f
             color = parsedAccent
-            alpha = if (fillAlpha == 0) 55 else 40
+            alpha = if (fillAlpha == 0) 60 else 42
         }
-        canvas.drawCircle(cx, cy, radius - 2f, trackPaint)
+        canvas.drawCircle(cx, cy, arcRadius, trackPaint)
 
-        // 3. Glowing Progress Arc sweeping clockwise from 12 o'clock (-90 degrees)
-        val clampedProgress = progressPercent.coerceIn(0.01f, 1f)
+        // 5. Smooth anti-aliased SweepGradient Progress Arc (4.5dp -> 13.5px)
+        val clampedProgress = progressPercent.coerceIn(0.02f, 1f)
         val sweepAngle = clampedProgress * 360f
-        val arcRect = RectF(cx - radius + 2f, cy - radius + 2f, cx + radius - 2f, cy + radius - 2f)
+        val arcRect = RectF(cx - arcRadius, cy - arcRadius, cx + arcRadius, cy + arcRadius)
+
+        val softAccent = Color.argb(
+            140,
+            Color.red(parsedAccent),
+            Color.green(parsedAccent),
+            Color.blue(parsedAccent)
+        )
+        val brightAccent = Color.argb(
+            255,
+            Math.min(255, Color.red(parsedAccent) + 30),
+            Math.min(255, Color.green(parsedAccent) + 30),
+            Math.min(255, Color.blue(parsedAccent) + 30)
+        )
+        val sweepShader = android.graphics.SweepGradient(
+            cx, cy,
+            intArrayOf(softAccent, parsedAccent, brightAccent, parsedAccent),
+            floatArrayOf(0f, 0.4f, 0.85f, 1f)
+        )
+        val matrix = android.graphics.Matrix()
+        matrix.postRotate(-90f, cx, cy)
+        sweepShader.setLocalMatrix(matrix)
 
         val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 5.5f
+            strokeWidth = 13.5f
             strokeCap = Paint.Cap.ROUND
-            color = parsedAccent
-            alpha = 255
+            shader = sweepShader
         }
         canvas.drawArc(arcRect, -90f, sweepAngle, false, arcPaint)
 
-        // 4. Luminous tip dot at the leading tip of the progress arc
+        // 6. Luminous leading indicator dot
         val angleRad = Math.toRadians((-90f + sweepAngle).toDouble())
-        val dotRadius = radius - 2f
-        val dotX = (cx + dotRadius * Math.cos(angleRad)).toFloat()
-        val dotY = (cy + dotRadius * Math.sin(angleRad)).toFloat()
+        val dotX = (cx + arcRadius * Math.cos(angleRad)).toFloat()
+        val dotY = (cy + arcRadius * Math.sin(angleRad)).toFloat()
+
+        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = parsedAccent
+            alpha = 120
+        }
+        canvas.drawCircle(dotX, dotY, 12.0f, glowPaint)
 
         val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
             color = Color.WHITE
         }
-        canvas.drawCircle(dotX, dotY, 4.0f, dotPaint)
+        canvas.drawCircle(dotX, dotY, 6.5f, dotPaint)
+
+        return bitmap
+    }
+
+    /**
+     * High-DPI anti-aliased circular progress ring for Quran Progress & Tasbeeh 2x2 widgets.
+     */
+    @JvmStatic
+    fun renderProgressRingBitmap(
+        sizePx: Int,
+        progressPercent: Float,
+        accentHex: String
+    ): Bitmap {
+        val size = sizePx.coerceIn(160, 400)
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+        val cx = size / 2f
+        val cy = size / 2f
+        val strokeW = size * 0.085f
+        val radius = (size / 2f) - strokeW - 4f
+
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            color = parsedAccent
+            alpha = 42
+        }
+        canvas.drawCircle(cx, cy, radius, trackPaint)
+
+        val clamped = progressPercent.coerceIn(0f, 1f)
+        if (clamped > 0.005f) {
+            val sweep = clamped * 360f
+            val arcRect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeW
+                strokeCap = Paint.Cap.ROUND
+                color = parsedAccent
+                alpha = 255
+            }
+            canvas.drawArc(arcRect, -90f, sweep, false, arcPaint)
+
+            val angleRad = Math.toRadians((-90f + sweep).toDouble())
+            val dotX = (cx + radius * Math.cos(angleRad)).toFloat()
+            val dotY = (cy + radius * Math.sin(angleRad)).toFloat()
+            val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.WHITE
+            }
+            canvas.drawCircle(dotX, dotY, strokeW * 0.38f, dotPaint)
+        }
 
         return bitmap
     }

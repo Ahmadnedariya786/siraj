@@ -113,10 +113,20 @@ export interface HadithContent {
   lastUpdated: number;             // epoch millis
 }
 
+export interface DailyAyahQueueItem extends AyahContent {
+  dateKey: string;                 // "2026-11-30"
+}
+
+export interface DailyHadithQueueItem extends HadithContent {
+  dateKey: string;                 // "2026-11-30"
+}
+
 export interface DailyContentPayload {
   ayah: AyahContent;
   hadith: HadithContent;
-  locale: string;                  // "en" | "ar" | "ur" | "tr" | "id"
+  dailyAyahs?: DailyAyahQueueItem[];
+  dailyHadiths?: DailyHadithQueueItem[];
+  locale: string;                  // "en" | "ur"
   lastUpdated: number;             // epoch millis
 }
 

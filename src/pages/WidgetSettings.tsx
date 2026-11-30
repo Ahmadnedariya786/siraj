@@ -10,7 +10,6 @@ import {
   Check,
   Smartphone,
   Sparkles,
-  MapPin,
   Sliders,
   Eye,
   Plus,
@@ -116,8 +115,11 @@ export const WidgetSettings: React.FC = () => {
   const [syncedRecently, setSyncedRecently] = useState(false);
   const [pinningType, setPinningType] = useState<string | null>(null);
 
-  // Live 3-Style Interactive Preview Switcher Tab state
-  const [previewTab, setPreviewTab] = useState<'next_prayer' | 'circular_clock' | 'compact_strip'>('next_prayer');
+  // Live 7-Widget Interactive Preview Switcher Tab state
+  const [previewTab, setPreviewTab] = useState<
+    'next_prayer' | 'circular_clock' | 'compact_strip' | 'daily_ayah' | 'daily_hadith' | 'quran_progress' | 'tasbeeh'
+  >('next_prayer');
+  const [tasbeehPreviewCount, setTasbeehPreviewCount] = useState<number>(12);
 
   // Live TextClock & Chronometer countdown simulator for preview
   useEffect(() => {
@@ -581,15 +583,19 @@ export const WidgetSettings: React.FC = () => {
             </span>
           </div>
 
-          {/* 3-Pill Segmented Tab Switcher */}
+          {/* 7-Widget Scrollable Pill Switcher */}
           <div
-            className="flex items-center p-1 rounded-2xl border"
+            className="flex items-center gap-1 p-1 rounded-2xl border overflow-x-auto no-scrollbar"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
           >
             {[
               { id: 'next_prayer', label: strings.previewNextPrayer },
               { id: 'circular_clock', label: strings.previewCircularClock },
               { id: 'compact_strip', label: strings.previewCompactStrip },
+              { id: 'daily_ayah', label: language === 'ur' ? 'روزانہ آیت' : 'Daily Ayah' },
+              { id: 'daily_hadith', label: language === 'ur' ? 'روزانہ حدیث' : 'Daily Hadith' },
+              { id: 'quran_progress', label: language === 'ur' ? 'قرآن پیشرفت' : 'Quran' },
+              { id: 'tasbeeh', label: language === 'ur' ? 'تسبیح' : 'Tasbeeh' },
             ].map((tab) => {
               const isActive = previewTab === tab.id;
               return (
@@ -597,7 +603,7 @@ export const WidgetSettings: React.FC = () => {
                   key={tab.id}
                   type="button"
                   onClick={() => setPreviewTab(tab.id as typeof previewTab)}
-                  className="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all text-center cursor-pointer"
+                  className="px-3 py-1.5 text-xs font-bold rounded-xl transition-all text-center cursor-pointer whitespace-nowrap shrink-0"
                   style={{
                     background: isActive ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'transparent',
                     color: isActive ? 'var(--on-accent)' : 'var(--text-secondary)',
@@ -623,213 +629,261 @@ export const WidgetSettings: React.FC = () => {
                 : `0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, ${config.opacity * 0.0015})`,
             }}
           >
-            {/* ══════ PREVIEW 1: NEXT PRAYER (4x2) ══════ */}
+            {/* ══════ PREVIEW 1: NEXT PRAYER FLAGSHIP CARD (4x2) ══════ */}
             {previewTab === 'next_prayer' && (
-              <div className="space-y-3">
-                {/* Top row: Arabic brand mark + Hijri chip + Live Clock + Countdown */}
+              <div className="space-y-2.5">
+                {/* Top row: سِراج + City Pill | Hijri + Gregorian */}
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
-                      className="font-arabic font-bold text-lg leading-none shrink-0"
+                      className="font-arabic font-bold text-sm leading-none shrink-0"
                       style={{ color: activePreset.accentHex }}
                     >
-                      سِرَاج
+                      سِراج
                     </span>
-                    <span className="opacity-40 text-xs shrink-0">·</span>
+                    {config.showCity && (
+                      <span
+                        className="text-[10px] font-bold px-2 py-0.5 rounded-full border truncate max-w-[100px]"
+                        style={{
+                          backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                          borderColor: activePreset.borderHex,
+                          color: activePreset.textHex,
+                        }}
+                      >
+                        {displayCity.split(',')[0]}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 min-w-0">
                     <span
                       dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
-                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border truncate max-w-[120px] ${
+                      className={`text-[10px] font-bold truncate max-w-[120px] ${
                         (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
                       }`}
-                      style={{
-                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                        borderColor: activePreset.borderHex,
-                        color: activePreset.accentHex,
-                      }}
+                      style={{ color: activePreset.accentHex }}
                     >
                       {formattedHijriDate}
                     </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {config.showCountdown && (
-                      <span
-                        className="px-2 py-0.5 rounded-full text-[10px] font-bold border tabular-nums"
-                        style={{
-                          backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                          borderColor: 'rgba(16, 185, 129, 0.4)',
-                          color: '#10B981',
-                        }}
-                      >
-                        {nextPrayerData.timeUntil}
-                      </span>
-                    )}
-                    <span
-                      className="text-xs font-mono font-bold tabular-nums"
-                      style={{ color: activePreset.accentHex }}
-                    >
-                      {liveClockTime}
+                    <span className="text-[9.5px] font-medium whitespace-nowrap" style={{ color: activePreset.subHex }}>
+                      {prayerStripMeta.gregorianShort}
                     </span>
                   </div>
                 </div>
 
-                {/* Hero Prayer Section */}
-                <div className="flex items-end justify-between gap-3 my-1">
+                {/* Middle Hero Section */}
+                <div className="flex items-center justify-between gap-3 py-0.5">
                   <div className="min-w-0">
                     <div
-                      className="text-[9px] font-bold tracking-widest uppercase opacity-75 mb-0.5"
-                      style={{ color: activePreset.subHex }}
+                      className="text-[9px] font-bold tracking-widest uppercase mb-0.5"
+                      style={{ color: activePreset.accentHex }}
                     >
                       {strings.nextPrayerLabel}
                     </div>
-                    <div
-                      className="font-bold tracking-tight transition-all truncate"
-                      style={{
-                        color: activePreset.textHex,
-                        fontSize: `${1.75 * (config.fontScale / 100)}rem`,
-                        lineHeight: 1.1,
-                      }}
-                    >
-                      {nextPrayerData.name}
-                    </div>
-
-                    {config.showCity && (
-                      <div className="flex items-center gap-1.5 mt-1.5 text-[11px] opacity-85">
-                        <MapPin className="w-3 h-3 flex-shrink-0" style={{ color: activePreset.accentHex }} />
-                        <span className="truncate" style={{ color: activePreset.textHex }}>
-                          {displayCity}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right: Target time + Optional Qaza End Time line */}
-                  <div className="text-right flex-shrink-0">
-                    <div
-                      className="text-lg font-bold font-mono tabular-nums"
-                      style={{ color: activePreset.textHex }}
-                    >
-                      {nextPrayerData.timeStr}
+                    <div className="flex items-baseline gap-2">
+                      <span
+                        className="font-bold tracking-tight truncate"
+                        style={{
+                          color: activePreset.textHex,
+                          fontSize: `${1.5 * (config.fontScale / 100)}rem`,
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        {nextPrayerData.name}
+                      </span>
+                      <span
+                        className="text-sm font-bold font-mono tabular-nums"
+                        style={{ color: activePreset.subHex }}
+                      >
+                        {nextPrayerData.timeStr}
+                      </span>
                     </div>
                     {config.showQazaEndTime && (
                       <div
-                        className="text-[10px] font-medium opacity-85 tabular-nums"
+                        className="text-[10px] font-semibold opacity-85 tabular-nums mt-0.5"
                         style={{ color: activePreset.subHex }}
                       >
                         Ends {nextPrayerData.qazaEnd}
                       </div>
                     )}
                   </div>
-                </div>
 
-                {/* Full 5-Prayer Strip (Fajr, Dhuhr, Asr, Maghrib, Isha) */}
-                {config.showFullStrip && (
-                  <div
-                    className="mt-3 pt-2.5 border-t grid grid-cols-5 gap-1 text-center"
-                    style={{ borderColor: 'rgba(255, 255, 255, 0.12)' }}
-                  >
-                    {prayerStripTimes.filter(p => p.id !== 'sunrise').map((item) => (
-                      <div
-                        key={item.id}
-                        className={`py-1 rounded-lg transition-colors ${item.active ? 'border shadow-sm' : ''
-                          }`}
+                  {/* Right: Live Chronometer Pill + Current Clock */}
+                  <div className="text-right flex-shrink-0 flex flex-col items-end">
+                    {config.showCountdown && (
+                      <span
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border tabular-nums"
                         style={{
-                          backgroundColor: item.active ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
-                          borderColor: item.active ? activePreset.borderHex : 'transparent',
+                          backgroundColor: 'rgba(255, 255, 255, 0.10)',
+                          borderColor: activePreset.borderHex,
+                          color: activePreset.accentHex,
                         }}
                       >
-                        <div
-                          className="text-[9px] font-bold uppercase truncate"
-                          style={{ color: item.active ? activePreset.accentHex : activePreset.subHex }}
-                        >
-                          {item.label}
-                        </div>
-                        <div
-                          className="text-[10px] font-mono font-semibold tabular-nums mt-0.5 whitespace-nowrap"
-                          style={{ color: activePreset.textHex }}
-                        >
-                          {item.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
-                        </div>
-                      </div>
-                    ))}
+                        {prayerStripMeta.countdownText}
+                      </span>
+                    )}
+                    <div
+                      className="text-lg font-bold font-mono tabular-nums mt-1 leading-none"
+                      style={{ color: activePreset.textHex }}
+                    >
+                      {liveClockTime}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Bottom 6-Prayer Mini Strip + Progress Bar */}
+                {config.showFullStrip && (
+                  <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}>
+                    <div className="grid grid-cols-6 gap-1 text-center">
+                      {prayerStripMeta.slots.map((slot) => {
+                        const ongoingSwatch =
+                          ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory;
+                        let pillBg = 'transparent';
+                        let nameCol = 'rgba(255,255,255,0.85)';
+                        let timeCol = '#FFFFFF';
+                        if (slot.isCurrentOngoing) {
+                          pillBg = ongoingSwatch.pillBg;
+                          nameCol = ongoingSwatch.ink;
+                          timeCol = ongoingSwatch.ink;
+                        } else if (slot.isNextUpcoming) {
+                          pillBg = '#F8FAFC';
+                          nameCol = '#0B0E14';
+                          timeCol = '#0B0E14';
+                        } else if (slot.id === 'sunrise') {
+                          pillBg = 'rgba(245, 158, 11, 0.12)';
+                          nameCol = '#FDE68A';
+                        }
+                        return (
+                          <div key={slot.id} className="py-1 rounded-lg" style={{ backgroundColor: pillBg }}>
+                            <div className="text-[8px] font-bold truncate" style={{ color: nameCol }}>
+                              {slot.titleCase}
+                            </div>
+                            <div className="text-[9.5px] font-mono font-bold tabular-nums" style={{ color: timeCol }}>
+                              {slot.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="w-full h-[2.5px] rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}>
+                      <div
+                        className="h-full rounded-full transition-all duration-300"
+                        style={{ width: `${prayerStripMeta.progressPct}%`, backgroundColor: activePreset.accentHex }}
+                      />
+                    </div>
                   </div>
                 )}
               </div>
             )}
 
-            {/* ══════ PREVIEW 2: CIRCULAR PROGRESS-ARC CLOCK (2x2 / 3x2) ══════ */}
-            {previewTab === 'circular_clock' && (
-              <div className="flex flex-col items-center justify-center py-2 space-y-2">
-                <div
-                  className="relative w-44 h-44 rounded-full flex flex-col items-center justify-center p-4 text-center select-none shadow-xl"
-                  style={{
-                    background: 'radial-gradient(circle, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.5) 100%)',
-                    border: `3px solid ${activePreset.accentHex}`,
-                    boxShadow: `0 0 20px ${activePreset.borderHex}`,
-                  }}
-                >
-                  {/* Top Micro Hijri Date */}
-                  <span
-                    dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
-                    className={`text-[10px] font-semibold tracking-tight truncate max-w-[120px] ${
-                      (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
-                    }`}
-                    style={{ color: activePreset.accentHex }}
-                  >
-                    {formattedHijriDate}
-                  </span>
+            {/* ══════ PREVIEW 2: 60-TICK LUXURY CIRCULAR CLOCK (2x2 / 3x2) ══════ */}
+            {previewTab === 'circular_clock' && (() => {
+              const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
+              const shortNextTime = nextPrayerData.timeStr.replace(/\s*(?:AM|PM|am|pm)/i, '').trim();
+              const arcCircumference = 2 * Math.PI * 79;
+              const arcOffset = arcCircumference * (1 - (prayerStripMeta.progressPct / 100));
 
-                  {/* Center Hero Clock */}
-                  <div
-                    className="text-3xl font-extrabold font-mono tracking-tight tabular-nums my-0.5"
-                    style={{
-                      color: activePreset.textHex,
-                      fontSize: `${2.1 * (config.fontScale / 100)}rem`,
-                    }}
-                  >
-                    {liveClockTime}
+              return (
+                <div className="flex flex-col items-center justify-center py-2 space-y-2">
+                  <div className="relative w-48 h-48 flex items-center justify-center select-none">
+                    {/* 60-Tick Watch Face & SweepGradient Progress Arc SVG */}
+                    <svg viewBox="0 0 180 180" className="absolute inset-0 w-full h-full">
+                      <defs>
+                        <linearGradient id="sirajDialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stopColor={activePreset.accentHex} stopOpacity="0.65" />
+                          <stop offset="100%" stopColor={activePreset.accentHex} stopOpacity="1" />
+                        </linearGradient>
+                      </defs>
+                      <circle cx="90" cy="90" r="85" fill={previewSurfaceBg} stroke={activePreset.accentHex} strokeOpacity="0.35" strokeWidth="1.5" />
+                      <circle cx="90" cy="90" r="74" fill="none" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="0.75" />
+                      {Array.from({ length: 60 }, (_, i) => {
+                        const isMajor = i % 5 === 0;
+                        const angle = ((i * 6) - 90) * (Math.PI / 180);
+                        const rOuter = 82;
+                        const rInner = isMajor ? 77 : 79.5;
+                        return (
+                          <line
+                            key={i}
+                            x1={90 + rInner * Math.cos(angle)}
+                            y1={90 + rInner * Math.sin(angle)}
+                            x2={90 + rOuter * Math.cos(angle)}
+                            y2={90 + rOuter * Math.sin(angle)}
+                            stroke={isMajor ? activePreset.accentHex : '#FFFFFF'}
+                            strokeOpacity={isMajor ? 0.85 : 0.3}
+                            strokeWidth={isMajor ? 1.5 : 0.8}
+                            strokeLinecap="round"
+                          />
+                        );
+                      })}
+                      <circle cx="90" cy="90" r="79" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.18" strokeWidth="4" />
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="79"
+                        fill="none"
+                        stroke="url(#sirajDialGrad)"
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray={arcCircumference}
+                        strokeDashoffset={arcOffset}
+                        transform="rotate(-90 90 90)"
+                      />
+                    </svg>
+
+                    {/* Center Content Inside Circular Bezel (zero detached ↻ box) */}
+                    <div className="relative z-10 flex flex-col items-center justify-center text-center px-5">
+                      <span
+                        dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
+                        className={`text-[9.5px] font-bold tracking-tight truncate max-w-[120px] ${
+                          (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
+                        }`}
+                        style={{ color: activePreset.accentHex }}
+                      >
+                        {formattedHijriDate}
+                      </span>
+
+                      <span className="text-[8.5px] font-medium truncate max-w-[125px] mt-0.5" style={{ color: activePreset.subHex }}>
+                        {prayerStripMeta.gregorianShort}{config.showCity ? ` · ${shortCity}` : ''}
+                      </span>
+
+                      <div
+                        className="font-extrabold font-mono tracking-tight tabular-nums leading-none my-1"
+                        style={{
+                          color: activePreset.textHex,
+                          fontSize: `${2.0 * (config.fontScale / 100)}rem`,
+                        }}
+                      >
+                        {liveClockTime}
+                      </div>
+
+                      <div
+                        className="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold border truncate max-w-[136px] flex items-center gap-1"
+                        style={{
+                          backgroundColor: 'rgba(255, 255, 255, 0.10)',
+                          borderColor: activePreset.borderHex,
+                          color: activePreset.textHex,
+                        }}
+                      >
+                        <span>{nextPrayerData.name} {shortNextTime}</span>
+                        {config.showCountdown && (
+                          <span style={{ color: activePreset.accentHex }}>· {prayerStripMeta.countdownText}</span>
+                        )}
+                      </div>
+
+                      {config.showQazaEndTime && (
+                        <span className="text-[8.5px] font-semibold mt-1 tabular-nums" style={{ color: activePreset.subHex }}>
+                          Ends {nextPrayerData.qazaEnd}
+                        </span>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Next Prayer Pill */}
-                  <div
-                    className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border truncate max-w-[130px]"
-                    style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                      borderColor: activePreset.borderHex,
-                      color: activePreset.textHex,
-                    }}
-                  >
-                    {nextPrayerData.name} • {nextPrayerData.timeStr}
-                  </div>
-
-                  {/* Subline: Countdown, Qaza End Time & City */}
-                  <div className="flex items-center gap-1.5 text-[9px] font-medium mt-1 tabular-nums" style={{ color: activePreset.subHex }}>
-                    {config.showCountdown && (
-                      <span className="text-emerald-400 font-bold">{nextPrayerData.timeUntil}</span>
-                    )}
-                    {config.showCountdown && config.showQazaEndTime && <span>•</span>}
-                    {config.showQazaEndTime && (
-                      <span>Ends {nextPrayerData.qazaEnd}</span>
-                    )}
-                  </div>
-
-                  {config.showCity && (
-                    <span className="text-[8.5px] font-medium opacity-80 truncate max-w-[120px] mt-0.5" style={{ color: activePreset.subHex }}>
-                      {displayCity.split(',')[0]}
-                    </span>
-                  )}
-
-                  {/* Corner Refresh Indicator */}
-                  <div className="absolute right-3 bottom-3 p-1 rounded-full opacity-60 hover:opacity-100 transition-opacity">
-                    <RotateCw className="w-3 h-3" style={{ color: activePreset.subHex }} />
+                  <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
+                    2×2 / 3×2 Luxury 60-Tick Watch Face • Autonomous Sync
                   </div>
                 </div>
-
-                <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
-                  2×2 / 3×2 Siraj Celestial Dial • Live Progress-Arc & Makruh Alert
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* ══════ PREVIEW 3: FLAGSHIP 6-PRAYER STRIP (4x1 / 4x2) ══════ */}
             {previewTab === 'compact_strip' && (() => {
@@ -979,6 +1033,212 @@ export const WidgetSettings: React.FC = () => {
                 </div>
               );
             })()}
+
+            {/* ══════ PREVIEW 4: DAILY AYAH (4x2) ══════ */}
+            {previewTab === 'daily_ayah' && (
+              <div className="relative pl-3.5 space-y-2.5">
+                <div
+                  className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full"
+                  style={{ backgroundColor: activePreset.accentHex }}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-arabic font-bold text-sm" style={{ color: activePreset.accentHex }}>
+                      سِراج
+                    </span>
+                    <span className="text-[9.5px] font-bold tracking-widest uppercase" style={{ color: activePreset.subHex }}>
+                      {language === 'ur' ? 'آیتِ روز' : 'DAILY AYAH'}
+                    </span>
+                  </div>
+                  <span
+                    className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border"
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      borderColor: activePreset.borderHex,
+                      color: activePreset.accentHex,
+                    }}
+                  >
+                    Al-Baqarah 2:286
+                  </span>
+                </div>
+                <p
+                  dir="rtl"
+                  className="font-arabic text-right leading-relaxed font-semibold"
+                  style={{
+                    color: activePreset.textHex,
+                    fontSize: `${1.125 * (config.fontScale / 100)}rem`,
+                  }}
+                >
+                  لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا
+                </p>
+                <div className="h-[1px] w-full" style={{ backgroundColor: 'rgba(255,255,255,0.14)' }} />
+                <p
+                  dir={language === 'ur' ? 'rtl' : 'ltr'}
+                  className="text-xs leading-relaxed line-clamp-3"
+                  style={{ color: activePreset.subHex }}
+                >
+                  {language === 'ur'
+                    ? 'اللہ کسی جان پر اس کی طاقت سے زیادہ بوجھ نہیں ڈالتا۔'
+                    : 'Allah does not burden a soul beyond that it can bear.'}
+                </p>
+              </div>
+            )}
+
+            {/* ══════ PREVIEW 5: DAILY HADITH (4x2) ══════ */}
+            {previewTab === 'daily_hadith' && (
+              <div className="relative pl-3.5 space-y-2.5">
+                <div
+                  className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full"
+                  style={{ backgroundColor: activePreset.accentHex }}
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: activePreset.accentHex }}>
+                    سِراج • {language === 'ur' ? 'حدیثِ روز' : 'DAILY HADITH'}
+                  </span>
+                  <span
+                    className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border"
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      borderColor: activePreset.borderHex,
+                      color: activePreset.accentHex,
+                    }}
+                  >
+                    Sahih al-Bukhari 1
+                  </span>
+                </div>
+                <p
+                  dir="rtl"
+                  className="font-arabic text-right leading-relaxed font-semibold"
+                  style={{
+                    color: activePreset.textHex,
+                    fontSize: `${1.05 * (config.fontScale / 100)}rem`,
+                  }}
+                >
+                  إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى
+                </p>
+                <div className="h-[1px] w-full" style={{ backgroundColor: 'rgba(255,255,255,0.14)' }} />
+                <p
+                  dir={language === 'ur' ? 'rtl' : 'ltr'}
+                  className="text-xs leading-relaxed line-clamp-3"
+                  style={{ color: activePreset.subHex }}
+                >
+                  {language === 'ur'
+                    ? 'اعمال کا دارومدار نیتوں پر ہے اور ہر شخص کو وہی ملے گا جس کی اس نے نیت کی۔'
+                    : 'Actions are judged by intentions, and every person shall have what they intended.'}
+                </p>
+                <div className="text-[10px] font-semibold" style={{ color: activePreset.accentHex }}>
+                  — {language === 'ur' ? 'حضرت عمر بن خطابؓ' : 'Umar ibn al-Khattab (RA)'}
+                </div>
+              </div>
+            )}
+
+            {/* ══════ PREVIEW 6: QURAN PROGRESS (2x2) ══════ */}
+            {previewTab === 'quran_progress' && (
+              <div className="flex items-center justify-between gap-4 py-1">
+                <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
+                  <svg viewBox="0 0 80 80" className="w-full h-full">
+                    <circle cx="40" cy="40" r="33" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.2" strokeWidth="6" />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="33"
+                      fill="none"
+                      stroke={activePreset.accentHex}
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 33}
+                      strokeDashoffset={2 * Math.PI * 33 * (1 - 0.34)}
+                      transform="rotate(-90 40 40)"
+                    />
+                  </svg>
+                  <span className="absolute text-sm font-extrabold font-mono tabular-nums" style={{ color: activePreset.accentHex }}>
+                    34%
+                  </span>
+                </div>
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: activePreset.subHex }}>
+                      {language === 'ur' ? 'قرآن پیشرفت' : 'QURAN TRACKER'}
+                    </span>
+                    <span
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
+                      style={{ borderColor: activePreset.borderHex, color: activePreset.accentHex }}
+                    >
+                      🔥 5d
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold truncate" style={{ color: activePreset.textHex }}>
+                    Al-Baqarah 2:255
+                  </div>
+                  <div className="text-[11px] font-medium" style={{ color: activePreset.subHex }}>
+                    Juz 3 · 205 / 604 pages
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ══════ PREVIEW 7: INTERACTIVE TASBEEH (2x2) ══════ */}
+            {previewTab === 'tasbeeh' && (
+              <div className="flex flex-col items-center justify-center py-1 space-y-2">
+                <div className="relative w-40 h-40 flex flex-col items-center justify-center select-none">
+                  <svg viewBox="0 0 160 160" className="absolute inset-0 w-full h-full">
+                    <circle cx="80" cy="80" r="72" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.2" strokeWidth="7" />
+                    <circle
+                      cx="80"
+                      cy="80"
+                      r="72"
+                      fill="none"
+                      stroke={activePreset.accentHex}
+                      strokeWidth="7"
+                      strokeLinecap="round"
+                      strokeDasharray={2 * Math.PI * 72}
+                      strokeDashoffset={2 * Math.PI * 72 * (1 - (tasbeehPreviewCount % 33) / 33)}
+                      transform="rotate(-90 80 80)"
+                    />
+                  </svg>
+                  <span
+                    className="relative z-10 text-[10px] font-bold px-2.5 py-0.5 rounded-full border font-arabic"
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                      borderColor: activePreset.borderHex,
+                      color: activePreset.accentHex,
+                    }}
+                  >
+                    سُبْحَانَ اللهِ
+                  </span>
+                  <div className="relative z-10 text-2xl font-extrabold font-mono tabular-nums mt-1" style={{ color: activePreset.textHex }}>
+                    {tasbeehPreviewCount}
+                  </div>
+                  <div className="relative z-10 text-[9.5px] font-semibold" style={{ color: activePreset.subHex }}>
+                    / 33
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTasbeehPreviewCount((c) => (c + 1 >= 33 ? 0 : c + 1))}
+                    className="relative z-10 mt-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold border active:scale-95 transition-transform cursor-pointer"
+                    style={{
+                      backgroundColor: 'rgba(255,255,255,0.10)',
+                      borderColor: activePreset.borderHex,
+                      color: activePreset.accentHex,
+                    }}
+                  >
+                    +1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTasbeehPreviewCount(0)}
+                    className="absolute left-1 bottom-1 z-10 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer"
+                    style={{ color: activePreset.subHex }}
+                    aria-label="Reset tasbeeh preview"
+                  >
+                    ↺
+                  </button>
+                </div>
+                <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
+                  2×2 Interactive Tasbeeh • Tap +1 to Count on Home Screen
+                </div>
+              </div>
+            )}
           </div>
         </section>
 

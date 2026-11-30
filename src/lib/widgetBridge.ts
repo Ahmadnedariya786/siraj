@@ -40,6 +40,13 @@ interface NativeWidgetBridge {
   syncDailyContent(opts: { payload: string }): Promise<{ status: string }>;
   syncQuranProgress(opts: { payload: string }): Promise<{ status: string }>;
   pushTasbeehIncrement(opts: { count: number }): Promise<{ status: string }>;
+  getTasbeehState(): Promise<{
+    totalCount: number;
+    sessionCount: number;
+    currentDhikr: string;
+    targetPerSession: number;
+    lastIncrementAt: number;
+  }>;
 }
 
 let nativePluginInstance: NativeWidgetBridge | null = null;
@@ -185,5 +192,23 @@ export async function pushTasbeehIncrement(count: number): Promise<void> {
     await plugin.pushTasbeehIncrement({ count });
   } catch (_err) {
     // Silently handle unsupported/missing native bridge callbacks to prevent diagnostic log pollution
+  }
+}
+
+export async function getTasbeehState(): Promise<{
+  totalCount: number;
+  sessionCount: number;
+  currentDhikr: string;
+  targetPerSession: number;
+  lastIncrementAt: number;
+} | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.getTasbeehState !== 'function') return null;
+    return await plugin.getTasbeehState();
+  } catch (err) {
+    console.warn('[WidgetBridge] getTasbeehState skipped:', err);
+    return null;
   }
 }

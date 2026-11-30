@@ -6,18 +6,21 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
+import android.view.View
 import android.widget.RemoteViews
 import com.siraj.app.R
 import com.siraj.app.widgets.PrayerEntry
 import com.siraj.app.widgets.PrayerPayload
-import com.siraj.app.widgets.WidgetAlarmReceiver
 import com.siraj.app.widgets.WidgetAlarmScheduler
 import com.siraj.app.widgets.WidgetDeeplink
 import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 import java.util.concurrent.TimeUnit
 
 /**
@@ -205,20 +208,44 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, dialBitmap)
 
-                // 2. Hijri Date (Exact JS 7-day synced payload — zero Java double-offset)
+                // 2. Hijri Date & City (Exact JS 7-day synced payload)
                 val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, activeDay, style)
                 views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
 
-                // 3. Center Pill & Subline
+                val cityShort = WidgetStyleHelper.resolveSyncedCity(payload, style)
+                if (style.showCity && cityShort.isNotBlank()) {
+                    views.setTextViewText(R.id.widget_city_dot, " · $cityShort")
+                    views.setViewVisibility(R.id.widget_city_dot, View.VISIBLE)
+                } else {
+                    views.setViewVisibility(R.id.widget_city_dot, View.GONE)
+                }
+
+                // 3. Center Pill + Live <Chronometer countDown="true" /> + Qaza / Makruh Subline
                 if (isMakruh) {
                     views.setTextViewText(R.id.widget_prayer_pill, "● MAKRUH • $makruhWindowLabel")
+                    if (style.showCountdown && makruhEndMs > now) {
+                        val remMakruh = (makruhEndMs - now).coerceAtLeast(0L)
+                        views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
+                        views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remMakruh, "%s", true)
+                        views.setViewVisibility(R.id.widget_countdown_chrono, View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(R.id.widget_countdown_chrono, View.GONE)
+                    }
                     views.setTextViewText(R.id.widget_subline, "Ends $makruhEndFormatted")
+                    views.setViewVisibility(R.id.widget_subline, View.VISIBLE)
                 } else {
-                    val prayerPillText = "${nextPrayer.name} • ${nextPrayer.formattedTime}"
-                    views.setTextViewText(R.id.widget_prayer_pill, prayerPillText)
+                    val shortTime = nextPrayer.formattedTime.replace(" AM", "").replace(" PM", "").trim()
+                    views.setTextViewText(R.id.widget_prayer_pill, "${nextPrayer.name} $shortTime")
 
-                    val remainingMs = nextPrayer.time - now
-                    val countdownText = formatCountdown(remainingMs)
+                    if (style.showCountdown) {
+                        val remainingMs = (nextPrayer.time - now).coerceAtLeast(0L)
+                        views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
+                        views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remainingMs, "· %s", true)
+                        views.setViewVisibility(R.id.widget_countdown_chrono, View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(R.id.widget_countdown_chrono, View.GONE)
+                    }
+
                     val qazaEndTime = if (nextPrayer.formattedEndTime.isNotBlank()) {
                         nextPrayer.formattedEndTime
                     } else if (activeDay != null) {
@@ -239,51 +266,39 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                         else -> ""
                     }
 
-                    val sublineText = if (style.showQazaEndTime && qazaEndTime.isNotBlank()) {
-                        "Ends $qazaEndTime"
+                    if (style.showQazaEndTime && qazaEndTime.isNotBlank()) {
+                        views.setTextViewText(R.id.widget_subline, "Ends $qazaEndTime")
+                        views.setViewVisibility(R.id.widget_subline, View.VISIBLE)
                     } else {
-                        countdownText
+                        views.setViewVisibility(R.id.widget_subline, View.GONE)
                     }
-                    views.setTextViewText(R.id.widget_subline, sublineText)
                 }
 
                 // 4. Colors & Swatches
                 try {
                     val accentCol = Color.parseColor(activeAccentHex)
                     val textCol = Color.parseColor(style.textHex)
+                    val subCol = Color.parseColor(style.subHex)
 
                     views.setTextColor(R.id.widget_hijri_date, accentCol)
+                    views.setTextColor(R.id.widget_gregorian_clock, subCol)
+                    views.setTextColor(R.id.widget_city_dot, subCol)
                     views.setTextColor(R.id.widget_clock, textCol)
-                    views.setTextColor(R.id.widget_prayer_pill, if (isMakruh) Color.parseColor("#EF4444") else textCol)
+                    views.setTextColor(R.id.widget_prayer_pill, if (isMakruh) Color.parseColor("#FCA5A5") else textCol)
+                    views.setTextColor(R.id.widget_countdown_chrono, if (isMakruh) Color.parseColor("#EF4444") else accentCol)
                     views.setTextColor(
                         R.id.widget_subline,
-                        if (isMakruh) Color.parseColor("#EF4444")
-                        else if (style.showQazaEndTime) accentCol
-                        else Color.parseColor("#10B981")
+                        if (isMakruh) Color.parseColor("#EF4444") else subCol
                     )
-                    views.setTextColor(R.id.widget_btn_refresh, accentCol)
                 } catch (t: Throwable) {
                     Log.w(TAG, "Color parsing error", t)
                 }
 
                 // 6. Font Scale
-                val scaledClockSp = (28f * style.fontScale / 100f).coerceIn(22f, 36f)
+                val scaledClockSp = (31f * style.fontScale / 100f).coerceIn(24f, 36f)
                 views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, scaledClockSp)
 
-                // 7. On-Widget ↻ Refresh PendingIntent (Explicit Broadcast directly to NoorCircularClockWidget)
-                val refreshIntent = Intent(context, NoorCircularClockWidget::class.java).apply {
-                    action = ACTION_WIDGET_REFRESH
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                }
-                val refreshPi = PendingIntent.getBroadcast(
-                    context,
-                    3000 + appWidgetId,
-                    refreshIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-                views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
-
-                // 8. Main Dial Tap -> Direct Deep Link to Home Screen Widgets Customisation
+                // 7. Main Dial Tap -> Direct Deep Link to Home Screen Widgets Customisation
                 val openPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 102)
                 views.setOnClickPendingIntent(R.id.widget_root, openPi)
 
@@ -345,6 +360,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
             WidgetPrefs.getPrayerPayload(context)?.let {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, it)
             }
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
         }
@@ -352,6 +369,7 @@ class NoorCircularClockWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetAlarmScheduler.cancelAllAlarms(context)
                 WidgetForegroundService.stop(context)

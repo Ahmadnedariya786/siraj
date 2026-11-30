@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Siraj Circular Progress-Arc Clock Widget (2×2 / 3×2)
+  Siraj Luxury Circular Timepiece Widget (2×2 / 3×2)
   ─────────────────────────────────────────────────────────────
-  - High-DPI Canvas-rendered Progress-Arc Disc (Offscreen Bitmap)
-  - Native <TextClock> (Zero battery drain, auto-updates every minute)
-  - Hijri date micro-header + Next Prayer pill + Countdown / Qaza End Time
-  - Direct 1-tap ↻ Refresh button & deep-link tap to app
+  - High-DPI 60-tick Watch-Face Canvas Bitmap + SweepGradient Progress Arc
+  - Pure circular silhouette (no detached outer refresh button)
+  - Synced Hijri Date + Native <TextClock> Gregorian Date + City
+  - Commanding bold <TextClock> + Live <Chronometer countDown="true" />
+  - Qaza End Time / Makruh Alert subline
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
@@ -13,7 +14,7 @@
     android:layout_height="match_parent"
     android:background="@android:color/transparent">
 
-    <!-- Dynamically rendered offscreen circular dial & progress arc bitmap -->
+    <!-- High-DPI 60-tick dial & SweepGradient progress arc -->
     <ImageView
         android:id="@+id/widget_bg_image"
         android:layout_width="match_parent"
@@ -21,31 +22,68 @@
         android:scaleType="fitCenter"
         android:contentDescription="@null" />
 
-    <!-- Center Content Inside Circular Arc -->
+    <!-- Center Content Inside Circular Bezel -->
     <LinearLayout
         android:id="@+id/widget_dial_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
 
-        <!-- Top Hijri Date Micro-Header -->
+        <!-- Top: Synced Hijri Date -->
         <TextView
             android:id="@+id/widget_hijri_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:textDirection="rtl"
-            android:text="9 Jumādā II"
+            android:text="١٩ جمادى الثانية ١٤٤٨"
             android:textColor="@color/widget_accent_gold"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:singleLine="true"
             android:ellipsize="end"
-            android:maxWidth="110dp"
+            android:maxWidth="124dp"
             android:includeFontPadding="false" />
 
-        <!-- Native Zero-Battery TextClock -->
+        <!-- Sub-top: Native Gregorian Date + City -->
+        <LinearLayout
+            android:id="@+id/widget_date_city_row"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1.5dp"
+            android:gravity="center"
+            android:orientation="horizontal">
+
+            <TextClock
+                android:id="@+id/widget_gregorian_clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:format12Hour="EEE, MMM d"
+                android:format24Hour="EEE, MMM d"
+                android:text="Mon, Nov 30"
+                android:textColor="#B8FFFFFF"
+                android:textSize="8.5sp"
+                android:singleLine="true"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:id="@+id/widget_city_dot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=" · Chhāpi"
+                android:textColor="#B8FFFFFF"
+                android:textSize="8.5sp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:maxWidth="66dp"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+
+        <!-- Center: Commanding Bold Native TextClock -->
         <TextClock
             android:id="@+id/widget_clock"
             android:layout_width="wrap_content"
@@ -53,60 +91,67 @@
             android:format12Hour="hh:mm"
             android:format24Hour="HH:mm"
             android:fontFamily="sans-serif-condensed"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="28sp"
+            android:textColor="#FFFFFF"
+            android:textSize="32sp"
             android:textStyle="bold"
+            android:letterSpacing="-0.02"
             android:includeFontPadding="false"
             android:layout_marginTop="1dp"
-            android:layout_marginBottom="1dp" />
+            android:layout_marginBottom="2dp" />
 
-        <!-- Next Prayer Pill -->
-        <TextView
-            android:id="@+id/widget_prayer_pill"
+        <!-- Next Prayer + Live Chronometer Countdown Pill -->
+        <LinearLayout
+            android:id="@+id/widget_prayer_pill_row"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_chip_shape"
+            android:gravity="center"
+            android:orientation="horizontal"
             android:paddingStart="8dp"
             android:paddingEnd="8dp"
-            android:paddingTop="2dp"
-            android:paddingBottom="2dp"
-            android:text="Asr • 04:17 PM"
-            android:textColor="@color/widget_text_primary"
-            android:textSize="9.5sp"
-            android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:maxWidth="130dp"
-            android:includeFontPadding="false" />
+            android:paddingTop="2.5dp"
+            android:paddingBottom="2.5dp">
 
-        <!-- Countdown / Qaza End Time Subline -->
+            <TextView
+                android:id="@+id/widget_prayer_pill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Asr 04:16"
+                android:textColor="#FFFFFF"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:maxWidth="84dp"
+                android:includeFontPadding="false" />
+
+            <Chronometer
+                android:id="@+id/widget_countdown_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:countDown="true"
+                android:textColor="@color/widget_accent_gold"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+
+        <!-- Bottom: Qaza End Time / Makruh Alert -->
         <TextView
             android:id="@+id/widget_subline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2.5dp"
-            android:text="In 1h 35m"
-            android:textColor="@color/widget_accent_emerald"
-            android:textSize="9sp"
+            android:text="Ends 05:52 PM"
+            android:textColor="#CCFFFFFF"
+            android:textSize="8.5sp"
             android:textStyle="bold"
             android:singleLine="true"
+            android:ellipsize="end"
+            android:maxWidth="118dp"
             android:includeFontPadding="false" />
     </LinearLayout>
-
-    <!-- Corner ↻ Refresh Hit Target (Explicit broadcast, 38dp x 38dp touch target above root in Z-order) -->
-    <TextView
-        android:id="@+id/widget_btn_refresh"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="4dp"
-        android:padding="6dp"
-        android:gravity="center"
-        android:text="↻"
-        android:textColor="@color/widget_accent_gold"
-        android:textSize="14sp"
-        android:textStyle="bold"
-        android:background="@drawable/widget_chip_shape"
-        android:alpha="0.9" />
 
 </FrameLayout>

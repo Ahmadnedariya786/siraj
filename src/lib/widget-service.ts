@@ -759,10 +759,225 @@ function getStoredHadith(): HadithContent {
   };
 }
 
+const CURATED_7_DAY_AYAHS: Array<{
+  arabic: string;
+  en: string;
+  ur: string;
+  reference: string;
+  surahNumber: number;
+  ayahNumber: number;
+}> = [
+  {
+    arabic: 'فَإِنَّ مَعَ الْعُسْرِ يُسْرًا • إِنَّ مَعَ الْعُسْرِ يُسْرًا',
+    en: 'For indeed, with hardship [will be] ease. Indeed, with hardship [will be] ease.',
+    ur: 'بے شک مشکل کے ساتھ آسانی ہے۔ بے شک مشکل کے ساتھ آسانی ہے۔',
+    reference: 'Al-Inshirah 94:5-6',
+    surahNumber: 94,
+    ayahNumber: 5,
+  },
+  {
+    arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+    en: 'Allah does not burden a soul beyond that it can bear.',
+    ur: 'اللہ کسی جان پر اس کی طاقت سے زیادہ بوجھ نہیں ڈالتا۔',
+    reference: 'Al-Baqarah 2:286',
+    surahNumber: 2,
+    ayahNumber: 286,
+  },
+  {
+    arabic: 'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
+    en: 'Unquestionably, by the remembrance of Allah hearts are assured.',
+    ur: 'جان لو کہ اللہ کے ذکر ہی سے دلوں کو اطمینان نصیب ہوتا ہے۔',
+    reference: "Ar-Ra'd 13:28",
+    surahNumber: 13,
+    ayahNumber: 28,
+  },
+  {
+    arabic: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ',
+    en: 'So remember Me; I will remember you. And be grateful to Me and do not deny Me.',
+    ur: 'پس تم مجھے یاد کرو میں تمہیں یاد کروں گا اور میرا شکر ادا کرو اور ناشکری نہ کرو۔',
+    reference: 'Al-Baqarah 2:152',
+    surahNumber: 2,
+    ayahNumber: 152,
+  },
+  {
+    arabic: 'وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ',
+    en: 'And when My servants ask you concerning Me, indeed I am near.',
+    ur: 'اور جب میرے بندے آپ سے میرے متعلق پوچھیں تو بے شک میں قریب ہوں۔',
+    reference: 'Al-Baqarah 2:186',
+    surahNumber: 2,
+    ayahNumber: 186,
+  },
+  {
+    arabic: 'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ',
+    en: 'And whoever relies upon Allah — then He is sufficient for him.',
+    ur: 'اور جو شخص اللہ پر بھروسہ کرے تو وہ اس کے لیے کافی ہے۔',
+    reference: 'At-Talaq 65:3',
+    surahNumber: 65,
+    ayahNumber: 3,
+  },
+  {
+    arabic: 'لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ',
+    en: 'If you are grateful, I will surely increase you [in favor].',
+    ur: 'اگر تم شکر ادا کرو گے تو میں تمہیں اور زیادہ دوں گا۔',
+    reference: 'Ibrahim 14:7',
+    surahNumber: 14,
+    ayahNumber: 7,
+  },
+];
+
+const CURATED_7_DAY_HADITHS: Array<{
+  arabic: string;
+  en: string;
+  ur: string;
+  narratorEn: string;
+  narratorUr: string;
+  source: string;
+  collection: string;
+  bookNumber: number;
+  hadithNumber: number;
+}> = [
+  {
+    arabic: 'إِنَّمَا الْأَعْمَالُ بِالنِّيَّاتِ، وَإِنَّمَا لِكُلِّ امْرِئٍ مَا نَوَى',
+    en: 'Actions are judged by intentions, and every person shall have what they intended.',
+    ur: 'اعمال کا دارومدار نیتوں پر ہے اور ہر شخص کو وہی ملے گا جس کی اس نے نیت کی۔',
+    narratorEn: 'Umar ibn al-Khattab (RA)',
+    narratorUr: 'حضرت عمر بن خطابؓ',
+    source: 'Sahih al-Bukhari 1',
+    collection: 'bukhari',
+    bookNumber: 1,
+    hadithNumber: 1,
+  },
+  {
+    arabic: 'خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ',
+    en: 'The best among you are those who learn the Quran and teach it.',
+    ur: 'تم میں سے بہترین وہ ہے جو قرآن سیکھے اور سکھائے۔',
+    narratorEn: 'Uthman ibn Affan (RA)',
+    narratorUr: 'حضرت عثمان بن عفانؓ',
+    source: 'Sahih al-Bukhari 5027',
+    collection: 'bukhari',
+    bookNumber: 66,
+    hadithNumber: 5027,
+  },
+  {
+    arabic: 'إِنَّ مِنْ خِيَارِكُمْ أَحْسَنَكُمْ أَخْلَاقًا',
+    en: 'The best among you are those who have the best manners and character.',
+    ur: 'تم میں سے سب سے اچھے وہ ہیں جن کے اخلاق سب سے اچھے ہوں۔',
+    narratorEn: 'Abdullah ibn Amr (RA)',
+    narratorUr: 'حضرت عبداللہ بن عمروؓ',
+    source: 'Sahih al-Bukhari 3559',
+    collection: 'bukhari',
+    bookNumber: 61,
+    hadithNumber: 3559,
+  },
+  {
+    arabic: 'لَا يُؤْمِنُ أَحَدُكُمْ حَتَّى يُحِبَّ لِأَخِيهِ مَا يُحِبُّ لِنَفْسِهِ',
+    en: 'None of you truly believes until he loves for his brother what he loves for himself.',
+    ur: 'تم میں سے کوئی اس وقت تک مومن نہیں ہو سکتا جب تک اپنے بھائی کے لیے وہی پسند نہ کرے جو اپنے لیے پسند کرتا ہے۔',
+    narratorEn: 'Anas ibn Malik (RA)',
+    narratorUr: 'حضرت انس بن مالکؓ',
+    source: 'Sahih al-Bukhari 13',
+    collection: 'bukhari',
+    bookNumber: 2,
+    hadithNumber: 13,
+  },
+  {
+    arabic: 'الطُّهُورُ شَطْرُ الْإِيمَانِ وَالْحَمْدُ لِلَّهِ تَمْلَأُ الْمِيزَانَ',
+    en: 'Cleanliness is half of faith, and Alhamdulillah fills the scale.',
+    ur: 'پاکیزگی نصف ایمان ہے اور الحمدللہ میزان کو بھر دیتا ہے۔',
+    narratorEn: 'Abu Malik al-Ashari (RA)',
+    narratorUr: 'حضرت ابومالک اشعریؓ',
+    source: 'Sahih Muslim 223',
+    collection: 'muslim',
+    bookNumber: 2,
+    hadithNumber: 223,
+  },
+  {
+    arabic: 'مَنْ سَلَكَ طَرِيقًا يَلْتَمِسُ فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ',
+    en: 'Whoever treads a path in pursuit of knowledge, Allah makes easy for him a path to Paradise.',
+    ur: 'جو شخص علم کی تلاش میں کسی راستے پر چلتا ہے، اللہ اس کے لیے جنت کا راستہ آسان فرما دیتا ہے۔',
+    narratorEn: 'Abu Hurairah (RA)',
+    narratorUr: 'حضرت ابوہریرہؓ',
+    source: 'Sahih Muslim 2699',
+    collection: 'muslim',
+    bookNumber: 48,
+    hadithNumber: 2699,
+  },
+  {
+    arabic: 'الْكَلِمَةُ الطَّيِّبَةُ صَدَقَةٌ',
+    en: 'A good word is charity.',
+    ur: 'اچھی بات کہنا بھی صدقہ ہے۔',
+    narratorEn: 'Abu Hurairah (RA)',
+    narratorUr: 'حضرت ابوہریرہؓ',
+    source: 'Sahih al-Bukhari 2989',
+    collection: 'bukhari',
+    bookNumber: 56,
+    hadithNumber: 2989,
+  },
+];
+
+function formatLocalDateKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function buildDailyContentPayload(): DailyContentPayload {
+  const locale = getCurrentLocale() === 'ur' ? 'ur' : 'en';
   const ayah = getStoredQuranVerse();
   const hadith = getStoredHadith();
-  return { ayah, hadith, locale: getCurrentLocale(), lastUpdated: Date.now() };
+  const now = new Date();
+  const nowMs = now.getTime();
+  const dayOfYear = Math.floor((nowMs - new Date(now.getFullYear(), 0, 0).getTime()) / 86400000);
+
+  const dailyAyahs = Array.from({ length: 7 }, (_, offset) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const dateKey = formatLocalDateKey(d);
+    if (offset === 0) {
+      return { ...ayah, dateKey };
+    }
+    const item = CURATED_7_DAY_AYAHS[(dayOfYear + offset) % CURATED_7_DAY_AYAHS.length];
+    return {
+      arabic: item.arabic,
+      translation: locale === 'ur' ? item.ur : item.en,
+      transliteration: '',
+      reference: item.reference,
+      surahNumber: item.surahNumber,
+      ayahNumber: item.ayahNumber,
+      lastUpdated: nowMs,
+      dateKey,
+    };
+  });
+
+  const dailyHadiths = Array.from({ length: 7 }, (_, offset) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    const dateKey = formatLocalDateKey(d);
+    if (offset === 0) {
+      return { ...hadith, dateKey };
+    }
+    const item = CURATED_7_DAY_HADITHS[(dayOfYear + offset) % CURATED_7_DAY_HADITHS.length];
+    return {
+      arabic: item.arabic,
+      translation: locale === 'ur' ? item.ur : item.en,
+      narrator: locale === 'ur' ? item.narratorUr : item.narratorEn,
+      source: item.source,
+      grade: 'Sahih',
+      collection: item.collection,
+      bookNumber: item.bookNumber,
+      hadithNumber: item.hadithNumber,
+      lastUpdated: nowMs,
+      dateKey,
+    };
+  });
+
+  return {
+    ayah,
+    hadith,
+    dailyAyahs,
+    dailyHadiths,
+    locale,
+    lastUpdated: nowMs,
+  };
 }
 
 // ─────────────────────────────────────────────────────────

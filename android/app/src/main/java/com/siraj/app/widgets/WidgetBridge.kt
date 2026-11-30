@@ -75,6 +75,10 @@ class WidgetBridge : Plugin() {
             val context = getContext()
             WidgetPrefs.savePrayerPayload(context, payload)
             WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, payload)
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            if (WidgetSyncScheduler.hasAnyActiveWidgets(context)) {
+                WidgetWatchdogWorker.enqueuePeriodic(context)
+            }
             Handler(Looper.getMainLooper()).post {
                 WidgetRefreshWorker.refreshAllWidgetsNow(context)
             }
@@ -177,6 +181,26 @@ class WidgetBridge : Plugin() {
             call.resolve(JSObject().put("status", "ok"))
         } catch (e: Exception) {
             Log.e(TAG, "pushTasbeehIncrement error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 5) getTasbeehState (two-way sync from native widget -> web)
+    // ─────────────────────────────────────────────────────────
+    @PluginMethod
+    fun getTasbeehState(call: PluginCall) {
+        try {
+            val state = WidgetPrefs.getTasbeehState(getContext())
+            call.resolve(JSObject().apply {
+                put("totalCount", state.totalCount)
+                put("sessionCount", state.sessionCount)
+                put("currentDhikr", state.currentDhikr)
+                put("targetPerSession", state.targetPerSession)
+                put("lastIncrementAt", state.lastIncrementAt)
+            })
+        } catch (e: Exception) {
+            Log.e(TAG, "getTasbeehState error", e)
             call.reject("Failed: ${e.message}")
         }
     }

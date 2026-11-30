@@ -16,6 +16,8 @@ import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetRefreshWorker
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 
 /**
  * Daily Ayah Widget (4×2)
@@ -141,9 +143,9 @@ class DailyAyahWidget : AppWidgetProvider() {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_daily_ayah)
 
-                // ─── 1. Customizer Styles (Background & Colors) ───
+                // ─── 1. Customizer Styles (Editorial Luxury Card) ───
                 val style = WidgetStyleHelper.parseConfig(context)
-                val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
+                val bgBitmap = WidgetStyleHelper.renderEditorialBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,
                     opacityPercent = style.opacity,
@@ -151,19 +153,21 @@ class DailyAyahWidget : AppWidgetProvider() {
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
-                // ─── 2. Data Content ───
+                // ─── 2. Data Content (Auto-rotates at Midnight via 7-day dateKey queue) ───
                 val payload = WidgetPrefs.getDailyContent(context)
+                val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
 
                 val defaultRef = "Al-Inshirah 94:5-6"
                 val defaultArabic = "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا • إِنَّ مَعَ الْعُسْرِ يُسْرًا"
                 val defaultTrans = "For indeed, with hardship [will be] ease. Indeed, with hardship [will be] ease."
 
                 if (payload == null) {
-                    views.setTextViewText(R.id.widget_quran_ref, defaultRef)
-                    views.setTextViewText(R.id.widget_quran_arabic, defaultArabic)
-                    views.setTextViewText(R.id.widget_quran_translation, defaultTrans)
+                    val fallback = CURATED_AYAHS[java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR) % CURATED_AYAHS.size]
+                    views.setTextViewText(R.id.widget_quran_ref, fallback.reference)
+                    views.setTextViewText(R.id.widget_quran_arabic, fallback.arabic)
+                    views.setTextViewText(R.id.widget_quran_translation, fallback.translation)
                 } else {
-                    val ayah = payload.ayah
+                    val ayah = payload.resolveTodayAyah(todayKey)
                     val cleanRef = when {
                         ayah.reference.isBlank() || ayah.reference == "-" || ayah.reference == "—" -> defaultRef
                         else -> ayah.reference
@@ -265,6 +269,8 @@ class DailyAyahWidget : AppWidgetProvider() {
         try {
             WidgetForegroundService.start(context)
             WidgetRefreshWorker.enqueuePeriodic(context)
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
             Log.d(TAG, "Widget enabled")
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
@@ -273,6 +279,7 @@ class DailyAyahWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetForegroundService.stop(context)
             }

@@ -38,16 +38,21 @@ class WidgetBootReceiver : BroadcastReceiver() {
             // Ensure noisy persistent widget monitor foreground service remains stopped
             WidgetForegroundService.stop(context)
 
-            // Reschedule next prayer alarm if we have data
+            // Reschedule next prayer alarm & self-chaining transition alarm
             val prayerPayload = WidgetPrefs.getPrayerPayload(context)
             if (prayerPayload != null) {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, prayerPayload)
+            }
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            if (WidgetSyncScheduler.hasAnyActiveWidgets(context)) {
+                WidgetWatchdogWorker.enqueuePeriodic(context)
             }
 
             // Enqueue periodic health check (runs every 6 hours)
             HealthCheckWorker.enqueuePeriodic(context)
 
             // Also trigger an immediate one-shot refresh (best-effort)
+            WidgetRefreshWorker.refreshAllWidgetsNow(context)
             WidgetRefreshWorker.enqueueImmediate(context)
         } catch (e: Exception) {
             Log.e(TAG, "Error in onReceive", e)

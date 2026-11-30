@@ -286,6 +286,22 @@
             </intent-filter>
         </receiver>
 
+        <!-- Self-chaining exact transition & OS lifecycle receiver for all 7 widgets -->
+        <receiver android:name=".widgets.WidgetTransitionReceiver" android:exported="true"
+                  android:directBootAware="true">
+            <intent-filter>
+                <action android:name="com.siraj.app.WIDGET_TRANSITION_ALARM" />
+                <action android:name="com.siraj.app.WIDGET_REFRESH" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Boot / time / timezone / locale receiver -->
         <receiver android:name=".widgets.WidgetBootReceiver" android:exported="true"
                   android:directBootAware="true">

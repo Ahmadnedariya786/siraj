@@ -15,6 +15,8 @@ import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetRefreshWorker
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 
 /**
  * Quran Progress Widget (4×2)
@@ -57,7 +59,11 @@ class QuranProgressWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_pages, context.getString(R.string.widget_quran_progress_pages_format, 0))
                     views.setTextViewText(R.id.widget_goal_label, context.getString(R.string.widget_quran_progress_goal_format, 0))
                     views.setProgressBar(R.id.widget_goal_bar, 100, 0, false)
-                    views.setInt(R.id.widget_ring_progress, "setImageLevel", 0)
+                    views.setViewVisibility(R.id.widget_ring_track, View.GONE)
+                    views.setImageViewBitmap(
+                        R.id.widget_ring_progress,
+                        WidgetStyleHelper.renderProgressRingBitmap(240, 0f, style.accentHex)
+                    )
                 } else {
                     // Streak
                     views.setTextViewText(R.id.widget_streak, context.getString(R.string.widget_quran_progress_streak_format, payload.dailyStreak))
@@ -77,9 +83,13 @@ class QuranProgressWidget : AppWidgetProvider() {
                     views.setTextViewText(R.id.widget_goal_label, context.getString(R.string.widget_quran_progress_goal_format, pctInt))
                     views.setProgressBar(R.id.widget_goal_bar, 100, pctInt, false)
 
-                    // Ring fill
+                    // High-DPI Anti-Aliased Ring
                     val progressFraction = (payload.totalPercent / 100f).coerceIn(0f, 1f)
-                    views.setInt(R.id.widget_ring_progress, "setImageLevel", (progressFraction * 10000).toInt())
+                    views.setViewVisibility(R.id.widget_ring_track, View.GONE)
+                    views.setImageViewBitmap(
+                        R.id.widget_ring_progress,
+                        WidgetStyleHelper.renderProgressRingBitmap(240, progressFraction, style.accentHex)
+                    )
                 }
 
                 // ─── 3. Swatches & Colors ───
@@ -151,6 +161,8 @@ class QuranProgressWidget : AppWidgetProvider() {
         try {
             WidgetForegroundService.start(context)
             WidgetRefreshWorker.enqueuePeriodic(context)
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
             Log.d(TAG, "Widget enabled")
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
@@ -159,6 +171,7 @@ class QuranProgressWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetForegroundService.stop(context)
             }

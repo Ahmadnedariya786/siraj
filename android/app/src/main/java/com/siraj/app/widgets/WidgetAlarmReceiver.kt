@@ -34,30 +34,20 @@ class WidgetAlarmReceiver : BroadcastReceiver() {
 
         val pendingResult = goAsync()
         try {
-            val appWidgetManager = AppWidgetManager.getInstance(context)
+            // 1. Immediately refresh ALL 7 widget providers
+            WidgetRefreshWorker.refreshAllWidgetsNow(context)
 
-            // 1. Immediately refresh Circular Clock Widget
-            val clockComponent = ComponentName(context, NoorCircularClockWidget::class.java)
-            val clockIds = appWidgetManager.getAppWidgetIds(clockComponent)
-            clockIds.forEach { NoorCircularClockWidget.updateWidget(context, appWidgetManager, it) }
-
-            // 2. Immediately refresh Next Prayer Widget
-            val nextComponent = ComponentName(context, NextPrayerWidget::class.java)
-            val nextIds = appWidgetManager.getAppWidgetIds(nextComponent)
-            nextIds.forEach { NextPrayerWidget.updateWidget(context, appWidgetManager, it) }
-
-            // 3. Immediately refresh Compact Strip Widget
-            val stripComponent = ComponentName(context, NoorCompactStripWidget::class.java)
-            val stripIds = appWidgetManager.getAppWidgetIds(stripComponent)
-            stripIds.forEach { NoorCompactStripWidget.updateWidget(context, appWidgetManager, it) }
-
-            // 4. Reschedule next prayer/makruh alarm if we have prayer data
+            // 2. Reschedule next prayer/makruh/midnight alarm chain
             val prayerPayload = WidgetPrefs.getPrayerPayload(context)
             if (prayerPayload != null) {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, prayerPayload)
             }
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            if (WidgetSyncScheduler.hasAnyActiveWidgets(context)) {
+                WidgetWatchdogWorker.enqueuePeriodic(context)
+            }
 
-            // 5. Also enqueue an expedited background worker
+            // 3. Also enqueue an expedited background worker
             WidgetRefreshWorker.enqueueImmediate(context)
         } catch (e: Exception) {
             Log.e(TAG, "Error in onReceive", e)

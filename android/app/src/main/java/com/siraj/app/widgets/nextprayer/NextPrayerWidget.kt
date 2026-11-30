@@ -1,16 +1,17 @@
 package com.siraj.app.widgets.nextprayer
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.siraj.app.R
+import com.siraj.app.widgets.DayPrayerSchedule
 import com.siraj.app.widgets.PrayerEntry
 import com.siraj.app.widgets.PrayerPayload
 import com.siraj.app.widgets.WidgetAlarmScheduler
@@ -18,18 +19,16 @@ import com.siraj.app.widgets.WidgetDeeplink
 import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetStyleHelper
-import org.json.JSONObject
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 import java.util.concurrent.TimeUnit
 
 /**
- * Next Prayer Widget (4×2 Universal Grid)
+ * Next Prayer Flagship Card Widget (4×2)
  *
- * Shows:
- *  - Top row: Arabic brand glyph "نور" + Hijri date pill + Live TextClock + Countdown pill
- *  - Middle row: "NEXT PRAYER" + large bold Prayer name + City pill | Prayer time + Circular progress ring
- *  - Bottom row: Full 5-prayer strip (FAJR, DHUHR, ASR, MAGHRIB, ISHA) with next prayer highlighted
- *
- * Tap → deep-link to /prayers?focus=next
+ * - Top Row: "سِراج" + City pill | Synced Hijri + Native <TextClock> Gregorian date
+ * - Middle Hero Row: Prayer Badge + Bold Prayer Name & Time + Ends | Live <Chronometer> Pill + <TextClock>
+ * - Bottom Row: Hairline Divider + 6-Prayer Mini Strip (Fajr -> Isha) + Progress Bar
  */
 class NextPrayerWidget : AppWidgetProvider() {
 
@@ -37,9 +36,16 @@ class NextPrayerWidget : AppWidgetProvider() {
         private const val TAG = "NextPrayerWidget"
         const val ACTION_WIDGET_REFRESH = "com.siraj.app.WIDGET_REFRESH"
 
-        private fun getDefaultPrayerPayload(context: Context): PrayerPayload {
-            val now = System.currentTimeMillis()
+        private data class SlotViewIds(
+            val slotId: String,
+            val titleCase: String,
+            val colId: Int,
+            val nameId: Int,
+            val timeId: Int
+        )
 
+        private fun getDefaultPrayerPayload(): PrayerPayload {
+            val now = System.currentTimeMillis()
             fun makePrayerTime(hour: Int, min: Int): Long {
                 val c = java.util.Calendar.getInstance()
                 c.set(java.util.Calendar.HOUR_OF_DAY, hour)
@@ -53,9 +59,9 @@ class NextPrayerWidget : AppWidgetProvider() {
                 PrayerEntry("Fajr", makePrayerTime(5, 28), "05:28 AM"),
                 PrayerEntry("Sunrise", makePrayerTime(6, 45), "06:45 AM"),
                 PrayerEntry("Dhuhr", makePrayerTime(12, 24), "12:24 PM"),
-                PrayerEntry("Asr", makePrayerTime(16, 28), "04:28 PM"),
-                PrayerEntry("Maghrib", makePrayerTime(18, 4), "06:04 PM"),
-                PrayerEntry("Isha", makePrayerTime(19, 16), "07:16 PM")
+                PrayerEntry("Asr", makePrayerTime(16, 16), "04:16 PM"),
+                PrayerEntry("Maghrib", makePrayerTime(17, 55), "05:55 PM"),
+                PrayerEntry("Isha", makePrayerTime(19, 12), "07:12 PM")
             )
 
             var nextIdx = 0
@@ -65,16 +71,13 @@ class NextPrayerWidget : AppWidgetProvider() {
                     break
                 }
             }
-            if (nextIdx == 0 && now > prayers.last().time) {
-                nextIdx = 0
-            }
 
             return PrayerPayload(
                 prayers = prayers,
                 nextPrayerIndex = nextIdx,
                 hijriDate = WidgetStyleHelper.computeFallbackHijri(),
-                gregorianDate = "",
-                locationLabel = "Chhapi, India",
+                gregorianDate = "Mon, Nov 30",
+                locationLabel = "Chhāpi, India",
                 madhab = "HANAFI",
                 calculationMethod = "MWL",
                 currentTime24h = "",
@@ -88,18 +91,15 @@ class NextPrayerWidget : AppWidgetProvider() {
 
                 val rawPayload = WidgetPrefs.getPrayerPayload(context)
                 val payload = if (rawPayload == null || rawPayload.prayers.isEmpty()) {
-                    getDefaultPrayerPayload(context)
+                    getDefaultPrayerPayload()
                 } else {
                     rawPayload
                 }
 
-                views.setViewVisibility(R.id.layout_empty, View.GONE)
-                views.setViewVisibility(R.id.widget_content_container, View.VISIBLE)
-
-                // ─── Parse Customizer Style & Theme ───
                 val style = WidgetStyleHelper.parseConfig(context)
+                val now = System.currentTimeMillis()
 
-                // ─── 1. Background Bitmap via Canvas Offscreen Render (Opacity 0..100%) ───
+                // ─── 1. Luxury Rounded Surface Bitmap ───
                 val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,
@@ -108,31 +108,8 @@ class NextPrayerWidget : AppWidgetProvider() {
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
-                // ─── Header Title ("سِراج • NEXT") ───
-                try {
-                    views.setTextViewText(R.id.widget_header_title, "سِراج • NEXT")
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Header title error", t)
-                }
-
-                // ─── 2. Hijri Date (Exact JS 7-day synced payload — zero Java double-offset) ───
-                val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, null, style)
-                views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
-                try {
-                    views.setTextColor(R.id.widget_hijri_date, Color.parseColor(style.accentHex))
-                } catch (_: Throwable) {}
-
-                // ─── 3. Location / City (Latest payload first, style fallback) ───
-                val locDisplay = when {
-                    payload.locationLabel.isNotBlank() -> payload.locationLabel
-                    style.city.isNotBlank() -> style.city
-                    else -> "Chhapi, India"
-                }
-                views.setTextViewText(R.id.widget_location, locDisplay)
-                views.setViewVisibility(R.id.widget_city_container, if (style.showCity) View.VISIBLE else View.GONE)
-
-                // ─── 4. Next Prayer Calculation across Days ───
-                val allDayPrayers = mutableListOf<Pair<PrayerEntry, com.siraj.app.widgets.DayPrayerSchedule?>>()
+                // ─── 2. Resolve Today Schedule & Next Prayer ───
+                val allDayPrayers = mutableListOf<Pair<PrayerEntry, DayPrayerSchedule?>>()
                 if (payload.upcomingDays.isNotEmpty()) {
                     for (day in payload.upcomingDays) {
                         for (p in day.prayers) {
@@ -145,21 +122,76 @@ class NextPrayerWidget : AppWidgetProvider() {
                     }
                 }
 
-                val now = System.currentTimeMillis()
                 val nextPair = allDayPrayers.firstOrNull { it.first.time > now }
                     ?: allDayPrayers.lastOrNull()
                     ?: Pair(payload.prayers[0], null)
-
                 val nextPairIdx = allDayPrayers.indexOf(nextPair)
                 val prevPrayer = if (nextPairIdx > 0) allDayPrayers[nextPairIdx - 1].first else null
 
                 val nextPrayer = nextPair.first
-                val activeDay = nextPair.second
+                val todaySchedule = WidgetStyleHelper.resolveTodaySchedule(payload)
+                val activeDay = todaySchedule ?: nextPair.second
 
+                // ─── 3. Makruh Window Check ───
+                var isMakruh = false
+                var makruhWindowLabel = ""
+                var makruhEndFormatted = ""
+                var makruhStartMs = 0L
+                var makruhEndMs = 0L
+                if (activeDay != null) {
+                    when {
+                        activeDay.makruhSunriseStartMs > 0L && now in activeDay.makruhSunriseStartMs until activeDay.makruhSunriseEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Sunrise"; makruhEndFormatted = activeDay.makruhSunriseEndFormatted
+                            makruhStartMs = activeDay.makruhSunriseStartMs; makruhEndMs = activeDay.makruhSunriseEndMs
+                        }
+                        activeDay.makruhZawaalStartMs > 0L && now in activeDay.makruhZawaalStartMs until activeDay.makruhZawaalEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Zawaal"; makruhEndFormatted = activeDay.makruhZawaalEndFormatted
+                            makruhStartMs = activeDay.makruhZawaalStartMs; makruhEndMs = activeDay.makruhZawaalEndMs
+                        }
+                        activeDay.makruhSunsetStartMs > 0L && now in activeDay.makruhSunsetStartMs until activeDay.makruhSunsetEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Sunset"; makruhEndFormatted = activeDay.makruhSunsetEndFormatted
+                            makruhStartMs = activeDay.makruhSunsetStartMs; makruhEndMs = activeDay.makruhSunsetEndMs
+                        }
+                    }
+                } else {
+                    when {
+                        payload.makruhSunriseStartMs > 0L && now in payload.makruhSunriseStartMs until payload.makruhSunriseEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Sunrise"; makruhEndFormatted = payload.makruhSunriseEndFormatted
+                            makruhStartMs = payload.makruhSunriseStartMs; makruhEndMs = payload.makruhSunriseEndMs
+                        }
+                        payload.makruhZawaalStartMs > 0L && now in payload.makruhZawaalStartMs until payload.makruhZawaalEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Zawaal"; makruhEndFormatted = payload.makruhZawaalEndFormatted
+                            makruhStartMs = payload.makruhZawaalStartMs; makruhEndMs = payload.makruhZawaalEndMs
+                        }
+                        payload.makruhSunsetStartMs > 0L && now in payload.makruhSunsetStartMs until payload.makruhSunsetEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "Sunset"; makruhEndFormatted = payload.makruhSunsetEndFormatted
+                            makruhStartMs = payload.makruhSunsetStartMs; makruhEndMs = payload.makruhSunsetEndMs
+                        }
+                    }
+                }
+
+                // ─── 4. Top Row: Brand + City | Hijri + Gregorian ───
+                views.setTextViewText(R.id.widget_header_title, "سِراج")
+                val cityShort = WidgetStyleHelper.resolveSyncedCity(payload, style)
+                views.setTextViewText(R.id.widget_location, cityShort)
+                views.setViewVisibility(R.id.widget_city_container, if (style.showCity) View.VISIBLE else View.GONE)
+
+                val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, activeDay, style)
+                views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
+
+                // ─── 5. Middle Hero Row ───
+                val activeAccentHex = if (isMakruh) "#EF4444" else style.accentHex
+                val accentCol = try { Color.parseColor(activeAccentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+                val textCol = try { Color.parseColor(style.textHex) } catch (_: Throwable) { Color.WHITE }
+                val subCol = try { Color.parseColor(style.subHex) } catch (_: Throwable) { Color.parseColor("#94A3B8") }
+
+                views.setTextViewText(
+                    R.id.widget_section_label,
+                    if (isMakruh) "● MAKRUH • ${makruhWindowLabel.uppercase()}" else context.getString(R.string.widget_next_prayer_section)
+                )
                 views.setTextViewText(R.id.widget_prayer_name, nextPrayer.name)
                 views.setTextViewText(R.id.widget_prayer_time, nextPrayer.formattedTime)
 
-                // ─── Qaza End Time Line ───
                 val qazaEndTime = if (nextPrayer.formattedEndTime.isNotBlank()) {
                     nextPrayer.formattedEndTime
                 } else if (activeDay != null) {
@@ -179,85 +211,72 @@ class NextPrayerWidget : AppWidgetProvider() {
                     "isha" -> payload.ishaEndFormatted
                     else -> ""
                 }
-                if (style.showQazaEndTime && qazaEndTime.isNotBlank()) {
+
+                if (isMakruh && makruhEndFormatted.isNotBlank()) {
+                    views.setTextViewText(R.id.widget_qaza_end_time, "Makruh ends $makruhEndFormatted")
+                    views.setViewVisibility(R.id.widget_qaza_end_time, View.VISIBLE)
+                } else if (style.showQazaEndTime && qazaEndTime.isNotBlank()) {
                     views.setTextViewText(R.id.widget_qaza_end_time, "Ends $qazaEndTime")
                     views.setViewVisibility(R.id.widget_qaza_end_time, View.VISIBLE)
                 } else {
                     views.setViewVisibility(R.id.widget_qaza_end_time, View.GONE)
                 }
 
-                // ─── 5. Countdown Pill ───
-                val remaining = nextPrayer.time - now
-                val countdownStr = formatCountdown(remaining)
-                views.setTextViewText(R.id.widget_countdown_pill, countdownStr)
-                views.setViewVisibility(R.id.widget_countdown_pill, if (style.showCountdown) View.VISIBLE else View.GONE)
-                views.setViewVisibility(R.id.widget_clock, View.GONE)
-
-                // ─── 6. Swatch Color Application ───
-                try {
-                    val accentCol = Color.parseColor(style.accentHex)
-                    val textCol = Color.parseColor(style.textHex)
-                    val subCol = Color.parseColor(style.subHex)
-
-                    views.setTextColor(R.id.widget_header_title, accentCol)
-                    views.setTextColor(R.id.widget_clock, accentCol)
-                    views.setTextColor(R.id.widget_countdown_pill, accentCol)
-                    views.setTextColor(R.id.widget_prayer_name, textCol)
-                    views.setTextColor(R.id.widget_prayer_time, textCol)
-                    views.setTextColor(R.id.widget_qaza_end_time, subCol)
-                    views.setTextColor(R.id.widget_section_label, subCol)
-                    views.setTextColor(R.id.widget_location, subCol)
-                    views.setTextColor(R.id.widget_btn_refresh, accentCol)
-                } catch (e: Throwable) {
-                    Log.w(TAG, "Color parsing error", e)
+                // Live <Chronometer countDown="true" />
+                if (style.showCountdown) {
+                    val targetMs = if (isMakruh && makruhEndMs > now) makruhEndMs else nextPrayer.time
+                    val remainingMs = (targetMs - now).coerceAtLeast(0L)
+                    views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
+                    views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remainingMs, "%s", true)
+                    views.setViewVisibility(R.id.widget_countdown_pill_container, View.VISIBLE)
+                } else {
+                    views.setViewVisibility(R.id.widget_countdown_pill_container, View.GONE)
                 }
 
-                // ─── 7. Font Scaling ───
-                val scaledHeroSp = (26f * style.fontScale / 100f).coerceIn(20f, 36f)
-                views.setTextViewTextSize(R.id.widget_prayer_name, TypedValue.COMPLEX_UNIT_SP, scaledHeroSp)
+                // Colors & Font Scale
+                views.setTextColor(R.id.widget_header_title, accentCol)
+                views.setTextColor(R.id.widget_hijri_date, accentCol)
+                views.setTextColor(R.id.widget_gregorian_clock, subCol)
+                views.setTextColor(R.id.widget_location, textCol)
+                views.setTextColor(R.id.widget_section_label, accentCol)
+                views.setTextColor(R.id.widget_prayer_name, textCol)
+                views.setTextColor(R.id.widget_prayer_time, subCol)
+                views.setTextColor(R.id.widget_qaza_end_time, if (isMakruh) accentCol else subCol)
+                views.setTextColor(R.id.widget_countdown_chrono, accentCol)
+                views.setTextColor(R.id.widget_clock, textCol)
+                views.setInt(R.id.widget_header_divider, "setColorFilter", Color.parseColor("#24FFFFFF"))
 
-                val scaledTimeSp = (19f * style.fontScale / 100f).coerceIn(15f, 26f)
+                val scaledHeroSp = (22f * style.fontScale / 100f).coerceIn(18f, 28f)
+                views.setTextViewTextSize(R.id.widget_prayer_name, TypedValue.COMPLEX_UNIT_SP, scaledHeroSp)
+                val scaledTimeSp = (16f * style.fontScale / 100f).coerceIn(13f, 20f)
                 views.setTextViewTextSize(R.id.widget_prayer_time, TypedValue.COMPLEX_UNIT_SP, scaledTimeSp)
 
-                // ─── 8. Safe Horizontal ProgressBar ───
-                try {
-                    val prevTime = prevPrayer?.time ?: (nextPrayer.time - (3 * 3600 * 1000L))
-                    val total = nextPrayer.time - prevTime
-                    val progress = if (total > 0) {
-                        ((now - prevTime).toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                    } else 0f
-                    views.setProgressBar(R.id.widget_progress_bar, 100, (progress * 100).toInt(), false)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Progress bar update error", t)
-                }
-
-                // ─── 9. Full 5-Prayer Strip ───
-                updateFivePrayerStrip(views, payload, nextPrayer.name, style)
+                // ─── 6. Bottom 6-Prayer Mini Strip ───
+                updateSixPrayerMiniStrip(views, activeDay?.prayers ?: payload.prayers, payload.gregorianDate, now, style)
                 views.setViewVisibility(R.id.widget_five_prayer_strip, if (style.showFivePrayerStrip) View.VISIBLE else View.GONE)
 
-                // ─── 10. Stale data badge (permanently gone) ───
+                // ─── 7. Bottom Progress Bar Bitmap ───
+                val progressPercent = if (isMakruh && makruhEndMs > makruhStartMs) {
+                    ((now - makruhStartMs).toFloat() / (makruhEndMs - makruhStartMs).toFloat()).coerceIn(0.05f, 1f)
+                } else {
+                    val prevTime = prevPrayer?.time ?: (nextPrayer.time - (3 * 3600 * 1000L))
+                    val total = nextPrayer.time - prevTime
+                    if (total > 0) ((now - prevTime).toFloat() / total.toFloat()).coerceIn(0.05f, 1f) else 0.5f
+                }
+                views.setImageViewBitmap(
+                    R.id.widget_progress_bar_img,
+                    WidgetStyleHelper.renderStripProgressBitmap(progressPercent, activeAccentHex)
+                )
+
                 views.setViewVisibility(R.id.widget_stale_badge, View.GONE)
 
-                // ─── 11. Accessibility ───
-                val contentDesc = context.getString(R.string.widget_a11y_next_prayer, nextPrayer.name, countdownStr)
-                views.setContentDescription(R.id.widget_root, contentDesc)
-
-                // ─── 12. Deep Link Intent -> Home Screen Widgets Customisation ───
-                val pi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 101)
-                views.setOnClickPendingIntent(R.id.widget_root, pi)
-
-                // ─── 13. On-Widget ↻ Refresh Intent (Explicit broadcast) ───
-                val refreshIntent = Intent(context, NextPrayerWidget::class.java).apply {
-                    action = ACTION_WIDGET_REFRESH
-                    putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                }
-                val refreshPi = PendingIntent.getBroadcast(
-                    context,
-                    2000 + appWidgetId,
-                    refreshIntent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                // ─── 8. Accessibility & Deep Link -> Home Screen Widgets Customisation ───
+                val remainingStr = formatCountdown(nextPrayer.time - now)
+                views.setContentDescription(
+                    R.id.widget_root,
+                    context.getString(R.string.widget_a11y_next_prayer, nextPrayer.name, remainingStr)
                 )
-                views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
+                views.setOnClickPendingIntent(R.id.widget_root, WidgetDeeplink.toWidgetSettingsPendingIntent(context, 101))
 
                 mgr.updateAppWidget(appWidgetId, views)
             } catch (t: Throwable) {
@@ -265,55 +284,89 @@ class NextPrayerWidget : AppWidgetProvider() {
             }
         }
 
-        private fun updateFivePrayerStrip(
+        private fun updateSixPrayerMiniStrip(
             views: RemoteViews,
-            payload: PrayerPayload,
-            activePrayerName: String,
+            prayerEntries: List<PrayerEntry>,
+            gregorianDate: String,
+            now: Long,
             style: WidgetStyleHelper.ResolvedStyle
         ) {
             try {
-                val prayerEntries = payload.prayers
-                fun findPrayerTime(name: String): String {
-                    val match = prayerEntries.firstOrNull { entry ->
-                        entry.name.equals(name, ignoreCase = true) ||
-                        (name.equals("Dhuhr", ignoreCase = true) &&
-                         (entry.name.contains("jumu", ignoreCase = true) || entry.name.contains("juma", ignoreCase = true)))
+                fun findSlotEntry(slotId: String): PrayerEntry? {
+                    return prayerEntries.firstOrNull { entry ->
+                        entry.name.contains(slotId, ignoreCase = true) ||
+                            (slotId.equals("dhuhr", ignoreCase = true) &&
+                                (entry.name.contains("jumu", ignoreCase = true) || entry.name.contains("juma", ignoreCase = true)))
                     }
-                    return toCompactTime(match?.formattedTime ?: "--:--")
                 }
 
-                val isFriday = payload.gregorianDate.startsWith("Fri", ignoreCase = true)
-                val dhuhrLabel = if (isFriday) "JUMA" else "DHUHR"
+                val isFriday = gregorianDate.contains("Fri", ignoreCase = true)
+                val dhuhrTitle = if (isFriday) "Juma" else "Dhuhr"
 
-                val prayers = listOf(
-                    Triple("FAJR", findPrayerTime("Fajr"), R.id.widget_name_fajr to R.id.widget_time_fajr),
-                    Triple(dhuhrLabel, findPrayerTime("Dhuhr"), R.id.widget_name_dhuhr to R.id.widget_time_dhuhr),
-                    Triple("ASR", findPrayerTime("Asr"), R.id.widget_name_asr to R.id.widget_time_asr),
-                    Triple("MAGHRIB", findPrayerTime("Maghrib"), R.id.widget_name_maghrib to R.id.widget_time_maghrib),
-                    Triple("ISHA", findPrayerTime("Isha"), R.id.widget_name_isha to R.id.widget_time_isha)
+                val slots = listOf(
+                    SlotViewIds("fajr", "Fajr", R.id.widget_col_fajr, R.id.widget_name_fajr, R.id.widget_time_fajr),
+                    SlotViewIds("sunrise", "Sunrise", R.id.widget_col_sunrise, R.id.widget_name_sunrise, R.id.widget_time_sunrise),
+                    SlotViewIds("dhuhr", dhuhrTitle, R.id.widget_col_dhuhr, R.id.widget_name_dhuhr, R.id.widget_time_dhuhr),
+                    SlotViewIds("asr", "Asr", R.id.widget_col_asr, R.id.widget_name_asr, R.id.widget_time_asr),
+                    SlotViewIds("maghrib", "Maghrib", R.id.widget_col_maghrib, R.id.widget_name_maghrib, R.id.widget_time_maghrib),
+                    SlotViewIds("isha", "Isha", R.id.widget_col_isha, R.id.widget_name_isha, R.id.widget_time_isha)
                 )
 
-                val accentCol = try { Color.parseColor(style.accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
-                val textCol = try { Color.parseColor(style.textHex) } catch (_: Throwable) { Color.parseColor("#FDFBF7") }
-                val subCol = try { Color.parseColor(style.subHex) } catch (_: Throwable) { Color.parseColor("#C5A059") }
+                val slotTimes = slots.map { findSlotEntry(it.slotId)?.time ?: Long.MAX_VALUE }
+                val nextSlotIdx = slotTimes.indexOfFirst { it > now }.let { if (it == -1) 0 else it }
+                val ongoingSlotIdx = when {
+                    slotTimes.all { it <= now } -> 5
+                    nextSlotIdx == 0 -> 5
+                    nextSlotIdx == 2 -> -1
+                    else -> nextSlotIdx - 1
+                }
 
-                for ((name, time, labelIds) in prayers) {
-                    val (nameId, timeId) = labelIds
+                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset)
+                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset)
+                val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentPillFill)
+                val nextPillInk = Color.parseColor("#0B0E14")
 
-                    views.setTextViewText(nameId, name)
-                    views.setTextViewText(timeId, time)
+                slots.forEachIndexed { idx, slot ->
+                    val entry = findSlotEntry(slot.slotId)
+                    val timeStr = toCompactTime(entry?.formattedTime ?: "--:--")
+                    views.setTextViewText(slot.nameId, slot.titleCase)
+                    views.setTextViewText(slot.timeId, timeStr)
 
-                    val isActive = name.equals(activePrayerName, ignoreCase = true)
-                    if (isActive) {
-                        views.setTextColor(nameId, accentCol)
-                        views.setTextColor(timeId, accentCol)
-                    } else {
-                        views.setTextColor(nameId, subCol)
-                        views.setTextColor(timeId, textCol)
+                    val isOngoing = idx == ongoingSlotIdx
+                    val isNext = idx == nextSlotIdx
+                    val isSunrise = slot.slotId == "sunrise"
+                    val isPassed = entry != null && entry.time <= now && !isOngoing
+
+                    when {
+                        isOngoing -> {
+                            views.setInt(slot.colId, "setBackgroundResource", accentDrawableRes)
+                            views.setTextColor(slot.nameId, accentContrastInk)
+                            views.setTextColor(slot.timeId, accentContrastInk)
+                        }
+                        isNext -> {
+                            views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_next)
+                            views.setTextColor(slot.nameId, nextPillInk)
+                            views.setTextColor(slot.timeId, nextPillInk)
+                        }
+                        isSunrise -> {
+                            views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_sunrise)
+                            views.setTextColor(slot.nameId, Color.parseColor("#FDE68A"))
+                            views.setTextColor(slot.timeId, Color.WHITE)
+                        }
+                        isPassed -> {
+                            views.setInt(slot.colId, "setBackgroundResource", 0)
+                            views.setTextColor(slot.nameId, Color.parseColor("#8CFFFFFF"))
+                            views.setTextColor(slot.timeId, Color.parseColor("#99FFFFFF"))
+                        }
+                        else -> {
+                            views.setInt(slot.colId, "setBackgroundResource", 0)
+                            views.setTextColor(slot.nameId, Color.parseColor("#E6FFFFFF"))
+                            views.setTextColor(slot.timeId, Color.WHITE)
+                        }
                     }
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "Error updating five prayer strip", t)
+                Log.w(TAG, "Error updating six prayer mini strip", t)
             }
         }
 
@@ -331,8 +384,7 @@ class NextPrayerWidget : AppWidgetProvider() {
                 }
                 else -> {
                     val minutes = TimeUnit.MILLISECONDS.toMinutes(remainingMs)
-                    val seconds = TimeUnit.MILLISECONDS.toSeconds(remainingMs) - minutes * 60
-                    if (minutes > 0) "in ${minutes}m" else "in ${seconds}s"
+                    if (minutes > 0) "in ${minutes}m" else "in <1m"
                 }
             }
         }
@@ -357,6 +409,7 @@ class NextPrayerWidget : AppWidgetProvider() {
             WidgetPrefs.getPrayerPayload(context)?.let {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, it)
             }
+            WidgetSyncScheduler.scheduleNextTransition(context)
         }
     }
 
@@ -368,32 +421,14 @@ class NextPrayerWidget : AppWidgetProvider() {
         }
     }
 
-    override fun onAppWidgetOptionsChanged(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetId: Int,
-        newOptions: android.os.Bundle
-    ) {
-        try {
-            val minWidth = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
-            val minHeight = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
-            val maxWidth = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 0)
-            val maxHeight = newOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
-
-            Log.d(TAG, "Widget resized: min=${minWidth}x${minHeight}, max=${maxWidth}x${maxHeight}")
-            updateWidget(context, appWidgetManager, appWidgetId)
-        } catch (t: Throwable) {
-            Log.e(TAG, "onAppWidgetOptionsChanged error", t)
-        }
-    }
-
     override fun onEnabled(context: Context) {
         try {
             WidgetForegroundService.start(context)
             WidgetPrefs.getPrayerPayload(context)?.let {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, it)
             }
-            Log.d(TAG, "Widget enabled — foreground service + alarm scheduled")
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
         }
@@ -401,11 +436,11 @@ class NextPrayerWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetAlarmScheduler.cancelAllAlarms(context)
                 WidgetForegroundService.stop(context)
             }
-            Log.d(TAG, "Widget disabled")
         } catch (t: Throwable) {
             Log.e(TAG, "onDisabled error", t)
         }

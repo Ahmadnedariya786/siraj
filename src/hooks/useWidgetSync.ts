@@ -18,7 +18,7 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { syncQuranProgress, pushTasbeehIncrement } from '@/lib/widgetBridge';
+import { syncQuranProgress, pushTasbeehIncrement, getTasbeehState } from '@/lib/widgetBridge';
 import type { QuranProgressPayload } from '@/lib/widget-types';
 
 const QURAN_PROGRESS_KEY = 'quran-reading-progress';
@@ -131,6 +131,28 @@ export function useWidgetSync() {
       }
     };
 
+    const pullNativeTasbeeh = () => {
+      getTasbeehState()
+        .then((state) => {
+          if (!state || typeof state.totalCount !== 'number') return;
+          const localVal = Number(localStorage.getItem(TASBEEH_TOTAL_KEY) ?? '0') || 0;
+          if (state.totalCount > localVal) {
+            prevTasbeehRef.current = state.totalCount;
+            localStorage.setItem(TASBEEH_TOTAL_KEY, String(state.totalCount));
+            window.dispatchEvent(new CustomEvent(TASBEEH_UPDATED_EVENT, { detail: state }));
+          }
+        })
+        .catch((err) => console.debug('[WidgetSync] getTasbeehState skipped:', err));
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        pullNativeTasbeeh();
+      }
+    };
+
+    pullNativeTasbeeh();
+    document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener(STORAGE_EVENT, onStorage);
     window.addEventListener('noorconnect:quran-progress-changed', onQuranProgressCustom);
     window.addEventListener(TASBEEH_UPDATED_EVENT, onTasbeehCustom);
@@ -140,6 +162,7 @@ export function useWidgetSync() {
     window.addEventListener('hijri-date-offset-changed', onPrayerSettingsChanged);
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener(STORAGE_EVENT, onStorage);
       window.removeEventListener('noorconnect:quran-progress-changed', onQuranProgressCustom);
       window.removeEventListener(TASBEEH_UPDATED_EVENT, onTasbeehCustom);

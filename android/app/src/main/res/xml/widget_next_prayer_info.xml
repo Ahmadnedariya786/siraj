@@ -8,7 +8,7 @@
     android:targetCellHeight="2"
     android:maxResizeWidth="@dimen/widget_max_width_4x3"
     android:maxResizeHeight="@dimen/widget_max_height_4x3"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
     android:previewImage="@drawable/widget_preview_dark_card"
     android:previewLayout="@layout/widget_next_prayer"

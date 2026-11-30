@@ -17,6 +17,8 @@ import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetRefreshWorker
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 
 /**
  * Daily Hadith Widget (4×2)
@@ -77,9 +79,9 @@ class DailyHadithWidget : AppWidgetProvider() {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_daily_hadith)
 
-                // ─── 1. Customizer Styles (Background & Colors) ───
+                // ─── 1. Customizer Styles (Editorial Luxury Card) ───
                 val style = WidgetStyleHelper.parseConfig(context)
-                val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
+                val bgBitmap = WidgetStyleHelper.renderEditorialBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,
                     opacityPercent = style.opacity,
@@ -87,9 +89,10 @@ class DailyHadithWidget : AppWidgetProvider() {
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 
-                // ─── 2. Data Content ───
+                // ─── 2. Data Content (Auto-rotates at Midnight via 7-day dateKey queue) ───
                 val payload = WidgetPrefs.getDailyContent(context)
-                val hadith = payload?.hadith ?: HadithBundle.getFallbackHadith(context)
+                val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                val hadith = payload?.resolveTodayHadith(todayKey) ?: HadithBundle.getFallbackHadith(context)
 
                 // Source + grade
                 views.setTextViewText(R.id.widget_hadith_source, hadith.source.ifEmpty { context.getString(R.string.widget_hadith_source_default) })
@@ -207,6 +210,8 @@ class DailyHadithWidget : AppWidgetProvider() {
         try {
             WidgetForegroundService.start(context)
             WidgetRefreshWorker.enqueuePeriodic(context)
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
             Log.d(TAG, "Widget enabled")
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
@@ -215,6 +220,7 @@ class DailyHadithWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetForegroundService.stop(context)
             }

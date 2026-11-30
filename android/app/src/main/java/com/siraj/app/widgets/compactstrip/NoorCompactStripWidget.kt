@@ -21,6 +21,8 @@ import com.siraj.app.widgets.WidgetDeeplink
 import com.siraj.app.widgets.WidgetForegroundService
 import com.siraj.app.widgets.WidgetPrefs
 import com.siraj.app.widgets.WidgetStyleHelper
+import com.siraj.app.widgets.WidgetSyncScheduler
+import com.siraj.app.widgets.WidgetWatchdogWorker
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -384,6 +386,8 @@ class NoorCompactStripWidget : AppWidgetProvider() {
             WidgetPrefs.getPrayerPayload(context)?.let {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, it)
             }
+            WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetWatchdogWorker.enqueuePeriodic(context)
         } catch (t: Throwable) {
             Log.e(TAG, "onEnabled error", t)
         }
@@ -391,6 +395,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
 
     override fun onDisabled(context: Context) {
         try {
+            WidgetWatchdogWorker.cancelIfNoWidgets(context)
             if (!WidgetForegroundService.hasActiveWidgets(context)) {
                 WidgetAlarmScheduler.cancelAllAlarms(context)
                 WidgetForegroundService.stop(context)

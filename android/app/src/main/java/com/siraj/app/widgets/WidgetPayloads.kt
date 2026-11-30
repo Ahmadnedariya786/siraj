@@ -327,12 +327,26 @@ data class PrayerEntry(
 data class DailyContentPayload(
     val ayah: AyahContent,
     val hadith: HadithContent,
-    val locale: String       // "en" | "ar" | "ur" | "tr" | "id"
+    val locale: String,       // "en" | "ur"
+    val dailyAyahs: List<AyahContent> = emptyList(),
+    val dailyHadiths: List<HadithContent> = emptyList()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("ayah", ayah.toJson())
         put("hadith", hadith.toJson())
         put("locale", locale)
+        put("dailyAyahs", JSONArray().also { arr -> dailyAyahs.forEach { arr.put(it.toJson()) } })
+        put("dailyHadiths", JSONArray().also { arr -> dailyHadiths.forEach { arr.put(it.toJson()) } })
+    }
+
+    fun resolveTodayAyah(todayKey: String): AyahContent {
+        if (dailyAyahs.isEmpty()) return ayah
+        return dailyAyahs.firstOrNull { it.dateKey == todayKey } ?: dailyAyahs.first()
+    }
+
+    fun resolveTodayHadith(todayKey: String): HadithContent {
+        if (dailyHadiths.isEmpty()) return hadith
+        return dailyHadiths.firstOrNull { it.dateKey == todayKey } ?: dailyHadiths.first()
     }
 
     companion object {
@@ -340,10 +354,26 @@ data class DailyContentPayload(
         
         fun fromJson(json: String): DailyContentPayload? = try {
             val o = JSONObject(json)
+            val ayahs = mutableListOf<AyahContent>()
+            val ayahArr = o.optJSONArray("dailyAyahs")
+            if (ayahArr != null) {
+                for (i in 0 until ayahArr.length()) {
+                    try { ayahs.add(AyahContent.fromJson(ayahArr.getJSONObject(i))) } catch (_: Exception) {}
+                }
+            }
+            val hadiths = mutableListOf<HadithContent>()
+            val hadithArr = o.optJSONArray("dailyHadiths")
+            if (hadithArr != null) {
+                for (i in 0 until hadithArr.length()) {
+                    try { hadiths.add(HadithContent.fromJson(hadithArr.getJSONObject(i))) } catch (_: Exception) {}
+                }
+            }
             DailyContentPayload(
                 ayah = AyahContent.fromJson(o.getJSONObject("ayah")),
                 hadith = HadithContent.fromJson(o.getJSONObject("hadith")),
-                locale = o.optString("locale", "en")
+                locale = o.optString("locale", "en"),
+                dailyAyahs = ayahs,
+                dailyHadiths = hadiths
             )
         } catch (e: Exception) {
             Log.e(TAG, "Failed to parse DailyContentPayload", e)
@@ -358,7 +388,8 @@ data class AyahContent(
     val transliteration: String,
     val reference: String,           // "Al-Baqarah 2:255"
     val surahNumber: Int,
-    val ayahNumber: Int
+    val ayahNumber: Int,
+    val dateKey: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("arabic", arabic)
@@ -367,6 +398,7 @@ data class AyahContent(
         put("reference", reference)
         put("surahNumber", surahNumber)
         put("ayahNumber", ayahNumber)
+        if (dateKey.isNotEmpty()) put("dateKey", dateKey)
     }
 
     companion object {
@@ -389,7 +421,8 @@ data class AyahContent(
                 transliteration = o.optString("transliteration", ""),
                 reference = ref,
                 surahNumber = o.optInt("surahNumber", 94),
-                ayahNumber = o.optInt("ayahNumber", 5)
+                ayahNumber = o.optInt("ayahNumber", 5),
+                dateKey = o.optString("dateKey", "")
             )
         }
     }
@@ -403,7 +436,8 @@ data class HadithContent(
     val grade: String,               // "Sahih" | "Hasan" | "Daif"
     val collection: String,          // "bukhari" | "muslim" | ...
     val bookNumber: Int,
-    val hadithNumber: Int
+    val hadithNumber: Int,
+    val dateKey: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("arabic", arabic)
@@ -414,6 +448,7 @@ data class HadithContent(
         put("collection", collection)
         put("bookNumber", bookNumber)
         put("hadithNumber", hadithNumber)
+        if (dateKey.isNotEmpty()) put("dateKey", dateKey)
     }
 
     companion object {
@@ -425,7 +460,8 @@ data class HadithContent(
             grade = o.optString("grade", "Sahih"),
             collection = o.optString("collection", ""),
             bookNumber = o.optInt("bookNumber", 0),
-            hadithNumber = o.optInt("hadithNumber", 0)
+            hadithNumber = o.optInt("hadithNumber", 0),
+            dateKey = o.optString("dateKey", "")
         )
     }
 }
