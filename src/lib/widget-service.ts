@@ -407,6 +407,274 @@ export function buildPrayerPayload(
   }
 }
 
+const yieldWidgetSlice = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+/**
+ * Chunked async variant of buildPrayerPayload that yields between each of the 7
+ * upcoming days so boot-time widget sync stays well below LongTask (>50ms) thresholds.
+ */
+export async function buildPrayerPayloadChunked(
+  latitude: number,
+  longitude: number,
+  locationLabel: string,
+): Promise<PrayerPayload | null> {
+  try {
+    const now = new Date();
+    const is24h = get24HourTime();
+    const activeMadhab = getMadhab();
+    const methodName = getCalculationMethod();
+
+    const schedule = computeFullPrayerSchedule(now, latitude, longitude, {
+      method: methodName,
+      madhab: activeMadhab,
+      is24h,
+    });
+
+    const isFriday = now.getDay() === 5;
+    const fard = schedule.fardPrayers;
+    const fajrItem = fard.find((p) => p.id === 'fajr');
+    const dhuhrItem = fard.find((p) => p.id === 'dhuhr');
+    const asrItem = fard.find((p) => p.id === 'asr');
+    const maghribItem = fard.find((p) => p.id === 'maghrib');
+    const ishaItem = fard.find((p) => p.id === 'isha');
+
+    const sunriseTime = schedule.sunrise.getTime();
+    const sunriseFormatted = schedule.sunriseFormatted;
+    const sunsetFormatted = schedule.sunnahTimes.sunsetFormatted;
+
+    const entries: PrayerEntry[] = [
+      {
+        name: 'Fajr',
+        time: fajrItem?.startTime.getTime() || now.getTime(),
+        formattedTime: fajrItem?.startTimeFormatted || '--:--',
+        endTime: fajrItem?.endTime?.getTime() || sunriseTime,
+        formattedEndTime: fajrItem?.endTimeFormatted || sunriseFormatted,
+      },
+      {
+        name: 'Sunrise',
+        time: sunriseTime,
+        formattedTime: sunriseFormatted,
+      },
+      {
+        name: isFriday ? "Jumu'ah" : 'Dhuhr',
+        time: dhuhrItem?.startTime.getTime() || now.getTime(),
+        formattedTime: dhuhrItem?.startTimeFormatted || '--:--',
+        endTime: dhuhrItem?.endTime?.getTime(),
+        formattedEndTime: dhuhrItem?.endTimeFormatted,
+      },
+      {
+        name: 'Asr',
+        time: asrItem?.startTime.getTime() || now.getTime(),
+        formattedTime: asrItem?.startTimeFormatted || '--:--',
+        endTime: asrItem?.endTime?.getTime(),
+        formattedEndTime: asrItem?.endTimeFormatted,
+      },
+      {
+        name: 'Maghrib',
+        time: maghribItem?.startTime.getTime() || now.getTime(),
+        formattedTime: maghribItem?.startTimeFormatted || '--:--',
+        endTime: maghribItem?.endTime?.getTime(),
+        formattedEndTime: maghribItem?.endTimeFormatted,
+      },
+      {
+        name: 'Isha',
+        time: ishaItem?.startTime.getTime() || now.getTime(),
+        formattedTime: ishaItem?.startTimeFormatted || '--:--',
+        endTime: ishaItem?.endTime?.getTime(),
+        formattedEndTime: ishaItem?.endTimeFormatted,
+      },
+    ];
+
+    const nowMs = now.getTime();
+    let nextPrayerIndex = 0;
+    for (let i = 0; i < entries.length; i++) {
+      if (entries[i].time > nowMs) {
+        nextPrayerIndex = i;
+        break;
+      }
+    }
+    if (entries[nextPrayerIndex].time <= nowMs) {
+      nextPrayerIndex = 0;
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      for (const entry of entries) {
+        entry.time += oneDayMs;
+      }
+    }
+
+    const styleConfig = loadWidgetStyleConfig();
+    const activePreset = ACCENT_PRESETS[styleConfig.accentPreset] || ACCENT_PRESETS.ivory;
+    const themeHex = getActiveThemeHex();
+    const makruhState = evaluateMakruhState(schedule, now, is24h ? '24h' : '12h');
+    const tuluWin = makruhState.allWindows.find((w) => w.id === 'tulu');
+    const zawalWin = makruhState.allWindows.find((w) => w.id === 'zawal');
+    const ghurubWin = makruhState.allWindows.find((w) => w.id === 'ghurub');
+
+    const makruhSunriseStartMs = tuluWin?.start.getTime() || sunriseTime;
+    const makruhSunriseEndMs = tuluWin?.end.getTime() || (sunriseTime + 20 * 60 * 1000);
+    const makruhSunriseEndFormatted = tuluWin?.endFormatted || schedule.sunriseFormatted;
+    const makruhZawaalStartMs = zawalWin?.start.getTime() || ((dhuhrItem?.startTime.getTime() || nowMs) - 5 * 60 * 1000);
+    const makruhZawaalEndMs = zawalWin?.end.getTime() || (dhuhrItem?.startTime.getTime() || nowMs);
+    const makruhZawaalEndFormatted = zawalWin?.endFormatted || dhuhrItem?.startTimeFormatted || '';
+    const sunsetTimeMs = schedule.sunnahTimes.sunset.getTime();
+    const makruhSunsetStartMs = ghurubWin?.start.getTime() || (sunsetTimeMs - 15 * 60 * 1000);
+    const makruhSunsetEndMs = ghurubWin?.end.getTime() || sunsetTimeMs;
+    const makruhSunsetEndFormatted = ghurubWin?.endFormatted || sunsetFormatted;
+
+    const upcomingDays: DayPrayerSchedule[] = [];
+    const hijriScript = styleConfig.hijriScript || 'arabic';
+
+    for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+      await yieldWidgetSlice();
+      const dayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, 12, 0, 0, 0);
+      const daySchedule = computeFullPrayerSchedule(dayDate, latitude, longitude, {
+        method: methodName,
+        madhab: activeMadhab,
+        is24h,
+      });
+
+      const dayIsFriday = dayDate.getDay() === 5;
+      const dayFard = daySchedule.fardPrayers;
+      const dayFajr = dayFard.find((p) => p.id === 'fajr');
+      const dayDhuhr = dayFard.find((p) => p.id === 'dhuhr');
+      const dayAsr = dayFard.find((p) => p.id === 'asr');
+      const dayMaghrib = dayFard.find((p) => p.id === 'maghrib');
+      const dayIsha = dayFard.find((p) => p.id === 'isha');
+      const daySunriseTime = daySchedule.sunrise.getTime();
+      const daySunriseFormatted = daySchedule.sunriseFormatted;
+      const daySunsetFormatted = daySchedule.sunnahTimes.sunsetFormatted;
+
+      const dayEntries: PrayerEntry[] = [
+        {
+          name: 'Fajr',
+          time: dayFajr?.startTime.getTime() || dayDate.getTime(),
+          formattedTime: dayFajr?.startTimeFormatted || '--:--',
+          endTime: dayFajr?.endTime?.getTime() || daySunriseTime,
+          formattedEndTime: dayFajr?.endTimeFormatted || daySunriseFormatted,
+        },
+        {
+          name: 'Sunrise',
+          time: daySunriseTime,
+          formattedTime: daySunriseFormatted,
+        },
+        {
+          name: dayIsFriday ? "Jumu'ah" : 'Dhuhr',
+          time: dayDhuhr?.startTime.getTime() || dayDate.getTime(),
+          formattedTime: dayDhuhr?.startTimeFormatted || '--:--',
+          endTime: dayDhuhr?.endTime?.getTime(),
+          formattedEndTime: dayDhuhr?.endTimeFormatted,
+        },
+        {
+          name: 'Asr',
+          time: dayAsr?.startTime.getTime() || dayDate.getTime(),
+          formattedTime: dayAsr?.startTimeFormatted || '--:--',
+          endTime: dayAsr?.endTime?.getTime(),
+          formattedEndTime: dayAsr?.endTimeFormatted,
+        },
+        {
+          name: 'Maghrib',
+          time: dayMaghrib?.startTime.getTime() || dayDate.getTime(),
+          formattedTime: dayMaghrib?.startTimeFormatted || '--:--',
+          endTime: dayMaghrib?.endTime?.getTime(),
+          formattedEndTime: dayMaghrib?.endTimeFormatted,
+        },
+        {
+          name: 'Isha',
+          time: dayIsha?.startTime.getTime() || dayDate.getTime(),
+          formattedTime: dayIsha?.startTimeFormatted || '--:--',
+          endTime: dayIsha?.endTime?.getTime(),
+          formattedEndTime: dayIsha?.endTimeFormatted,
+        },
+      ];
+
+      const dayMakruhState = evaluateMakruhState(daySchedule, dayDate, is24h ? '24h' : '12h');
+      const dayTulu = dayMakruhState.allWindows.find((w) => w.id === 'tulu');
+      const dayZawal = dayMakruhState.allWindows.find((w) => w.id === 'zawal');
+      const dayGhurub = dayMakruhState.allWindows.find((w) => w.id === 'ghurub');
+      const daySunsetMs = daySchedule.sunnahTimes.sunset.getTime();
+      const year = dayDate.getFullYear();
+      const month = String(dayDate.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(dayDate.getDate()).padStart(2, '0');
+      const dateKey = `${year}-${month}-${dayNum}`;
+      const dayHijri = getUnifiedWidgetHijri(dayDate);
+
+      upcomingDays.push({
+        dateKey,
+        hijriDate: hijriScript === 'latin' ? dayHijri.hijriLatin : dayHijri.hijriArabic,
+        hijriLatin: dayHijri.hijriLatin,
+        hijriArabic: dayHijri.hijriArabic,
+        gregorianDate: getGregorianDateString(dayDate),
+        prayers: dayEntries,
+        fajrEndFormatted: dayFajr?.endTimeFormatted || daySunriseFormatted,
+        dhuhrEndFormatted: dayDhuhr?.endTimeFormatted || dayAsr?.startTimeFormatted,
+        asrEndFormatted: dayAsr?.endTimeFormatted || daySunsetFormatted,
+        maghribEndFormatted: dayMaghrib?.endTimeFormatted || dayIsha?.startTimeFormatted,
+        ishaEndFormatted: dayIsha?.endTimeFormatted,
+        makruhSunriseStartMs: dayTulu?.start.getTime() || daySunriseTime,
+        makruhSunriseEndMs: dayTulu?.end.getTime() || (daySunriseTime + 20 * 60 * 1000),
+        makruhSunriseEndFormatted: dayTulu?.endFormatted || daySunriseFormatted,
+        makruhZawaalStartMs: dayZawal?.start.getTime() || ((dayDhuhr?.startTime.getTime() || dayDate.getTime()) - 5 * 60 * 1000),
+        makruhZawaalEndMs: dayZawal?.end.getTime() || (dayDhuhr?.startTime.getTime() || dayDate.getTime()),
+        makruhZawaalEndFormatted: dayZawal?.endFormatted || dayDhuhr?.startTimeFormatted || '',
+        makruhSunsetStartMs: dayGhurub?.start.getTime() || (daySunsetMs - 15 * 60 * 1000),
+        makruhSunsetEndMs: dayGhurub?.end.getTime() || daySunsetMs,
+        makruhSunsetEndFormatted: dayGhurub?.endFormatted || daySunsetFormatted,
+      });
+    }
+
+    const todayHijri = upcomingDays[0]
+      ? {
+          hijriLatin: upcomingDays[0].hijriLatin || upcomingDays[0].hijriDate,
+          hijriArabic: upcomingDays[0].hijriArabic || upcomingDays[0].hijriDate,
+        }
+      : getUnifiedWidgetHijri(now);
+
+    return {
+      prayers: entries,
+      nextPrayerIndex,
+      hijriDate: hijriScript === 'latin' ? todayHijri.hijriLatin : todayHijri.hijriArabic,
+      hijriLatin: todayHijri.hijriLatin,
+      hijriArabic: todayHijri.hijriArabic,
+      gregorianDate: getGregorianDateString(now),
+      locationLabel: locationLabel || 'Chhapi, India',
+      madhab: activeMadhab === 'shafi' ? 'SHAFI' : 'HANAFI',
+      calculationMethod: methodName,
+      currentTime24h: getCurrentTimeString(),
+      lastUpdated: nowMs,
+      fajrEndFormatted: fajrItem?.endTimeFormatted || sunriseFormatted,
+      dhuhrEndFormatted: dhuhrItem?.endTimeFormatted || asrItem?.startTimeFormatted,
+      asrEndFormatted: asrItem?.endTimeFormatted || sunsetFormatted,
+      maghribEndFormatted: maghribItem?.endTimeFormatted || ishaItem?.startTimeFormatted,
+      ishaEndFormatted: ishaItem?.endTimeFormatted,
+      showQazaEndTime: styleConfig.showQazaEndTime ?? true,
+      makruhSunriseStartMs,
+      makruhSunriseEndMs,
+      makruhSunriseEndFormatted,
+      makruhZawaalStartMs,
+      makruhZawaalEndMs,
+      makruhZawaalEndFormatted,
+      makruhSunsetStartMs,
+      makruhSunsetEndMs,
+      makruhSunsetEndFormatted,
+      upcomingDays,
+      surfaceStyle: styleConfig.surfaceStyle,
+      opacity: styleConfig.opacity,
+      accentColorHex: activePreset.accentHex,
+      bgColorHex: themeHex,
+      fontScale: styleConfig.fontScale,
+      showCity: styleConfig.showCity,
+      showCountdown: styleConfig.showCountdown,
+      showStrip: styleConfig.showFullStrip,
+      hijriScript,
+    };
+  } catch (err) {
+    console.warn('[WidgetService] buildPrayerPayloadChunked error:', err);
+    return null;
+  }
+}
+
 // ─────────────────────────────────────────────────────────
 // Daily Content (Ayah & Hadith) Serializer
 // ─────────────────────────────────────────────────────────
@@ -588,18 +856,20 @@ export class WidgetService {
     try {
       const locationLabel = locationName || 'Vadgām, India';
 
-      // 1. Push prayer data snapshot
-      const prayerPayload = buildPrayerPayload(latitude, longitude, locationLabel);
+      // 1. Push prayer data snapshot (chunked 7-day build + per-provider yield)
+      const prayerPayload = await buildPrayerPayloadChunked(latitude, longitude, locationLabel);
       if (prayerPayload) {
+        await yieldWidgetSlice();
         await syncPrayerData(prayerPayload);
       }
 
       // Yield between prayer widget sync and daily content hydration to keep slices <= 20ms
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      await yieldWidgetSlice();
 
       // 2. Push daily content (ayah + hadith)
       const dailyPayload = buildDailyContentPayload();
       if (dailyPayload) {
+        await yieldWidgetSlice();
         await syncDailyContent(dailyPayload);
       }
     } catch (err) {

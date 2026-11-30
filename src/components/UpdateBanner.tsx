@@ -17,7 +17,7 @@ import {
   type OtaStatus,
 } from '@/lib/update-checker';
 import { BUILD_COMMIT, APP_VERSION } from '@/buildInfo';
-import { subscribeP3NetworkIdle } from '@/lib/boot-scheduler';
+import { subscribeP3NetworkIdle, traceBootJob } from '@/lib/boot-scheduler';
 import { useAppTheme } from '@/lib/theme-engine';
 import { ThemedUpdateProgress, type UpdateProgressState } from '@/components/ThemedUpdateProgress';
 
@@ -73,7 +73,7 @@ export const UpdateBanner: React.FC = () => {
       autoCheckedThisLaunch = true;
       unsubscribeP3 = subscribeP3NetworkIdle(() => {
         if (isMounted) {
-          runSilentUpdateCheck();
+          void traceBootJob('ota-idle', 'P3', () => runSilentUpdateCheck());
         }
       });
     }

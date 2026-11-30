@@ -44,7 +44,7 @@ import { LOCATION_STORAGE_KEY } from "@/lib/location-config";
 import { hasHomeEntranceCompleted, markHomeEntranceCompleted } from "@/lib/home-entrance";
 import { getPrayerMinuteOffsets, applyOffsetsToTimings, applyOffsetToDate, PRAYER_OFFSETS_CHANGED_EVENT } from "@/lib/prayer-offsets";
 import { readHomeLastStateSync, saveHomeLastState, buildHomeCountsAndPointers } from "@/lib/home-last-state";
-import { markP0Interactive, yieldToMainThread } from "@/lib/boot-scheduler";
+import { markP0Interactive, traceBootJobSync, yieldToMainThread } from "@/lib/boot-scheduler";
 
 // Persistent module-level cache so prayer times remain mounted across route transitions and clock style switches
 let cachedDashboardPrayers: PrayerTime[] = [];
@@ -237,7 +237,10 @@ export default function Dashboard() {
   const { t: ti18n } = useI18n();
   const { timeFormat, animationEnabled } = useSettings();
   const isFirstMount = !hasHomeEntranceCompleted();
-  const initialHomeSnapshot = useMemo(() => readHomeLastStateSync(), []);
+  const initialHomeSnapshot = useMemo(
+    () => traceBootJobSync('cache-hydrate', 'P0', () => readHomeLastStateSync()),
+    [],
+  );
   const didInitialIdlePrayerSyncRef = useRef(false);
 
   const [minuteTick, setMinuteTick] = useState(0);

@@ -723,6 +723,7 @@ function AppShell() {
         },
         {
           name: 'p1-alarms-arm',
+          job: 'alarm-batch',
           delayMs: P1_SW_ALARMS_DELAY_MS + 80,
           run: async () => {
             try {
@@ -758,6 +759,7 @@ function AppShell() {
         },
         {
           name: 'widget-auto-update-init',
+          job: 'widget-sync',
           delayMs: P1_WIDGET_SYNC_DELAY_MS, // t + 900ms
           run: async () => {
             markStartupStep('widget-auto-update-init');
@@ -861,6 +863,7 @@ function AppShell() {
         },
         {
           name: 'islamic-events-init',
+          job: 'islamic-events',
           delayMs: P1_EVENTS_PRAYER_DELAY_MS, // t + 1500ms
           run: async () => {
             try {
@@ -923,6 +926,7 @@ function AppShell() {
         },
         {
           name: 'p3-bullion-rates-prefetch',
+          job: 'bullion',
           run: async () => {
             const { fetchLiveMetalRates } = await import('@/lib/zakat-market-api');
             await fetchLiveMetalRates();

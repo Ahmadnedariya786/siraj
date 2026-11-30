@@ -46,6 +46,15 @@ export interface BootChunkMetric {
   ok: boolean;
 }
 
+export interface BootJobMetric {
+  job: string;
+  phase: 'P0' | 'P1' | 'P3';
+  startMs: number;
+  endMs: number;
+  ms: number;
+  ok: boolean;
+}
+
 export interface BootLongTaskEntry {
   name: string;
   startMs: number;
@@ -73,6 +82,7 @@ export interface BootTraceRecord {
   p3EndMs: number | null;
   p3DurationMs: number | null;
   chunks: BootChunkMetric[];
+  jobs: BootJobMetric[];
   preInteractiveLongTasks: BootLongTaskEntry[];
   longTasksFirst5s: BootLongTaskEntry[];
   severePostP0LongTasks: BootLongTaskEntry[];
@@ -130,6 +140,7 @@ let currentTrace: BootTraceRecord = {
   p3EndMs: null,
   p3DurationMs: null,
   chunks: [],
+  jobs: [],
   preInteractiveLongTasks: [],
   longTasksFirst5s: [],
   severePostP0LongTasks: [],
@@ -152,6 +163,7 @@ let activeLongTaskObserver: PerformanceObserver | null = null;
 let longTaskWindowTimer: ReturnType<typeof setTimeout> | null = null;
 let longTaskRouteCleanup: (() => void) | null = null;
 const recordedLongTaskKeys = new Set<string>();
+const activeBootJobs = new Map<string, { startMs: number; phase: 'P0' | 'P1' | 'P3' }>();
 const p2InitializedSet = new Set<P2FeatureKey>();
 const slowSyncListeners = new Set<(slow: boolean) => void>();
 const p3ReadyListeners = new Set<() => void>();
@@ -264,6 +276,137 @@ export function subscribeP3NetworkIdle(listener: () => void): () => void {
   };
 }
 
+function markPerf(name: string): void {
+  try {
+    if (typeof performance !== 'undefined' && typeof performance.mark === 'function') {
+      performance.mark(name);
+    }
+  } catch (err) {
+    console.debug('[BootTrace] performance.mark skipped:', err);
+  }
+}
+
+function recordBootJobEntry(entry: BootJobMetric): void {
+  if (!Array.isArray(currentTrace.jobs)) {
+    currentTrace.jobs = [];
+  }
+  currentTrace.jobs.push(entry);
+  persistCurrentTrace();
+}
+
+export function traceBootJobSync<T>(job: string, phase: 'P0' | 'P1' | 'P3', fn: () => T): T {
+  const startPerf = nowMs();
+  const startMs = elapsedSinceBootMs();
+  activeBootJobs.set(job, { startMs, phase });
+  markPerf(`${job}:start`);
+  let ok = true;
+  try {
+    return fn();
+  } catch (err) {
+    ok = false;
+    throw err;
+  } finally {
+    const endPerf = nowMs();
+    const endMs = elapsedSinceBootMs();
+    activeBootJobs.delete(job);
+    markPerf(`${job}:end`);
+    const ms = Math.max(0, Math.round((endPerf - startPerf) * 10) / 10);
+    recordBootJobEntry({ job, phase, startMs, endMs, ms, ok });
+  }
+}
+
+export async function traceBootJob<T>(
+  job: string,
+  phase: 'P0' | 'P1' | 'P3',
+  fn: () => Promise<T> | T,
+): Promise<T> {
+  const startPerf = nowMs();
+  const startMs = elapsedSinceBootMs();
+  activeBootJobs.set(job, { startMs, phase });
+  markPerf(`${job}:start`);
+  let ok = true;
+  try {
+    return await fn();
+  } catch (err) {
+    ok = false;
+    throw err;
+  } finally {
+    const endPerf = nowMs();
+    const endMs = elapsedSinceBootMs();
+    activeBootJobs.delete(job);
+    markPerf(`${job}:end`);
+    const ms = Math.max(0, Math.round((endPerf - startPerf) * 10) / 10);
+    recordBootJobEntry({ job, phase, startMs, endMs, ms, ok });
+  }
+}
+
+export function getTopBootJobs(trace: BootTraceRecord, limit = 5): BootJobMetric[] {
+  const jobs = Array.isArray(trace.jobs) ? trace.jobs : [];
+  const aggregated = new Map<string, BootJobMetric>();
+  for (const item of jobs) {
+    const existing = aggregated.get(item.job);
+    if (!existing || item.ms > existing.ms) {
+      aggregated.set(item.job, item);
+    }
+  }
+  return Array.from(aggregated.values())
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, limit);
+}
+
+function attributeLongTaskName(startPerfMs: number, durationMs: number): string {
+  const offsetMs = Math.max(0, Math.round((startPerfMs - getBootOriginMs()) * 10) / 10);
+  const endOffsetMs = offsetMs + Math.max(0, durationMs);
+
+  let bestJob: string | null = null;
+  let bestOverlap = 0;
+
+  for (const [jobName, active] of activeBootJobs.entries()) {
+    const overlap = Math.max(0, endOffsetMs - Math.max(offsetMs, active.startMs));
+    if (overlap >= bestOverlap) {
+      bestOverlap = overlap;
+      bestJob = jobName;
+    }
+  }
+
+  const jobs = Array.isArray(currentTrace.jobs) ? currentTrace.jobs : [];
+  for (const job of jobs) {
+    if (offsetMs <= job.endMs && endOffsetMs >= job.startMs) {
+      const overlap = Math.min(endOffsetMs, job.endMs) - Math.max(offsetMs, job.startMs);
+      if (overlap >= bestOverlap) {
+        bestOverlap = overlap;
+        bestJob = job.job;
+      }
+    }
+  }
+
+  return bestJob ?? `runtime:${offsetMs}`;
+}
+
+function assertColdBootLongTaskBudget(): void {
+  if (!import.meta.env?.DEV) return;
+  try {
+    const coldBoots = getRecentBootTraces(10).filter((t) => t.launchMode === 'cold').slice(0, 3);
+    if (coldBoots.length < 3) return;
+    const violating = coldBoots.filter(
+      (t) => t.maxPostP0LongTaskMs >= 150 || (t.severePostP0LongTasks?.length ?? 0) > 0,
+    );
+    if (violating.length > 0) {
+      console.warn(
+        '[BootScheduler] Dev cold-boot LongTask assertion failed across last 3 cold boots:',
+        violating.map((t) => ({
+          traceId: t.traceId,
+          maxLongTask: t.maxPostP0LongTaskMs,
+          severe: t.severePostP0LongTasks?.length ?? 0,
+          topJobs: getTopBootJobs(t, 5),
+        })),
+      );
+    }
+  } catch (err) {
+    console.debug('[BootScheduler] Dev cold-boot assertion skipped:', err);
+  }
+}
+
 const recordedPreLongTaskKeys = new Set<string>();
 
 function pushPreInteractiveLongTask(entry: BootLongTaskEntry): void {
@@ -325,10 +468,17 @@ function installLongTaskObserver(ttiPerfMs: number): void {
     if (Array.isArray(win.__NOOR_BOOT_LONG_TASKS)) {
       for (const entry of win.__NOOR_BOOT_LONG_TASKS) {
         if (entry.durationMs <= 50) continue;
+        const attributed: BootLongTaskEntry = {
+          ...entry,
+          name:
+            entry.name && entry.name !== 'self' && entry.name !== 'unknown'
+              ? entry.name
+              : attributeLongTaskName(entry.startMs, entry.durationMs),
+        };
         if (entry.startMs < ttiPerfMs) {
-          pushPreInteractiveLongTask(entry);
+          pushPreInteractiveLongTask(attributed);
         } else if (entry.startMs <= ttiPerfMs + 4000) {
-          pushLongTaskEntry(entry);
+          pushLongTaskEntry(attributed);
         }
       }
     }
@@ -355,10 +505,13 @@ function installLongTaskObserver(ttiPerfMs: number): void {
       if (longTaskObserverDisconnected) return;
       for (const entry of list.getEntries()) {
         if (entry.duration <= 50) continue;
+        const startMs = Math.round(entry.startTime * 10) / 10;
+        const durationMs = Math.round(entry.duration * 10) / 10;
+        const attributedName = attributeLongTaskName(entry.startTime, durationMs);
         const formatted: BootLongTaskEntry = {
-          name: entry.name || 'self',
-          startMs: Math.round(entry.startTime * 10) / 10,
-          durationMs: Math.round(entry.duration * 10) / 10,
+          name: attributedName,
+          startMs,
+          durationMs,
         };
         if (entry.startTime < ttiPerfMs) {
           pushPreInteractiveLongTask(formatted);
@@ -446,6 +599,7 @@ export function getRemainingSplashBudgetMs(targetCapMs = 750): number {
 
 export function markSplashDismissed(): void {
   if (currentTrace.splashDismissMs !== null) return;
+  const bootOrigin = getBootOriginMs();
   let dismissAtMs = elapsedSinceBootMs();
   if (typeof window !== 'undefined') {
     const win = window as Window & {
@@ -454,8 +608,21 @@ export function markSplashDismissed(): void {
     };
     win.__NOOR_DISMISS_SPLASH?.();
     if (typeof win.__NOOR_SPLASH_DISMISSED_AT === 'number' && Number.isFinite(win.__NOOR_SPLASH_DISMISSED_AT)) {
-      const preBootElapsed = Math.max(0, Math.round((win.__NOOR_SPLASH_DISMISSED_AT - getBootOriginMs()) * 10) / 10);
+      const preBootElapsed = Math.max(0, Math.round((win.__NOOR_SPLASH_DISMISSED_AT - bootOrigin) * 10) / 10);
       dismissAtMs = Math.min(dismissAtMs, preBootElapsed);
+    } else if (typeof window.requestAnimationFrame === 'function') {
+      currentTrace.splashDismissMs = dismissAtMs;
+      window.requestAnimationFrame((rafTs) => {
+        const ts = typeof win.__NOOR_SPLASH_DISMISSED_AT === 'number' && Number.isFinite(win.__NOOR_SPLASH_DISMISSED_AT)
+          ? win.__NOOR_SPLASH_DISMISSED_AT
+          : rafTs;
+        const rafElapsed = Math.max(0, Math.round((ts - bootOrigin) * 10) / 10);
+        currentTrace.splashDismissMs = rafElapsed;
+        persistCurrentTrace();
+        recordBootBreadcrumb('BOOT_SPLASH', `Splash dismissed at ${currentTrace.splashDismissMs}ms (rAF)`);
+      });
+      persistCurrentTrace();
+      return;
     }
   }
   currentTrace.splashDismissMs = dismissAtMs;
@@ -484,6 +651,7 @@ export function recordAlarmArmed(count: number, reason?: AlarmStatusReason): voi
 
 export interface P1TaskSpec {
   name: string;
+  job?: string;
   delayMs?: number;
   allowOffline?: boolean;
   run: () => Promise<void> | void;
@@ -526,9 +694,10 @@ export async function runP1IdleChunks(tasks: P1TaskSpec[]): Promise<void> {
       await yieldToMainThread(true, 350);
       const t0 = nowMs();
       const startSinceBoot = elapsedSinceBootMs();
+      const jobName = task.job ?? task.name;
       let ok = true;
       try {
-        await task.run();
+        await traceBootJob(jobName, 'P1', task.run);
       } catch (err) {
         ok = false;
         console.warn(`[BootScheduler] P1 chunk "${task.name}" failed:`, err);
@@ -559,6 +728,7 @@ export async function runP1IdleChunks(tasks: P1TaskSpec[]): Promise<void> {
     }
     disconnectBootLongTaskObserver('p1-complete');
     persistCurrentTrace();
+    assertColdBootLongTaskBudget();
     recordBootBreadcrumb('BOOT_P1', `P1 complete in ${currentTrace.p1DurationMs}ms`);
   }
 }
@@ -621,9 +791,10 @@ export function scheduleP3NetworkIdle(tasks: P1TaskSpec[], delayMs = P3_NETWORK_
       await yieldToMainThread(true, 1500);
       const t0 = nowMs();
       const startSinceBoot = elapsedSinceBootMs();
+      const jobName = task.job ?? task.name;
       let ok = true;
       try {
-        await task.run();
+        await traceBootJob(jobName, 'P3', task.run);
       } catch (err) {
         ok = false;
         console.debug(`[BootScheduler] P3 "${task.name}" skipped cleanly:`, err);
@@ -680,6 +851,7 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
   }
   recordedLongTaskKeys.clear();
   recordedPreLongTaskKeys.clear();
+  activeBootJobs.clear();
   p2InitializedSet.clear();
   currentTrace = {
     traceId: `boot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
@@ -702,6 +874,7 @@ export function __resetBootSchedulerForTest(launchMode: 'cold' | 'warm' = 'cold'
     p3EndMs: null,
     p3DurationMs: null,
     chunks: [],
+    jobs: [],
     preInteractiveLongTasks: [],
     longTasksFirst5s: [],
     severePostP0LongTasks: [],

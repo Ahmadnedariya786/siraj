@@ -317,6 +317,8 @@ export class LocalNotificationManager {
         }
 
         await this.clearPrayerNotificationsInternal(false);
+        // Yield before per-day alarm batching so clear + day 0 never coalesce into one long task
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
         const notifications: LocalNotificationSchema[] = [];
         const nativeAlarms: NativeAdhanAlarm[] = [];
@@ -494,6 +496,8 @@ export class LocalNotificationManager {
         }
 
         if (Capacitor.isNativePlatform()) {
+          // Yield after 7-day prayer batch construction before native bridge serialization
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
           // Native Android Single-Pipeline: NativeAdhanScheduler (AlarmManager.setAlarmClock) is the sole
           // authoritative scheduler for all Fard prayers (both OS drawer alerts & Adhan audio).
           if (nativeAlarms.length > 0) {
@@ -557,6 +561,8 @@ export class LocalNotificationManager {
 
       try {
         await this.clearPrayerNotificationsInternal(false);
+        // Yield before per-day alarm batching so clear + day 0 never coalesce into one long task
+        await new Promise<void>((resolve) => setTimeout(resolve, 0));
 
         const now = new Date();
         const notifications: LocalNotificationSchema[] = [];

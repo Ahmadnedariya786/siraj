@@ -19,7 +19,7 @@ export interface IslamicEventNotification {
 }
 
 const ISLAMIC_EVENTS_CACHE_KEY = 'siraj_islamic_events_cache_v1';
-const YIELD_CHUNK_DAYS = 16;
+const YIELD_CHUNK_DAYS = 5;
 
 const yieldEventsSlice = (): Promise<void> =>
   new Promise((resolve) => {
@@ -135,7 +135,7 @@ class IslamicEventsService {
       console.debug('[IslamicEvents] Daily cache read skipped:', cacheReadErr);
     }
 
-    // Cold miss: scan the next 33 days once in 16-day yielded slices (each slice <= 6ms)
+    // Cold miss: scan the next 33 days once in 5-day yielded slices (each slice <= 6ms)
     const scanStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
     const index = await this.buildWindowHijriIndex(scanStart, 33, safeOffset);
 

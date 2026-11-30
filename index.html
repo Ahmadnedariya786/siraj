@@ -141,13 +141,6 @@
         function dismissInitialSplash() {
           if (splashFadeStarted) return;
           splashFadeStarted = true;
-          try {
-            if (typeof window.__NOOR_SPLASH_DISMISSED_AT !== 'number') {
-              window.__NOOR_SPLASH_DISMISSED_AT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-            }
-          } catch (timeErr) {
-            console.debug('Splash timestamp capture skipped:', timeErr);
-          }
           releaseSplashLocks();
           try {
             var el = document.getElementById('initial-splash');
@@ -164,6 +157,23 @@
             if (s) s.remove();
           } catch (e) {
             console.debug('Dismiss initial splash skipped:', e);
+          }
+          try {
+            if (typeof window.__NOOR_SPLASH_DISMISSED_AT !== 'number') {
+              if (typeof requestAnimationFrame === 'function') {
+                requestAnimationFrame(function (rafTs) {
+                  if (typeof window.__NOOR_SPLASH_DISMISSED_AT !== 'number') {
+                    window.__NOOR_SPLASH_DISMISSED_AT = (typeof rafTs === 'number' && Number.isFinite(rafTs))
+                      ? rafTs
+                      : ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
+                  }
+                });
+              } else {
+                window.__NOOR_SPLASH_DISMISSED_AT = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+              }
+            }
+          } catch (timeErr) {
+            console.debug('Splash timestamp capture skipped:', timeErr);
           }
         }
         window.__NOOR_DISMISS_SPLASH = dismissInitialSplash;
