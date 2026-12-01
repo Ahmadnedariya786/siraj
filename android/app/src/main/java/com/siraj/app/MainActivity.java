@@ -468,6 +468,19 @@ public class MainActivity extends BridgeActivity {
                                         case "dhikr":
                                             widgetClass = com.siraj.app.widgets.tasbeeh.TasbeehWidget.class;
                                             break;
+                                        case "qibla_compass":
+                                        case "qibla":
+                                            widgetClass = com.siraj.app.widgets.qiblacompass.QiblaCompassWidget.class;
+                                            break;
+                                        case "ramadan_countdown":
+                                        case "ramadan":
+                                            widgetClass = com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget.class;
+                                            break;
+                                        case "daily_names":
+                                        case "asma_ul_husna":
+                                        case "names":
+                                            widgetClass = com.siraj.app.widgets.dailynames.DailyNamesWidget.class;
+                                            break;
                                         case "next_prayer":
                                         case "prayer":
                                         case "prayer_times":
@@ -592,6 +605,45 @@ public class MainActivity extends BridgeActivity {
                                     sendBroadcast(updateIntent);
                                     for (int id : tasbeehIds) {
                                         com.siraj.app.widgets.tasbeeh.TasbeehWidget.Companion.updateWidget(MainActivity.this, appWidgetManager, id);
+                                    }
+                                }
+
+                                // Update Qibla Compass Widgets
+                                ComponentName qiblaCn = new ComponentName(MainActivity.this, com.siraj.app.widgets.qiblacompass.QiblaCompassWidget.class);
+                                int[] qiblaIds = appWidgetManager.getAppWidgetIds(qiblaCn);
+                                if (qiblaIds != null && qiblaIds.length > 0) {
+                                    Intent updateIntent = new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                                    updateIntent.setComponent(qiblaCn);
+                                    updateIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, qiblaIds);
+                                    sendBroadcast(updateIntent);
+                                    for (int id : qiblaIds) {
+                                        com.siraj.app.widgets.qiblacompass.QiblaCompassWidget.Companion.updateWidget(MainActivity.this, appWidgetManager, id, false);
+                                    }
+                                }
+
+                                // Update Ramadan Countdown Widgets
+                                ComponentName ramadanCn = new ComponentName(MainActivity.this, com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget.class);
+                                int[] ramadanIds = appWidgetManager.getAppWidgetIds(ramadanCn);
+                                if (ramadanIds != null && ramadanIds.length > 0) {
+                                    Intent updateIntent = new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                                    updateIntent.setComponent(ramadanCn);
+                                    updateIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ramadanIds);
+                                    sendBroadcast(updateIntent);
+                                    for (int id : ramadanIds) {
+                                        com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget.Companion.updateWidget(MainActivity.this, appWidgetManager, id);
+                                    }
+                                }
+
+                                // Update Daily Names Widgets
+                                ComponentName namesCn = new ComponentName(MainActivity.this, com.siraj.app.widgets.dailynames.DailyNamesWidget.class);
+                                int[] namesIds = appWidgetManager.getAppWidgetIds(namesCn);
+                                if (namesIds != null && namesIds.length > 0) {
+                                    Intent updateIntent = new Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE);
+                                    updateIntent.setComponent(namesCn);
+                                    updateIntent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, namesIds);
+                                    sendBroadcast(updateIntent);
+                                    for (int id : namesIds) {
+                                        com.siraj.app.widgets.dailynames.DailyNamesWidget.Companion.updateWidget(MainActivity.this, appWidgetManager, id);
                                     }
                                 }
 

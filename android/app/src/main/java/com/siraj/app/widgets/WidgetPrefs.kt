@@ -39,6 +39,10 @@ object WidgetPrefs {
     private const val KEY_UPDATE_TIMESTAMPS = "widget_update_timestamps_json"
     private const val KEY_LAST_INTERACTIVE_MS = "widget_last_interactive_ms"
 
+    // Widget Pass W2: Per-Instance Config & Qibla Compass Sensor Snapshot
+    private const val KEY_INSTANCE_CONFIGS = "widget_instance_configs_v1"
+    private const val KEY_LAST_COMPASS_HEADING = "widget_last_compass_heading_deg"
+
     fun privatePrefs(context: Context): SharedPreferences {
         val targetContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && !context.isDeviceProtectedStorage) {
             context.createDeviceProtectedStorageContext()
@@ -393,8 +397,86 @@ object WidgetPrefs {
             saveTasbeehState(context, newState)
         }
     }
+
+    // ─────────── Per-Instance Widget Config & Qibla Snapshot (W2) ───────────
+
+    fun saveInstanceConfig(context: Context, appWidgetId: Int, widgetType: String, configJson: String) {
+        if (appWidgetId <= 0) return
+        synchronized(InstanceLock) {
+            try {
+                val prefs = privatePrefs(context)
+                val raw = prefs.getString(KEY_INSTANCE_CONFIGS, null)
+                val root = if (!raw.isNullOrBlank()) org.json.JSONObject(raw) else org.json.JSONObject()
+                val cfgObj = org.json.JSONObject(configJson)
+                val rec = org.json.JSONObject().apply {
+                    put("widgetId", appWidgetId)
+                    put("widgetType", widgetType)
+                    put("config", cfgObj)
+                    put("updatedAt", System.currentTimeMillis())
+                }
+                root.put(appWidgetId.toString(), rec)
+                prefs.edit(commit = true) {
+                    putString(KEY_INSTANCE_CONFIGS, root.toString())
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "saveInstanceConfig failed", e)
+            }
+        }
+    }
+
+    fun getInstanceConfig(context: Context, appWidgetId: Int): String? {
+        if (appWidgetId <= 0) return null
+        synchronized(InstanceLock) {
+            return try {
+                val raw = privatePrefs(context).getString(KEY_INSTANCE_CONFIGS, null) ?: return null
+                val root = org.json.JSONObject(raw)
+                val rec = root.optJSONObject(appWidgetId.toString()) ?: return null
+                val cfg = rec.optJSONObject("config") ?: rec
+                cfg.toString()
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "getInstanceConfig failed", e)
+                null
+            }
+        }
+    }
+
+    fun getAllInstanceRecordsJson(context: Context): org.json.JSONObject {
+        synchronized(InstanceLock) {
+            return try {
+                val raw = privatePrefs(context).getString(KEY_INSTANCE_CONFIGS, null)
+                if (!raw.isNullOrBlank()) org.json.JSONObject(raw) else org.json.JSONObject()
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "getAllInstanceRecordsJson failed", e)
+                org.json.JSONObject()
+            }
+        }
+    }
+
+    fun applyConfigToWidgetIds(
+        context: Context,
+        widgetIds: IntArray,
+        widgetType: String,
+        configJson: String
+    ): Int {
+        var count = 0
+        for (id in widgetIds) {
+            saveInstanceConfig(context, id, widgetType, configJson)
+            count++
+        }
+        return count
+    }
+
+    fun saveLastCompassHeading(context: Context, headingDeg: Float) {
+        privatePrefs(context).edit {
+            putFloat(KEY_LAST_COMPASS_HEADING, headingDeg)
+        }
+    }
+
+    fun getLastCompassHeading(context: Context): Float =
+        privatePrefs(context).getFloat(KEY_LAST_COMPASS_HEADING, 0f)
 }
 
 private object TasbeehLock
 private object CheckInLock
 private object TickStatsLock
+private object InstanceLock

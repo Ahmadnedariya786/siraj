@@ -5,10 +5,52 @@
 import { evaluateContrastGuard, contrastRatio } from './widget-contrast.ts';
 
 export type WidgetSurfaceStyle = 'theme' | 'oled' | 'frosted';
-export type WidgetAccentPreset = 'ivory' | 'white' | 'parchment' | 'mint' | 'sapphire' | 'rose' | 'circadian';
+export type WidgetAccentPreset =
+  | 'ivory'
+  | 'white'
+  | 'parchment'
+  | 'mint'
+  | 'sapphire'
+  | 'rose'
+  | 'circadian'
+  | 'material_you';
 export type WidgetHijriScript = 'arabic' | 'latin';
 export type WidgetTickMode = 'premium_1s' | 'adaptive' | 'saver_1m';
 export type CircadianWindowId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+export type WidgetTypeKey =
+  | 'next_prayer'
+  | 'circular_clock'
+  | 'compact_strip'
+  | 'qibla_compass'
+  | 'ramadan_countdown'
+  | 'daily_names'
+  | 'daily_ayah'
+  | 'daily_hadith'
+  | 'quran_progress'
+  | 'tasbeeh';
+
+export interface WidgetTypeMeta {
+  id: WidgetTypeKey;
+  label: string;
+  labelUr: string;
+  sizeBadge: '4×2' | '4×1' | '2×2';
+  route: string;
+}
+
+export const WIDGET_TYPE_CATALOG: readonly WidgetTypeMeta[] = [
+  { id: 'next_prayer', label: 'Next Prayer', labelUr: 'اگلی نماز', sizeBadge: '4×2', route: '/' },
+  { id: 'circular_clock', label: 'Circular Clock', labelUr: 'سرکلر کلاک', sizeBadge: '2×2', route: '/' },
+  { id: 'compact_strip', label: '6-Prayer Strip', labelUr: '۶ نماز پٹی', sizeBadge: '4×1', route: '/' },
+  { id: 'qibla_compass', label: 'Qibla Compass', labelUr: 'قبلہ کمپاس', sizeBadge: '4×2', route: '/qibla' },
+  { id: 'ramadan_countdown', label: 'Ramadan Countdown', labelUr: 'رمضان کاؤنٹ ڈاؤن', sizeBadge: '4×1', route: '/ramadan' },
+  { id: 'daily_names', label: 'Daily Names', labelUr: 'اسماء الحسنیٰ', sizeBadge: '2×2', route: '/names-of-allah' },
+  { id: 'daily_ayah', label: 'Daily Ayah', labelUr: 'روزانہ آیت', sizeBadge: '4×2', route: '/quran' },
+  { id: 'daily_hadith', label: 'Daily Hadith', labelUr: 'روزانہ حدیث', sizeBadge: '4×2', route: '/hadith' },
+  { id: 'quran_progress', label: 'Quran Progress', labelUr: 'قرآن پیشرفت', sizeBadge: '2×2', route: '/quran-progress' },
+  { id: 'tasbeeh', label: 'Tasbeeh', labelUr: 'تسبیح', sizeBadge: '2×2', route: '/tasbeeh' },
+] as const;
+
+export const MATERIAL_YOU_ACCENT_FALLBACK = '#E6C255';
 
 export interface WidgetStyleConfig {
   surfaceStyle: WidgetSurfaceStyle;
@@ -105,7 +147,88 @@ export const ACCENT_PRESETS: Record<WidgetAccentPreset, AccentPresetDef> = {
     subHex: '#CBD5E1',
     borderHex: 'rgba(230, 194, 85, 0.38)',
   },
+  material_you: {
+    id: 'material_you',
+    name: 'System Accent',
+    accentHex: MATERIAL_YOU_ACCENT_FALLBACK,
+    textHex: '#F8FAFC',
+    subHex: '#CBD5E1',
+    borderHex: 'rgba(230, 194, 85, 0.38)',
+  },
 };
+
+export interface MaterialYouResolution {
+  accentHex: string;
+  source: 'dynamic' | 'theme' | 'fallback';
+  chipLabel: string;
+}
+
+export const THEME_ACCENT_HEX_MAP: Record<string, string> = {
+  'oxford-gold': '#D4AF37',
+  'kiswah-noir': '#C9A227',
+  'imperial-violet': '#A855F7',
+  'burgundy-velvet': '#F43F5E',
+  'desert-scroll': '#E07A5F',
+  'istanbul-sapphire': '#38BDF8',
+  'madinah-emerald': '#10B981',
+  'persian-indigo': '#818CF8',
+};
+
+function isValidHex6(value?: string | null): value is string {
+  return Boolean(value && /^#[0-9a-fA-F]{6}$/.test(value.trim()));
+}
+
+/**
+ * Resolve System Accent (Material You) via strict 3-step fallback chain:
+ * 1. Dynamic color (?attr/colorAccent / wallpaper palette on Android 12+)
+ * 2. Active Royal Theme accent (--accent)
+ * 3. @color/accent_fallback (#E6C255)
+ */
+export function resolveMaterialYouAccent(options?: {
+  dynamicColorHex?: string | null;
+  themeAccentHex?: string | null;
+  fallbackHex?: string;
+}): MaterialYouResolution {
+  const safeFallback = isValidHex6(options?.fallbackHex)
+    ? options.fallbackHex.trim().toUpperCase()
+    : MATERIAL_YOU_ACCENT_FALLBACK;
+
+  if (isValidHex6(options?.dynamicColorHex)) {
+    return {
+      accentHex: options.dynamicColorHex.trim().toUpperCase(),
+      source: 'dynamic',
+      chipLabel: 'System Accent • Material You',
+    };
+  }
+
+  let resolvedTheme = options?.themeAccentHex?.trim() || null;
+  if (!isValidHex6(resolvedTheme) && typeof document !== 'undefined' && typeof getComputedStyle !== 'undefined') {
+    const cssAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    if (isValidHex6(cssAccent)) resolvedTheme = cssAccent;
+  }
+  if (!isValidHex6(resolvedTheme) && typeof localStorage !== 'undefined') {
+    try {
+      const themeId = localStorage.getItem('noor-theme') || '';
+      if (THEME_ACCENT_HEX_MAP[themeId]) resolvedTheme = THEME_ACCENT_HEX_MAP[themeId];
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  if (isValidHex6(resolvedTheme)) {
+    return {
+      accentHex: resolvedTheme.trim().toUpperCase(),
+      source: 'theme',
+      chipLabel: 'System Accent • Material You',
+    };
+  }
+
+  return {
+    accentHex: safeFallback,
+    source: 'fallback',
+    chipLabel: 'System Accent • Material You',
+  };
+}
 
 export interface CircadianWindowDef {
   id: CircadianWindowId;
@@ -337,6 +460,55 @@ export function isFluidAnimationsEnabled(): boolean {
   return true;
 }
 
+export const WIDGET_INSTANCES_STORAGE_KEY = 'noor_widget_instances_v1';
+
+export interface StoredWidgetInstanceRecord {
+  widgetId: number;
+  widgetType: WidgetTypeKey;
+  config: WidgetStyleConfig;
+  updatedAt: number;
+}
+
+export function normalizeWidgetStyleConfig(
+  raw: Partial<WidgetStyleConfig> | null | undefined,
+  fallback: WidgetStyleConfig = DEFAULT_WIDGET_STYLE
+): WidgetStyleConfig {
+  const parsed = raw || {};
+  return {
+    surfaceStyle:
+      parsed.surfaceStyle && ['theme', 'oled', 'frosted'].includes(parsed.surfaceStyle)
+        ? parsed.surfaceStyle
+        : fallback.surfaceStyle,
+    opacity:
+      typeof parsed.opacity === 'number'
+        ? Math.min(100, Math.max(0, parsed.opacity))
+        : fallback.opacity,
+    accentPreset:
+      parsed.accentPreset && parsed.accentPreset in ACCENT_PRESETS
+        ? parsed.accentPreset
+        : fallback.accentPreset,
+    showCity: typeof parsed.showCity === 'boolean' ? parsed.showCity : fallback.showCity,
+    showCountdown: typeof parsed.showCountdown === 'boolean' ? parsed.showCountdown : fallback.showCountdown,
+    showFullStrip: typeof parsed.showFullStrip === 'boolean' ? parsed.showFullStrip : fallback.showFullStrip,
+    fontScale:
+      typeof parsed.fontScale === 'number'
+        ? Math.min(120, Math.max(85, parsed.fontScale))
+        : fallback.fontScale,
+    showQazaEndTime:
+      typeof parsed.showQazaEndTime === 'boolean' ? parsed.showQazaEndTime : fallback.showQazaEndTime,
+    hijriScript:
+      parsed.hijriScript === 'latin' || parsed.hijriScript === 'arabic'
+        ? parsed.hijriScript
+        : fallback.hijriScript,
+    tickMode:
+      parsed.tickMode && ['premium_1s', 'adaptive', 'saver_1m'].includes(parsed.tickMode)
+        ? parsed.tickMode
+        : fallback.tickMode,
+    fluidAnimations:
+      typeof parsed.fluidAnimations === 'boolean' ? parsed.fluidAnimations : fallback.fluidAnimations,
+  };
+}
+
 /**
  * Load saved widget style configuration from localStorage with defensive fallbacks.
  */
@@ -344,33 +516,7 @@ export function loadWidgetStyleConfig(): WidgetStyleConfig {
   try {
     const raw = localStorage.getItem(WIDGET_STORAGE_KEY);
     if (!raw) return { ...DEFAULT_WIDGET_STYLE };
-    const parsed = JSON.parse(raw);
-    return {
-      surfaceStyle: ['theme', 'oled', 'frosted'].includes(parsed.surfaceStyle)
-        ? parsed.surfaceStyle
-        : DEFAULT_WIDGET_STYLE.surfaceStyle,
-      opacity: typeof parsed.opacity === 'number'
-        ? Math.min(100, Math.max(0, parsed.opacity))
-        : DEFAULT_WIDGET_STYLE.opacity,
-      accentPreset: parsed.accentPreset in ACCENT_PRESETS
-        ? parsed.accentPreset
-        : DEFAULT_WIDGET_STYLE.accentPreset,
-      showCity: typeof parsed.showCity === 'boolean' ? parsed.showCity : true,
-      showCountdown: typeof parsed.showCountdown === 'boolean' ? parsed.showCountdown : true,
-      showFullStrip: typeof parsed.showFullStrip === 'boolean' ? parsed.showFullStrip : true,
-      fontScale: typeof parsed.fontScale === 'number'
-        ? Math.min(120, Math.max(85, parsed.fontScale))
-        : DEFAULT_WIDGET_STYLE.fontScale,
-      showQazaEndTime: typeof parsed.showQazaEndTime === 'boolean'
-        ? parsed.showQazaEndTime
-        : DEFAULT_WIDGET_STYLE.showQazaEndTime,
-      hijriScript: parsed.hijriScript === 'latin' || parsed.hijriScript === 'arabic'
-        ? parsed.hijriScript
-        : DEFAULT_WIDGET_STYLE.hijriScript,
-      tickMode: ['premium_1s', 'adaptive', 'saver_1m'].includes(parsed.tickMode)
-        ? parsed.tickMode
-        : DEFAULT_WIDGET_STYLE.tickMode,
-    };
+    return normalizeWidgetStyleConfig(JSON.parse(raw), DEFAULT_WIDGET_STYLE);
   } catch {
     return { ...DEFAULT_WIDGET_STYLE };
   }
@@ -385,6 +531,77 @@ export function saveWidgetStyleConfig(config: WidgetStyleConfig): void {
   } catch {
     // Handled localStorage error safely
   }
+}
+
+export function loadAllWidgetInstanceRecords(): Record<string, StoredWidgetInstanceRecord> {
+  try {
+    const raw = localStorage.getItem(WIDGET_INSTANCES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return {};
+    return parsed as Record<string, StoredWidgetInstanceRecord>;
+  } catch {
+    return {};
+  }
+}
+
+export function loadInstanceWidgetStyleConfig(
+  instanceId: number,
+  fallbackBase?: WidgetStyleConfig
+): WidgetStyleConfig {
+  const base = fallbackBase || loadWidgetStyleConfig();
+  const records = loadAllWidgetInstanceRecords();
+  const rec = records[String(instanceId)];
+  if (!rec || !rec.config) return { ...base };
+  return normalizeWidgetStyleConfig(rec.config, base);
+}
+
+export function saveInstanceWidgetStyleConfig(
+  instanceId: number,
+  widgetType: WidgetTypeKey,
+  config: WidgetStyleConfig
+): StoredWidgetInstanceRecord {
+  const records = loadAllWidgetInstanceRecords();
+  const normalized = normalizeWidgetStyleConfig(config, DEFAULT_WIDGET_STYLE);
+  const record: StoredWidgetInstanceRecord = {
+    widgetId: instanceId,
+    widgetType,
+    config: normalized,
+    updatedAt: Date.now(),
+  };
+  records[String(instanceId)] = record;
+  try {
+    localStorage.setItem(WIDGET_INSTANCES_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // ignore storage quota errors
+  }
+  return record;
+}
+
+export function applyConfigToAllWidgetInstancesOfType(
+  widgetType: WidgetTypeKey,
+  config: WidgetStyleConfig
+): number {
+  const records = loadAllWidgetInstanceRecords();
+  const normalized = normalizeWidgetStyleConfig(config, DEFAULT_WIDGET_STYLE);
+  let count = 0;
+  for (const key of Object.keys(records)) {
+    const rec = records[key];
+    if (rec && rec.widgetType === widgetType) {
+      records[key] = {
+        ...rec,
+        config: { ...normalized },
+        updatedAt: Date.now(),
+      };
+      count++;
+    }
+  }
+  try {
+    localStorage.setItem(WIDGET_INSTANCES_STORAGE_KEY, JSON.stringify(records));
+  } catch {
+    // ignore storage quota errors
+  }
+  return count;
 }
 
 export interface WidgetSyncPayload extends WidgetStyleConfig {
@@ -447,13 +664,21 @@ export function syncWidgetStyleToNative(config: WidgetStyleConfig, extra?: Parti
     const circadian = config.accentPreset === 'circadian'
       ? resolveCircadianWindow(undefined, Date.now())
       : null;
+    const materialYou = config.accentPreset === 'material_you'
+      ? resolveMaterialYouAccent()
+      : null;
+    const effectiveAccentHex = circadian
+      ? circadian.accentHex
+      : materialYou
+        ? materialYou.accentHex
+        : activeSwatch.accentHex;
     const guard = evaluateContrastGuard({
       opacity: config.opacity,
       surfaceStyle: config.surfaceStyle,
       themeHex,
       textHex: circadian ? circadian.textHex : activeSwatch.textHex,
       subHex: circadian ? circadian.subHex : activeSwatch.subHex,
-      accentHex: circadian ? circadian.accentHex : activeSwatch.accentHex,
+      accentHex: effectiveAccentHex,
     });
 
     if (bridge && typeof bridge.syncWidgetCustomization === 'function') {
@@ -555,6 +780,11 @@ export interface WidgetCustomizerI18n {
   pinDailyHadith: string;
   pinQuranProgress: string;
   pinTasbeeh: string;
+  pinQiblaCompass: string;
+  pinRamadanCountdown: string;
+  pinDailyNames: string;
+  applyToAllType: string;
+  materialYouChip: string;
   pinNoteTip: string;
   pinSuccessToast: string;
   pinSuccessDesc: string;
@@ -617,6 +847,11 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     pinDailyHadith: 'Daily Hadith',
     pinQuranProgress: 'Quran Progress',
     pinTasbeeh: 'Tasbeeh',
+    pinQiblaCompass: 'Qibla Compass',
+    pinRamadanCountdown: 'Ramadan Countdown',
+    pinDailyNames: 'Daily Names',
+    applyToAllType: 'Apply to all of this type',
+    materialYouChip: 'System Accent • Material You',
     pinNoteTip: "Note: If dragging the widget onto your Home Screen doesn't add it, tap '+ Pin Next Prayer Widget' above or ensure your Home Screen has at least 2 empty rows (without app icons).",
     pinSuccessToast: 'Pin Request Sent',
     pinSuccessDesc: "Please confirm 'Add to Home screen' on the system dialog.",

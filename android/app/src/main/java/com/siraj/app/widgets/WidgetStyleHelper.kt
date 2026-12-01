@@ -44,9 +44,11 @@ object WidgetStyleHelper {
     fun parseConfig(
         context: Context,
         payload: PrayerPayload? = null,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        appWidgetId: Int = -1
     ): ResolvedStyle {
-        val configJson = WidgetPrefs.getWidgetStyleConfig(context)
+        val globalJson = WidgetPrefs.getWidgetStyleConfig(context)
+        val instanceJson = if (appWidgetId > 0) WidgetPrefs.getInstanceConfig(context, appWidgetId) else null
         var surfaceStyle = "theme"
         var opacity = 85
         var accentPreset = "ivory"
@@ -62,22 +64,25 @@ object WidgetStyleHelper {
         var tickMode = WidgetPrefs.getTickMode(context)
         var fluidAnimations = WidgetPrefs.isFluidAnimationsEnabled(context)
 
-        if (!configJson.isNullOrEmpty()) {
+        fun applyJson(rawJson: String?) {
+            if (rawJson.isNullOrEmpty()) return
             try {
-                val json = JSONObject(configJson)
-                surfaceStyle = json.optString("surfaceStyle", "theme")
-                opacity = json.optInt("opacity", 85)
-                accentPreset = json.optString("accentPreset", "ivory")
-                showCity = json.optBoolean("showCity", true)
-                showCountdown = json.optBoolean("showCountdown", true)
-                showFivePrayerStrip = json.optBoolean("showFullStrip", json.optBoolean("showFivePrayerStrip", true))
-                showQazaEndTime = json.optBoolean("showQazaEndTime", true)
-                fontScale = json.optInt("fontScale", 100)
-                themeHex = json.optString("themeHex", "#0B101B")
-                city = json.optString("city", "")
-                hijriDateFormatted = json.optString("hijriDateFormatted", "")
-                hijriScript = json.optString("hijriScript", "arabic").ifBlank { "arabic" }
-                tickMode = json.optString("tickMode", tickMode).ifBlank { "adaptive" }
+                val json = JSONObject(rawJson)
+                if (json.has("surfaceStyle")) surfaceStyle = json.optString("surfaceStyle", surfaceStyle)
+                if (json.has("opacity")) opacity = json.optInt("opacity", opacity)
+                if (json.has("accentPreset")) accentPreset = json.optString("accentPreset", accentPreset)
+                if (json.has("showCity")) showCity = json.optBoolean("showCity", showCity)
+                if (json.has("showCountdown")) showCountdown = json.optBoolean("showCountdown", showCountdown)
+                if (json.has("showFullStrip") || json.has("showFivePrayerStrip")) {
+                    showFivePrayerStrip = json.optBoolean("showFullStrip", json.optBoolean("showFivePrayerStrip", showFivePrayerStrip))
+                }
+                if (json.has("showQazaEndTime")) showQazaEndTime = json.optBoolean("showQazaEndTime", showQazaEndTime)
+                if (json.has("fontScale")) fontScale = json.optInt("fontScale", fontScale)
+                if (json.has("themeHex")) themeHex = json.optString("themeHex", themeHex)
+                if (json.has("city")) city = json.optString("city", city)
+                if (json.has("hijriDateFormatted")) hijriDateFormatted = json.optString("hijriDateFormatted", hijriDateFormatted)
+                if (json.has("hijriScript")) hijriScript = json.optString("hijriScript", hijriScript).ifBlank { "arabic" }
+                if (json.has("tickMode")) tickMode = json.optString("tickMode", tickMode).ifBlank { "adaptive" }
                 if (json.has("fluidAnimations")) {
                     fluidAnimations = json.optBoolean("fluidAnimations", fluidAnimations)
                 }
@@ -86,12 +91,18 @@ object WidgetStyleHelper {
             }
         }
 
+        applyJson(globalJson)
+        applyJson(instanceJson)
+
         val clampedOpacity = opacity.coerceIn(0, 100)
         val circadianWindow = resolveCircadianWindow(payload, nowMs)
-        val (accentHex, textHex, subHex) = if (accentPreset.equals("circadian", ignoreCase = true)) {
-            resolveCircadianColors(context, circadianWindow)
-        } else {
-            resolveSwatchColors(accentPreset)
+        val (accentHex, textHex, subHex) = when {
+            accentPreset.equals("circadian", ignoreCase = true) ->
+                resolveCircadianColors(context, circadianWindow)
+            accentPreset.equals("material_you", ignoreCase = true) ->
+                resolveMaterialYouColors(context)
+            else ->
+                resolveSwatchColors(accentPreset)
         }
 
         val contrastGuardActive = evaluateContrastGuard(
@@ -176,6 +187,187 @@ object WidgetStyleHelper {
         val subColor = ContextCompat.getColor(context, R.color.widget_circadian_sub)
         fun toHex(c: Int): String = String.format("#%06X", 0xFFFFFF and c)
         return Triple(toHex(accentColor), toHex(textColor), toHex(subColor))
+    }
+
+    /**
+     * Resolve Material You ("System Accent") via 3-step fallback chain:
+     * 1) Android 12+ (API 31+): dynamic ?attr/colorAccent / system_accent1_200
+     * 2) Theme accent (@color/widget_accent_gold)
+     * 3) @color/accent_fallback (#E6C255)
+     */
+    @JvmStatic
+    fun resolveMaterialYouColors(context: Context): Triple<String, String, String> {
+        fun toHex(c: Int): String = String.format("#%06X", 0xFFFFFF and c)
+        var resolvedAccent: Int? = null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                // Step 1a: Resolve ?attr/colorAccent from active Context theme
+                val tv = android.util.TypedValue()
+                if (context.theme.resolveAttribute(android.R.attr.colorAccent, tv, true)) {
+                    val col = if (tv.resourceId != 0) ContextCompat.getColor(context, tv.resourceId) else tv.data
+                    if ((col ushr 24) > 0) resolvedAccent = col
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "colorAccent attribute lookup skipped", t)
+            }
+            if (resolvedAccent == null) {
+                try {
+                    // Step 1b: Direct system dynamic accent resource on Android 12+
+                    resolvedAccent = ContextCompat.getColor(context, android.R.color.system_accent1_200)
+                } catch (t: Throwable) {
+                    Log.w(TAG, "system_accent1_200 lookup skipped", t)
+                }
+            }
+        }
+
+        // Step 2: Active theme accent fallback
+        if (resolvedAccent == null) {
+            try {
+                resolvedAccent = ContextCompat.getColor(context, R.color.widget_accent_gold)
+            } catch (t: Throwable) {
+                Log.w(TAG, "widget_accent_gold fallback skipped", t)
+            }
+        }
+
+        // Step 3: @color/accent_fallback (#E6C255)
+        val finalAccent = resolvedAccent ?: try {
+            ContextCompat.getColor(context, R.color.accent_fallback)
+        } catch (t: Throwable) {
+            Color.parseColor("#E6C255")
+        }
+
+        val textColor = ContextCompat.getColor(context, R.color.widget_circadian_text)
+        val subColor = ContextCompat.getColor(context, R.color.widget_circadian_sub)
+        return Triple(toHex(finalAccent), toHex(textColor), toHex(subColor))
+    }
+
+    @JvmStatic
+    fun renderQiblaDialBitmap(
+        sizePx: Int = 240,
+        qiblaBearingDeg: Float,
+        headingDeg: Float,
+        aligned: Boolean,
+        accentHex: String
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val cx = sizePx / 2f
+        val cy = sizePx / 2f
+        val radius = sizePx * 0.41f
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#E6C255") }
+        val activeColor = if (aligned) parsedAccent else parsedAccent
+
+        // Outer compass bezel
+        val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = if (aligned) 5.5f else 3.5f
+            color = if (aligned) activeColor else Color.argb(120, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        }
+        canvas.drawCircle(cx, cy, radius, ringPaint)
+
+        // Degree ticks every 30 deg
+        val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeCap = Paint.Cap.ROUND
+        }
+        for (i in 0 until 12) {
+            val angle = Math.toRadians(i * 30.0 - 90.0)
+            val isCardinal = i % 3 == 0
+            val innerR = radius * if (isCardinal) 0.80f else 0.88f
+            val outerR = radius * 0.96f
+            tickPaint.strokeWidth = if (isCardinal) 3.2f else 1.8f
+            tickPaint.color = if (isCardinal) activeColor else Color.argb(140, 255, 255, 255)
+            canvas.drawLine(
+                (cx + innerR * Math.cos(angle)).toFloat(),
+                (cy + innerR * Math.sin(angle)).toFloat(),
+                (cx + outerR * Math.cos(angle)).toFloat(),
+                (cy + outerR * Math.sin(angle)).toFloat(),
+                tickPaint
+            )
+        }
+
+        // Fixed top Lubber mark
+        val lubberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = if (aligned) Color.parseColor("#34D399") else Color.WHITE
+        }
+        canvas.drawCircle(cx, cy - radius - 8f, 4.5f, lubberPaint)
+
+        // Rotating Qibla needle pointing along (qiblaBearingDeg - headingDeg)
+        val relRad = Math.toRadians((qiblaBearingDeg - headingDeg - 90f).toDouble())
+        val tipX = (cx + radius * 0.72f * Math.cos(relRad)).toFloat()
+        val tipY = (cy + radius * 0.72f * Math.sin(relRad)).toFloat()
+        val tailX = (cx - radius * 0.32f * Math.cos(relRad)).toFloat()
+        val tailY = (cy - radius * 0.32f * Math.sin(relRad)).toFloat()
+
+        val needleGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 9f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.argb(if (aligned) 95 else 55, Color.red(activeColor), Color.green(activeColor), Color.blue(activeColor))
+        }
+        canvas.drawLine(cx, cy, tipX, tipY, needleGlow)
+
+        val needlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4.8f
+            strokeCap = Paint.Cap.ROUND
+            color = activeColor
+        }
+        canvas.drawLine(cx, cy, tipX, tipY, needlePaint)
+
+        val tailPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            strokeCap = Paint.Cap.ROUND
+            color = Color.argb(120, 203, 213, 225)
+        }
+        canvas.drawLine(cx, cy, tailX, tailY, tailPaint)
+
+        // Kaaba marker dot at needle tip & pivot
+        val tipDot = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = if (aligned) Color.parseColor("#FFD700") else Color.WHITE
+        }
+        canvas.drawCircle(tipX, tipY, 5.5f, tipDot)
+        canvas.drawCircle(cx, cy, 5f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.WHITE
+        })
+
+        return bitmap
+    }
+
+    @JvmStatic
+    fun renderRamadanArcBitmap(
+        sizePx: Int = 128,
+        progress: Float,
+        accentHex: String
+    ): Bitmap {
+        val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val strokeW = 9f
+        val pad = strokeW + 6f
+        val rect = RectF(pad, pad, sizePx - pad, sizePx - pad)
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#E6C255") }
+
+        val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            color = Color.argb(65, 255, 255, 255)
+        }
+        canvas.drawArc(rect, 0f, 360f, false, trackPaint)
+
+        val progPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = strokeW
+            strokeCap = Paint.Cap.ROUND
+            color = parsedAccent
+        }
+        val sweep = (progress.coerceIn(0.04f, 1f) * 360f)
+        canvas.drawArc(rect, -90f, sweep, false, progPaint)
+        return bitmap
     }
 
     @JvmStatic

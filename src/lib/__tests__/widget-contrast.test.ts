@@ -11,7 +11,15 @@ import {
   resolveCircadianWindow,
   resolveTickIntervalMs,
   computeExpectedUpdatesPerHour,
+  resolveMaterialYouAccent,
+  MATERIAL_YOU_ACCENT_FALLBACK,
+  WIDGET_TYPE_CATALOG,
+  DEFAULT_WIDGET_STYLE,
+  saveInstanceWidgetStyleConfig,
+  loadInstanceWidgetStyleConfig,
+  applyConfigToAllWidgetInstancesOfType,
 } from '../widget-customizer.ts';
+import { computeRamadanWidgetSummary } from '../widget-ramadan.ts';
 
 describe('Widget Premium Pass W1 — Contrast Guard Matrix', () => {
   it('verifies every shipped combo (6 swatches x 3 surfaces x 8 themes x opacities) meets 4.5:1 AA with guard enabled', () => {
@@ -102,5 +110,96 @@ describe('Widget Premium Pass W1 — Circadian Auto Accent & Adaptive Tick', () 
       computeExpectedUpdatesPerHour('premium_1s', { screenOn: false, charging: false, interactive: false }),
       3600
     );
+  });
+});
+
+describe('Widget Premium Pass W2 — 10 Widgets, Material You Fallback & Per-Instance Config', () => {
+  it('registers all 10 widget types with valid sizes and routes', () => {
+    assert.equal(WIDGET_TYPE_CATALOG.length, 10);
+    const qibla = WIDGET_TYPE_CATALOG.find((w) => w.id === 'qibla_compass');
+    const ramadan = WIDGET_TYPE_CATALOG.find((w) => w.id === 'ramadan_countdown');
+    const names = WIDGET_TYPE_CATALOG.find((w) => w.id === 'daily_names');
+    assert.equal(qibla?.sizeBadge, '4×2');
+    assert.equal(qibla?.route, '/qibla');
+    assert.equal(ramadan?.sizeBadge, '4×1');
+    assert.equal(ramadan?.route, '/ramadan');
+    assert.equal(names?.sizeBadge, '2×2');
+    assert.equal(names?.route, '/names-of-allah');
+  });
+
+  it('resolves Material You 3-step fallback chain (dynamic -> theme -> #E6C255)', () => {
+    const step1 = resolveMaterialYouAccent({
+      dynamicColorHex: '#7DD3FC',
+      themeAccentHex: '#10B981',
+    });
+    assert.equal(step1.source, 'dynamic');
+    assert.equal(step1.accentHex, '#7DD3FC');
+    assert.equal(step1.chipLabel, 'System Accent • Material You');
+
+    const step2 = resolveMaterialYouAccent({
+      dynamicColorHex: null,
+      themeAccentHex: '#10B981',
+    });
+    assert.equal(step2.source, 'theme');
+    assert.equal(step2.accentHex, '#10B981');
+
+    const step3 = resolveMaterialYouAccent({
+      dynamicColorHex: '',
+      themeAccentHex: '',
+    });
+    assert.equal(step3.source, 'fallback');
+    assert.equal(step3.accentHex, MATERIAL_YOU_ACCENT_FALLBACK);
+    assert.equal(step3.accentHex, '#E6C255');
+  });
+
+  it('stores isolated per-instance configs and applies-to-all by widget type', () => {
+    const store = new Map<string, string>();
+    (globalThis as Record<string, unknown>).localStorage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, String(v)); },
+      removeItem: (k: string) => { store.delete(k); },
+    };
+
+    saveInstanceWidgetStyleConfig(101, 'qibla_compass', {
+      ...DEFAULT_WIDGET_STYLE,
+      accentPreset: 'sapphire',
+      opacity: 65,
+    });
+    saveInstanceWidgetStyleConfig(102, 'qibla_compass', {
+      ...DEFAULT_WIDGET_STYLE,
+      accentPreset: 'rose',
+      opacity: 90,
+    });
+    saveInstanceWidgetStyleConfig(201, 'daily_names', {
+      ...DEFAULT_WIDGET_STYLE,
+      accentPreset: 'mint',
+      opacity: 80,
+    });
+
+    assert.equal(loadInstanceWidgetStyleConfig(101).accentPreset, 'sapphire');
+    assert.equal(loadInstanceWidgetStyleConfig(102).accentPreset, 'rose');
+    assert.equal(loadInstanceWidgetStyleConfig(201).accentPreset, 'mint');
+
+    const count = applyConfigToAllWidgetInstancesOfType('qibla_compass', {
+      ...DEFAULT_WIDGET_STYLE,
+      accentPreset: 'material_you',
+      opacity: 75,
+    });
+    assert.equal(count, 2);
+    assert.equal(loadInstanceWidgetStyleConfig(101).accentPreset, 'material_you');
+    assert.equal(loadInstanceWidgetStyleConfig(102).opacity, 75);
+    assert.equal(loadInstanceWidgetStyleConfig(201).accentPreset, 'mint');
+  });
+
+  it('computes offline Ramadan countdown and Suhoor/Iftar/Eid cards cleanly', () => {
+    const offSeason = computeRamadanWidgetSummary(new Date('2026-12-01T08:00:00Z'), {
+      hijriOffset: 0,
+      suhoorTime: '05:12',
+      iftarTime: '17:58',
+    });
+    assert.ok(offSeason.daysUntilRamadan > 0);
+    assert.ok(offSeason.headline.startsWith('Ramadan '));
+    assert.equal(offSeason.suhoorTime, '05:12');
+    assert.equal(offSeason.iftarTime, '17:58');
   });
 });

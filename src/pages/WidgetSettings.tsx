@@ -3,7 +3,7 @@
 // 100% offline-first with zero personal data loss guarantee
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   LayoutGrid,
@@ -22,6 +22,9 @@ import {
   StretchHorizontal,
   Info,
   RotateCw,
+  Compass,
+  Moon,
+  Copy,
 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
@@ -37,20 +40,36 @@ import { evaluateMakruhState } from '@/lib/makruh-times';
 import { getMadhab, get24HourTime } from '@/lib/storage';
 import { WidgetService, getUnifiedWidgetHijri } from '@/lib/widget-service';
 import { getStoredHijriOffset } from '@/lib/hijri-date';
+import { calculateQiblaBearing, calculateDistanceToKaabaKm, getCardinalDirection, shortestSignedAngle } from '@/lib/qibla';
+import { computeRamadanWidgetSummary } from '@/lib/widget-ramadan';
+import { NAMES_OF_ALLAH } from '@/components/NamesOfAllahData';
+import {
+  getWidgetInstanceConfig,
+  saveWidgetInstanceConfig,
+  applyConfigToWidgetTypeNative,
+  getNativeMaterialYouAccent,
+} from '@/lib/widgetBridge';
 import {
   type WidgetStyleConfig,
   type WidgetSurfaceStyle,
   type WidgetHijriScript,
   type WidgetTickMode,
+  type WidgetTypeKey,
   ACCENT_PRESETS,
   TICK_MODES,
+  WIDGET_TYPE_CATALOG,
   loadWidgetStyleConfig,
   saveWidgetStyleConfig,
+  loadInstanceWidgetStyleConfig,
+  saveInstanceWidgetStyleConfig,
+  applyConfigToAllWidgetInstancesOfType,
+  normalizeWidgetStyleConfig,
   syncWidgetStyleToNative,
   pinWidgetNative,
   getWidgetCustomizerI18n,
   getActiveThemeHex,
   resolveCircadianWindow,
+  resolveMaterialYouAccent,
   resolveTickIntervalMs,
 } from '@/lib/widget-customizer';
 import { evaluateContrastGuard } from '@/lib/widget-contrast';
@@ -96,6 +115,7 @@ function formatChronometerText(remainingMs: number): string {
 
 export const WidgetSettings: React.FC = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const { language } = useLanguage();
   const { animationEnabled } = useSettings();
@@ -104,6 +124,15 @@ export const WidgetSettings: React.FC = () => {
   const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [todayCheckIns, setTodayCheckIns] = useState<StripCheckInMap>(() => getTodayCheckInMap());
+
+  // Per-Instance Reconfiguration Support (?instanceId=<id>&widgetType=<type>)
+  const instanceIdParam = Number(searchParams.get('instanceId') || '0');
+  const activeInstanceId = Number.isFinite(instanceIdParam) && instanceIdParam > 0 ? Math.trunc(instanceIdParam) : null;
+  const paramWidgetType = searchParams.get('widgetType') as WidgetTypeKey | null;
+
+  const [materialYouDynamicHex, setMaterialYouDynamicHex] = useState<string | null>(null);
+  const [previewHeadingOffsetDeg, setPreviewHeadingOffsetDeg] = useState<number>(0);
+  const [previewNameOffset, setPreviewNameOffset] = useState<number>(0);
 
   useEffect(() => {
     const syncOffset = () => setHijriOffset(getStoredHijriOffset());
@@ -134,18 +163,60 @@ export const WidgetSettings: React.FC = () => {
   );
 
   const { location } = usePrayerTimes();
-  const [config, setConfig] = useState<WidgetStyleConfig>(() => loadWidgetStyleConfig());
+  const [config, setConfig] = useState<WidgetStyleConfig>(() =>
+    activeInstanceId ? loadInstanceWidgetStyleConfig(activeInstanceId) : loadWidgetStyleConfig()
+  );
   const formattedHijriDate = (config.hijriScript ?? 'arabic') === 'latin' ? hijriPair.hijriLatin : hijriPair.hijriArabic;
   const [liveClockTime, setLiveClockTime] = useState<string>('04:17');
   const [syncedRecently, setSyncedRecently] = useState(false);
   const [pinningType, setPinningType] = useState<string | null>(null);
   const [refreshMotionKey, setRefreshMotionKey] = useState<number>(0);
 
-  // Live 7-Widget Interactive Preview Switcher Tab state
-  const [previewTab, setPreviewTab] = useState<
-    'next_prayer' | 'circular_clock' | 'compact_strip' | 'daily_ayah' | 'daily_hadith' | 'quran_progress' | 'tasbeeh'
-  >('next_prayer');
+  // Live 10-Widget Interactive Preview Switcher Tab state
+  const [previewTab, setPreviewTab] = useState<WidgetTypeKey>(() =>
+    paramWidgetType && WIDGET_TYPE_CATALOG.some((w) => w.id === paramWidgetType)
+      ? paramWidgetType
+      : 'next_prayer'
+  );
   const [tasbeehPreviewCount, setTasbeehPreviewCount] = useState<number>(12);
+
+  // Resolve Material You native ?attr/colorAccent when available on Android 12+
+  useEffect(() => {
+    getNativeMaterialYouAccent().then((hex) => {
+      if (hex) setMaterialYouDynamicHex(hex);
+    }).catch((err) => {
+      console.debug('[WidgetSettings] getNativeMaterialYouAccent skipped:', err);
+    });
+  }, []);
+
+  // Load per-instance config when ?instanceId=<id> changes
+  useEffect(() => {
+    if (!activeInstanceId) {
+      setConfig(loadWidgetStyleConfig());
+      return;
+    }
+    const localInst = loadInstanceWidgetStyleConfig(activeInstanceId);
+    setConfig(localInst);
+    if (paramWidgetType && WIDGET_TYPE_CATALOG.some((w) => w.id === paramWidgetType)) {
+      setPreviewTab(paramWidgetType);
+    }
+    getWidgetInstanceConfig(activeInstanceId).then((nativeJson) => {
+      if (!nativeJson) return;
+      try {
+        const parsed = normalizeWidgetStyleConfig(JSON.parse(nativeJson), localInst);
+        setConfig(parsed);
+        const resolvedType =
+          paramWidgetType && WIDGET_TYPE_CATALOG.some((w) => w.id === paramWidgetType)
+            ? paramWidgetType
+            : 'next_prayer';
+        saveInstanceWidgetStyleConfig(activeInstanceId, resolvedType, parsed);
+      } catch (err) {
+        console.debug('[WidgetSettings] parse native instance config failed:', err);
+      }
+    }).catch((err) => {
+      console.debug('[WidgetSettings] getWidgetInstanceConfig skipped:', err);
+    });
+  }, [activeInstanceId, paramWidgetType]);
 
   // Live TextClock & Chronometer countdown simulator honoring Tick Mode (recomputed from wall-clock)
   useEffect(() => {
@@ -338,24 +409,51 @@ export const WidgetSettings: React.FC = () => {
     };
   }, [displayCity, hijriPair.hijriLatin, hijriPair.hijriArabic, config.hijriScript, config.showQazaEndTime, prayerStripTimes]);
 
-  // Update helper
+  // Update helper (routes to per-instance store when configuring an instance, else global store)
   const updateConfig = useCallback((patch: Partial<WidgetStyleConfig>) => {
     setConfig((prev) => {
       const next = { ...prev, ...patch };
-      saveWidgetStyleConfig(next);
-      syncWidgetStyleToNative(next, {
-        ...buildFullPayload(),
-        hijriScript: next.hijriScript ?? 'arabic',
-      });
+      if (activeInstanceId) {
+        saveInstanceWidgetStyleConfig(activeInstanceId, previewTab, next);
+        saveWidgetInstanceConfig(activeInstanceId, previewTab, JSON.stringify(next)).catch((err) => {
+          console.debug('[WidgetSettings] saveWidgetInstanceConfig skipped:', err);
+        });
+      } else {
+        saveWidgetStyleConfig(next);
+        syncWidgetStyleToNative(next, {
+          ...buildFullPayload(),
+          hijriScript: next.hijriScript ?? 'arabic',
+        });
+      }
       return next;
     });
-  }, [buildFullPayload]);
+  }, [activeInstanceId, previewTab, buildFullPayload]);
+
+  // Apply current config to ALL instances of this widget type (Part 2.3)
+  const handleApplyToAllType = async () => {
+    const targetType = paramWidgetType || previewTab;
+    const updatedLocal = applyConfigToAllWidgetInstancesOfType(targetType, config);
+    const updatedNative = await applyConfigToWidgetTypeNative(targetType, JSON.stringify(config));
+    saveWidgetStyleConfig(config);
+    syncWidgetStyleToNative(config, buildFullPayload());
+    setRefreshMotionKey((k) => k + 1);
+    const label = WIDGET_TYPE_CATALOG.find((w) => w.id === targetType)?.label || targetType;
+    toast({
+      title: `Applied to all ${label} widgets`,
+      description: `Synced style & settings across ${Math.max(updatedLocal, updatedNative, 1)} widget instance(s).`,
+    });
+  };
 
   // Manual Apply & Refresh Button (triggers 220ms cross-fade + 4% scale-in when Fluid Animations ON)
   const handleApply = async () => {
     setNowTick(Date.now());
     setRefreshMotionKey((k) => k + 1);
-    saveWidgetStyleConfig(config);
+    if (activeInstanceId) {
+      saveInstanceWidgetStyleConfig(activeInstanceId, previewTab, config);
+      await saveWidgetInstanceConfig(activeInstanceId, previewTab, JSON.stringify(config));
+    } else {
+      saveWidgetStyleConfig(config);
+    }
 
     try {
       await WidgetService.updateWidget(lat, lon, displayCity);
@@ -430,6 +528,11 @@ export const WidgetSettings: React.FC = () => {
   );
 
   const isCircadian = config.accentPreset === 'circadian';
+  const isMaterialYou = config.accentPreset === 'material_you';
+  const materialYouResolved = useMemo(
+    () => resolveMaterialYouAccent({ dynamicColorHex: materialYouDynamicHex }),
+    [materialYouDynamicHex]
+  );
   const basePreset = ACCENT_PRESETS[config.accentPreset] || ACCENT_PRESETS.ivory;
   const activePreset = useMemo(() => {
     if (isCircadian) {
@@ -442,8 +545,50 @@ export const WidgetSettings: React.FC = () => {
         borderHex: circadianWindow.borderCss,
       };
     }
+    if (isMaterialYou) {
+      return {
+        id: 'material_you' as const,
+        name: materialYouResolved.chipLabel,
+        accentHex: materialYouResolved.accentHex,
+        textHex: basePreset.textHex,
+        subHex: basePreset.subHex,
+        borderHex: `${materialYouResolved.accentHex}66`,
+      };
+    }
     return basePreset;
-  }, [isCircadian, circadianWindow, basePreset]);
+  }, [isCircadian, isMaterialYou, circadianWindow, materialYouResolved, basePreset]);
+
+  // Live W2 preview data (Qibla bearing/offset, Ramadan/Eid countdown, Daily Names at Fajr)
+  const qiblaPreviewData = useMemo(() => {
+    const bearing = Math.round(calculateQiblaBearing(lat, lon));
+    const cardinal = getCardinalDirection(bearing);
+    const distKm = Math.round(calculateDistanceToKaabaKm(lat, lon));
+    const simHeading = ((bearing - previewHeadingOffsetDeg) % 360 + 360) % 360;
+    const signedDelta = shortestSignedAngle(simHeading, bearing);
+    const aligned = Math.abs(signedDelta) <= 5;
+    const guidance = aligned
+      ? 'Aligned ✓'
+      : `Turn ${Math.round(Math.abs(signedDelta))}° ${signedDelta > 0 ? 'Right' : 'Left'}`;
+    return { bearing, cardinal, distKm, signedDelta, aligned, guidance, needleRelDeg: signedDelta };
+  }, [lat, lon, previewHeadingOffsetDeg]);
+
+  const ramadanPreviewData = useMemo(() => {
+    const fajrSlot = prayerStripMeta.slots.find((s) => s.id === 'fajr');
+    const maghribSlot = prayerStripMeta.slots.find((s) => s.id === 'maghrib');
+    return computeRamadanWidgetSummary(new Date(nowTick), {
+      hijriOffset,
+      suhoorTime: fajrSlot?.time || '05:10',
+      iftarTime: maghribSlot?.time || '18:15',
+    });
+  }, [nowTick, hijriOffset, prayerStripMeta.slots]);
+
+  const dailyNamePreview = useMemo(() => {
+    const fajrEpoch = prayerStripMeta.slots.find((s) => s.id === 'fajr')?.epochMs;
+    const localDay = Math.floor((nowTick - new Date().getTimezoneOffset() * 60_000) / 86_400_000);
+    const effectiveDay = fajrEpoch && nowTick < fajrEpoch ? localDay - 1 : localDay;
+    const idx = (((effectiveDay + previewNameOffset) % NAMES_OF_ALLAH.length) + NAMES_OF_ALLAH.length) % NAMES_OF_ALLAH.length;
+    return NAMES_OF_ALLAH[idx];
+  }, [nowTick, prayerStripMeta.slots, previewNameOffset]);
 
   const contrastGuard = useMemo(
     () =>
@@ -652,7 +797,82 @@ export const WidgetSettings: React.FC = () => {
                 2×2
               </span>
             </button>
+
+            <button
+              type="button"
+              data-testid="pin-qibla-compass"
+              onClick={() => handlePinWidget('qibla_compass')}
+              disabled={pinningType === 'qibla_compass'}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
+              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+            >
+              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                <Compass className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
+                <span className="truncate">{strings.pinQiblaCompass}</span>
+              </div>
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
+                4×2
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="pin-ramadan-countdown"
+              onClick={() => handlePinWidget('ramadan_countdown')}
+              disabled={pinningType === 'ramadan_countdown'}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
+              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+            >
+              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                <Moon className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
+                <span className="truncate">{strings.pinRamadanCountdown}</span>
+              </div>
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
+                4×1
+              </span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="pin-daily-names"
+              onClick={() => handlePinWidget('daily_names')}
+              disabled={pinningType === 'daily_names'}
+              className="col-span-2 rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
+              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+            >
+              <div className="flex items-center gap-1.5 min-w-0 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
+                <span className="truncate">{strings.pinDailyNames}</span>
+              </div>
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
+                2×2
+              </span>
+            </button>
           </div>
+
+          {activeInstanceId && (
+            <div
+              data-testid="per-instance-banner"
+              className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-[var(--accent)]/40 bg-[var(--accent-soft)] text-xs"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-[var(--accent-text)] truncate">
+                  Instance #{activeInstanceId} •{' '}
+                  {WIDGET_TYPE_CATALOG.find((w) => w.id === (paramWidgetType || previewTab))?.label || previewTab}
+                </div>
+                <div className="text-[10.5px] text-[var(--text-secondary)]">
+                  Edits apply only to this home-screen widget unless synced.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="px-2 py-1 rounded-lg text-[10px] font-bold border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] shrink-0 cursor-pointer"
+              >
+                Global
+              </button>
+            </div>
+          )}
 
           {/* Clean Tip Note Box */}
           <div className="flex items-start gap-2 p-2.5 rounded-xl bg-[var(--surface)]/70 border border-[var(--border)] text-[11px] text-[var(--text-secondary)] leading-relaxed">
@@ -696,8 +916,9 @@ export const WidgetSettings: React.FC = () => {
             </div>
           </div>
 
-          {/* 7-Widget Scrollable Pill Switcher */}
+          {/* 10-Widget Scrollable Pill Switcher */}
           <div
+            data-testid="widget-carousel-tabs"
             className="flex items-center gap-1 p-1 rounded-2xl border overflow-x-auto no-scrollbar"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
           >
@@ -705,6 +926,9 @@ export const WidgetSettings: React.FC = () => {
               { id: 'next_prayer', label: strings.previewNextPrayer },
               { id: 'circular_clock', label: strings.previewCircularClock },
               { id: 'compact_strip', label: strings.previewCompactStrip },
+              { id: 'qibla_compass', label: strings.pinQiblaCompass },
+              { id: 'ramadan_countdown', label: strings.pinRamadanCountdown },
+              { id: 'daily_names', label: strings.pinDailyNames },
               { id: 'daily_ayah', label: language === 'ur' ? 'روزانہ آیت' : 'Daily Ayah' },
               { id: 'daily_hadith', label: language === 'ur' ? 'روزانہ حدیث' : 'Daily Hadith' },
               { id: 'quran_progress', label: language === 'ur' ? 'قرآن پیشرفت' : 'Quran' },
@@ -1411,6 +1635,194 @@ export const WidgetSettings: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* ══════ PREVIEW 8: QIBLA COMPASS (4x2) ══════ */}
+            {previewTab === 'qibla_compass' && (
+              <div className="space-y-2.5">
+                <div className="flex items-center gap-3" style={scrimRowStyle}>
+                  <button
+                    type="button"
+                    data-testid="qibla-preview-card"
+                    onClick={() => navigate('/qibla')}
+                    className="relative w-24 h-24 shrink-0 cursor-pointer flex items-center justify-center"
+                    aria-label="Open Qibla Compass"
+                  >
+                    <svg viewBox="0 0 120 120" className="w-full h-full">
+                      <circle
+                        cx="60"
+                        cy="60"
+                        r="48"
+                        fill="rgba(255,255,255,0.03)"
+                        stroke={activePreset.accentHex}
+                        strokeOpacity={qiblaPreviewData.aligned ? 0.95 : 0.45}
+                        strokeWidth={qiblaPreviewData.aligned ? 3.5 : 2}
+                      />
+                      <circle cx="60" cy="10" r="3" fill={qiblaPreviewData.aligned ? '#34D399' : '#FFFFFF'} />
+                      <g transform={`rotate(${qiblaPreviewData.needleRelDeg} 60 60)`}>
+                        <line x1="60" y1="60" x2="60" y2="20" stroke={activePreset.accentHex} strokeWidth="4" strokeLinecap="round" />
+                        <circle cx="60" cy="20" r="4.5" fill={qiblaPreviewData.aligned ? '#FFD700' : '#FFFFFF'} />
+                        <line x1="60" y1="60" x2="60" y2="82" stroke="rgba(203,213,225,0.45)" strokeWidth="2.5" strokeLinecap="round" />
+                      </g>
+                      <circle cx="60" cy="60" r="4" fill="#FFFFFF" />
+                    </svg>
+                  </button>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: activePreset.accentHex }}>
+                        QIBLA COMPASS • 4×2
+                      </span>
+                      <span className="text-[10px] font-mono" style={{ color: activePreset.subHex }}>
+                        30s sync
+                      </span>
+                    </div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl font-extrabold font-mono tabular-nums leading-none" style={{ color: activePreset.textHex }}>
+                        {qiblaPreviewData.bearing}°
+                      </span>
+                      <span className="text-xs font-bold" style={{ color: activePreset.subHex }}>
+                        {qiblaPreviewData.cardinal} • {qiblaPreviewData.distKm} km
+                      </span>
+                    </div>
+                    <div className="flex items-center flex-wrap gap-1.5">
+                      <span
+                        data-testid="qibla-guidance-pill"
+                        className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
+                        style={
+                          qiblaPreviewData.aligned
+                            ? {
+                                backgroundColor: activePreset.accentHex,
+                                color: '#0B0E14',
+                                borderColor: activePreset.accentHex,
+                              }
+                            : {
+                                backgroundColor: 'rgba(255,255,255,0.10)',
+                                color: activePreset.textHex,
+                                borderColor: activePreset.borderHex,
+                              }
+                        }
+                      >
+                        {qiblaPreviewData.guidance}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="qibla-test-offset-btn"
+                        onClick={() => setPreviewHeadingOffsetDeg((d) => (d === 0 ? -45 : 0))}
+                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] cursor-pointer"
+                      >
+                        {previewHeadingOffsetDeg === 0 ? 'Test 45° Left' : 'Reset Aligned'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ══════ PREVIEW 9: RAMADAN COUNTDOWN (4x1) ══════ */}
+            {previewTab === 'ramadan_countdown' && (
+              <div className="space-y-2" style={scrimRowStyle}>
+                <div
+                  data-testid="ramadan-preview-card"
+                  onClick={() => navigate('/ramadan')}
+                  className="flex items-center gap-3 cursor-pointer"
+                >
+                  <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
+                    <svg viewBox="0 0 60 60" className="w-full h-full -rotate-90">
+                      <circle cx="30" cy="30" r="24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4.5" />
+                      <circle
+                        cx="30"
+                        cy="30"
+                        r="24"
+                        fill="none"
+                        stroke={activePreset.accentHex}
+                        strokeWidth="4.5"
+                        strokeLinecap="round"
+                        strokeDasharray={2 * Math.PI * 24}
+                        strokeDashoffset={2 * Math.PI * 24 * (1 - ramadanPreviewData.ramadanProgress)}
+                      />
+                    </svg>
+                    <span className="absolute text-[9.5px] font-bold font-mono" style={{ color: activePreset.accentHex }}>
+                      {ramadanPreviewData.isRamadan ? `${ramadanPreviewData.ramadanDay}/30` : `${ramadanPreviewData.daysUntilRamadan}d`}
+                    </span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-bold truncate" style={{ color: activePreset.textHex }}>
+                      {ramadanPreviewData.headline}
+                    </div>
+                    <div className="text-[11px] truncate mt-0.5" style={{ color: activePreset.subHex }}>
+                      Suhoor {ramadanPreviewData.suhoorTime} • Iftar {ramadanPreviewData.iftarTime}
+                    </div>
+                  </div>
+                  {ramadanPreviewData.nextEid && (
+                    <span
+                      className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0"
+                      style={{
+                        borderColor: activePreset.borderHex,
+                        color: activePreset.accentHex,
+                        backgroundColor: 'rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      {ramadanPreviewData.nextEid.name} • {ramadanPreviewData.nextEid.daysRemaining}d
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] font-medium text-center" style={{ color: activePreset.subHex }}>
+                  4×1 Offline Hijri Countdown • Eid cards auto-activate within 60 days
+                </div>
+              </div>
+            )}
+
+            {/* ══════ PREVIEW 10: DAILY ASMA-UL-HUSNA (2x2) ══════ */}
+            {previewTab === 'daily_names' && (
+              <div
+                key={`name-${dailyNamePreview.number}-${previewNameOffset}`}
+                data-testid="daily-names-preview-stage"
+                className={`space-y-1.5 text-center py-1 ${animationEnabled ? 'widget-names-crossfade-enter' : ''}`}
+                style={scrimRowStyle}
+              >
+                <div className="flex items-center justify-between text-[10px]">
+                  <span
+                    className="font-bold px-2 py-0.5 rounded-full border font-mono"
+                    style={{
+                      borderColor: activePreset.borderHex,
+                      color: activePreset.accentHex,
+                      backgroundColor: 'rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    #{dailyNamePreview.number} / 99
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="daily-names-rotate-btn"
+                    onClick={() => setPreviewNameOffset((n) => (n + 1) % 99)}
+                    className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] cursor-pointer"
+                  >
+                    Next Name (Fajr)
+                  </button>
+                </div>
+                <div
+                  className="font-arabic text-3xl font-bold leading-snug py-1"
+                  dir="rtl"
+                  style={{ color: activePreset.accentHex }}
+                >
+                  {dailyNamePreview.arabic}
+                </div>
+                <div className="text-sm font-bold" style={{ color: activePreset.textHex }}>
+                  {dailyNamePreview.transliteration}
+                </div>
+                <div className="text-xs font-medium line-clamp-2" style={{ color: activePreset.subHex }}>
+                  {language === 'ur' ? dailyNamePreview.ur.meaning : dailyNamePreview.en.meaning}
+                </div>
+                <button
+                  type="button"
+                  data-testid="daily-names-cta"
+                  onClick={() => navigate('/names-of-allah')}
+                  className="text-[10.5px] font-bold underline underline-offset-2 pt-0.5 cursor-pointer"
+                  style={{ color: activePreset.accentHex }}
+                >
+                  Tap to open 99 Names
+                </button>
+              </div>
+            )}
             </div>
           </div>
         </section>
@@ -1519,6 +1931,21 @@ export const WidgetSettings: React.FC = () => {
             {Object.values(ACCENT_PRESETS).map((preset) => {
               const isSelected = config.accentPreset === preset.id;
               const isCircadianSwatch = preset.id === 'circadian';
+              const isMaterialYouSwatch = preset.id === 'material_you';
+              const swatchCircleStyle: React.CSSProperties = isCircadianSwatch
+                ? {
+                    background: `linear-gradient(135deg, var(--widget-circadian-fajr), var(--widget-circadian-dhuhr), var(--widget-circadian-maghrib), var(--widget-circadian-isha))`,
+                    borderColor: 'rgba(255, 255, 255, 0.45)',
+                  }
+                : isMaterialYouSwatch
+                  ? {
+                      backgroundColor: materialYouResolved.accentHex,
+                      borderColor: 'rgba(255, 255, 255, 0.45)',
+                    }
+                  : {
+                      backgroundColor: preset.accentHex,
+                      borderColor: 'rgba(255, 255, 255, 0.4)',
+                    };
               return (
                 <button
                   key={preset.id}
@@ -1526,7 +1953,7 @@ export const WidgetSettings: React.FC = () => {
                   data-testid={`swatch-${preset.id}`}
                   onClick={() => updateConfig({ accentPreset: preset.id })}
                   className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 active:scale-95 cursor-pointer ${
-                    isCircadianSwatch ? 'col-span-2 sm:col-span-3' : ''
+                    isCircadianSwatch || isMaterialYouSwatch ? 'col-span-2 sm:col-span-3' : ''
                   } ${
                     isSelected
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]/30'
@@ -1535,17 +1962,7 @@ export const WidgetSettings: React.FC = () => {
                 >
                   <div
                     className="w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0 shadow-sm"
-                    style={
-                      isCircadianSwatch
-                        ? {
-                            background: `linear-gradient(135deg, var(--widget-circadian-fajr), var(--widget-circadian-dhuhr), var(--widget-circadian-maghrib), var(--widget-circadian-isha))`,
-                            borderColor: 'rgba(255, 255, 255, 0.45)',
-                          }
-                        : {
-                            backgroundColor: preset.accentHex,
-                            borderColor: 'rgba(255, 255, 255, 0.4)',
-                          }
-                    }
+                    style={swatchCircleStyle}
                   >
                     {isSelected && <Check className="w-3.5 h-3.5 text-black stroke-[3]" />}
                   </div>
@@ -1556,6 +1973,11 @@ export const WidgetSettings: React.FC = () => {
                     {isCircadianSwatch && (
                       <div className="text-[10px] font-medium text-[var(--text-secondary)] truncate mt-0.5">
                         Active: {circadianWindow.windowName} ({circadianWindow.label})
+                      </div>
+                    )}
+                    {isMaterialYouSwatch && (
+                      <div className="text-[10px] font-medium text-[var(--text-secondary)] truncate mt-0.5">
+                        {materialYouResolved.chipLabel} ({materialYouResolved.accentHex})
                       </div>
                     )}
                   </div>
@@ -1731,18 +2153,33 @@ export const WidgetSettings: React.FC = () => {
           </div>
         </Card>
 
-        {/* ── APPLY & REFRESH BUTTON ── */}
-        <Button
-          onClick={handleApply}
-          className="w-full h-12 rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
-          style={{
-            backgroundColor: 'var(--accent)',
-            color: 'var(--on-accent)',
-          }}
-        >
-          {syncedRecently ? <Check className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
-          <span>{syncedRecently ? strings.syncedToastTitle : strings.applyButton}</span>
-        </Button>
+        {/* ── APPLY & REFRESH + APPLY-TO-ALL BUTTONS ── */}
+        <div className="space-y-2">
+          <Button
+            onClick={handleApply}
+            className="w-full h-12 rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--accent)',
+              color: 'var(--on-accent)',
+            }}
+          >
+            {syncedRecently ? <Check className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+            <span>{syncedRecently ? strings.syncedToastTitle : strings.applyButton}</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            data-testid="btn-apply-to-all"
+            onClick={handleApplyToAllType}
+            className="w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] cursor-pointer"
+          >
+            <Copy className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+            <span>
+              {strings.applyToAllType} ({WIDGET_TYPE_CATALOG.find((w) => w.id === (paramWidgetType || previewTab))?.label || previewTab})
+            </span>
+          </Button>
+        </div>
 
         {/* ── HELPER CARD: HOW TO ADD WIDGETS ON ANDROID ── */}
         <Card className="p-4 space-y-3 rounded-2xl bg-[var(--surface-2)]/60 border-[var(--border)]">

@@ -23,9 +23,12 @@ import {
   ACCENT_PRESETS,
   getActiveThemeHex,
   resolveCircadianWindow,
+  resolveMaterialYouAccent,
   isFluidAnimationsEnabled,
 } from './widget-customizer';
 import { getTodayCheckInMap } from './widget-checkin-sync';
+import { calculateQiblaBearing, calculateDistanceToKaabaKm } from './qibla';
+import { computeRamadanWidgetSummary } from './widget-ramadan';
 import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
 import { LOCATION_STORAGE_KEY } from './location-config';
 import i18n from './i18n-new';
@@ -362,6 +365,15 @@ export function buildPrayerPayload(
         }
       : getUnifiedWidgetHijri(now);
 
+    const qiblaBearingDeg =
+      typeof calculateQiblaBearing === 'function' ? Math.round(calculateQiblaBearing(latitude, longitude)) : undefined;
+    const qiblaDistanceKm =
+      typeof calculateDistanceToKaabaKm === 'function' ? Math.round(calculateDistanceToKaabaKm(latitude, longitude)) : undefined;
+    const ramadanSummary =
+      typeof computeRamadanWidgetSummary === 'function'
+        ? computeRamadanWidgetSummary(now, { suhoorTime: fajrItem?.startTimeFormatted, iftarTime: maghribItem?.startTimeFormatted })
+        : null;
+
     return {
       prayers: entries,
       nextPrayerIndex,
@@ -403,7 +415,9 @@ export function buildPrayerPayload(
       accentColorHex:
         styleConfig.accentPreset === 'circadian' && typeof resolveCircadianWindow === 'function'
           ? resolveCircadianWindow(entries, nowMs).accentHex
-          : activePreset.accentHex,
+          : styleConfig.accentPreset === 'material_you' && typeof resolveMaterialYouAccent === 'function'
+            ? resolveMaterialYouAccent().accentHex
+            : activePreset.accentHex,
       bgColorHex: themeHex,
       fontScale: styleConfig.fontScale,
       showCity: styleConfig.showCity,
@@ -413,6 +427,18 @@ export function buildPrayerPayload(
       tickMode: styleConfig.tickMode ?? 'adaptive',
       fluidAnimations: typeof isFluidAnimationsEnabled === 'function' ? isFluidAnimationsEnabled() : true,
       todayCheckIns: typeof getTodayCheckInMap === 'function' ? getTodayCheckInMap() : undefined,
+      latitude,
+      longitude,
+      qiblaBearingDeg,
+      qiblaDistanceKm,
+      ramadanYear: ramadanSummary?.ramadanGregorianYear,
+      daysUntilRamadan: ramadanSummary?.daysUntilRamadan,
+      ramadanDay: ramadanSummary?.ramadanDay,
+      isRamadanNow: ramadanSummary?.isRamadan,
+      ramadanProgress: ramadanSummary?.ramadanProgress,
+      upcomingEidName: ramadanSummary?.nextEid?.name,
+      daysUntilEid: ramadanSummary?.nextEid?.daysRemaining,
+      eidProgress: ramadanSummary?.nextEid?.progress,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayload error:', err);
@@ -644,6 +670,15 @@ export async function buildPrayerPayloadChunked(
         }
       : getUnifiedWidgetHijri(now);
 
+    const qiblaBearingDeg =
+      typeof calculateQiblaBearing === 'function' ? Math.round(calculateQiblaBearing(latitude, longitude)) : undefined;
+    const qiblaDistanceKm =
+      typeof calculateDistanceToKaabaKm === 'function' ? Math.round(calculateDistanceToKaabaKm(latitude, longitude)) : undefined;
+    const ramadanSummary =
+      typeof computeRamadanWidgetSummary === 'function'
+        ? computeRamadanWidgetSummary(now, { suhoorTime: fajrItem?.startTimeFormatted, iftarTime: maghribItem?.startTimeFormatted })
+        : null;
+
     return {
       prayers: entries,
       nextPrayerIndex,
@@ -677,7 +712,9 @@ export async function buildPrayerPayloadChunked(
       accentColorHex:
         styleConfig.accentPreset === 'circadian' && typeof resolveCircadianWindow === 'function'
           ? resolveCircadianWindow(entries, nowMs).accentHex
-          : activePreset.accentHex,
+          : styleConfig.accentPreset === 'material_you' && typeof resolveMaterialYouAccent === 'function'
+            ? resolveMaterialYouAccent().accentHex
+            : activePreset.accentHex,
       bgColorHex: themeHex,
       fontScale: styleConfig.fontScale,
       showCity: styleConfig.showCity,
@@ -687,6 +724,18 @@ export async function buildPrayerPayloadChunked(
       tickMode: styleConfig.tickMode ?? 'adaptive',
       fluidAnimations: typeof isFluidAnimationsEnabled === 'function' ? isFluidAnimationsEnabled() : true,
       todayCheckIns: typeof getTodayCheckInMap === 'function' ? getTodayCheckInMap() : undefined,
+      latitude,
+      longitude,
+      qiblaBearingDeg,
+      qiblaDistanceKm,
+      ramadanYear: ramadanSummary?.ramadanGregorianYear,
+      daysUntilRamadan: ramadanSummary?.daysUntilRamadan,
+      ramadanDay: ramadanSummary?.ramadanDay,
+      isRamadanNow: ramadanSummary?.isRamadan,
+      ramadanProgress: ramadanSummary?.ramadanProgress,
+      upcomingEidName: ramadanSummary?.nextEid?.name,
+      daysUntilEid: ramadanSummary?.nextEid?.daysRemaining,
+      eidProgress: ramadanSummary?.nextEid?.progress,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayloadChunked error:', err);

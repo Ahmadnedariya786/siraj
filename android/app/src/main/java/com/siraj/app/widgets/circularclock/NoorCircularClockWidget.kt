@@ -98,7 +98,7 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 }
 
                 val now = System.currentTimeMillis()
-                val style = WidgetStyleHelper.parseConfig(context, payload, now)
+                val style = WidgetStyleHelper.parseConfig(context, payload, now, appWidgetId)
 
                 // ─── Resolve Live State from 7-Day Precomputed Schedule ───
                 var isSunriseMakruh = false

@@ -3350,7 +3350,8 @@ html[lang="ur"] [data-quran-arabic="true"],
   .siraj-upd-braid-slide,
   .siraj-upd-pulse-soft,
   .siraj-upd-block-wave,
-  .widget-crossfade-enter {
+  .widget-crossfade-enter,
+  .widget-names-crossfade-enter {
     animation: none !important;
     will-change: auto;
   }
@@ -3368,11 +3369,31 @@ html[lang="ur"] [data-quran-arabic="true"],
   }
 }
 
+@keyframes sirajNamesCrossfadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
 .widget-crossfade-enter {
   animation: sirajWidgetCrossfadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
   transform-origin: center center;
   backface-visibility: visible;
   will-change: opacity, transform;
+}
+
+.widget-names-crossfade-enter {
+  animation: sirajNamesCrossfadeIn 400ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: opacity;
+}
+
+html[data-animations="off"] .widget-names-crossfade-enter,
+.no-animations .widget-names-crossfade-enter {
+  animation: none !important;
+  will-change: auto;
 }
 
 

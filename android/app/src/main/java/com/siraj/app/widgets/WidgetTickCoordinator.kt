@@ -14,6 +14,7 @@ import android.util.Log
 import com.siraj.app.widgets.circularclock.NoorCircularClockWidget
 import com.siraj.app.widgets.compactstrip.NoorCompactStripWidget
 import com.siraj.app.widgets.nextprayer.NextPrayerWidget
+import com.siraj.app.widgets.qiblacompass.QiblaCompassWidget
 import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -38,6 +39,7 @@ object WidgetTickCoordinator {
     private val receiverRegistered = AtomicBoolean(false)
     private var pendingTickRunnable: Runnable? = null
     private var lastTickAtMs = 0L
+    private var lastQiblaTickAtMs = 0L
 
     @JvmStatic
     fun resolveIntervalMs(
@@ -204,6 +206,14 @@ object WidgetTickCoordinator {
                             NoorCompactStripWidget.updateWidget(context, mgr, it, partialOnly = true)
                         }
                     }
+                }
+            }
+            // Qibla Compass updates every 30s (battery-safe) when screen is on (60s when off)
+            val qiblaIds = mgr.getAppWidgetIds(ComponentName(context, QiblaCompassWidget::class.java))
+            if (qiblaIds != null && qiblaIds.isNotEmpty() && (now - lastQiblaTickAtMs) >= 30_000L) {
+                lastQiblaTickAtMs = now
+                qiblaIds.forEach {
+                    QiblaCompassWidget.updateWidget(context, mgr, it, partialOnly = true)
                 }
             }
         } catch (e: Exception) {

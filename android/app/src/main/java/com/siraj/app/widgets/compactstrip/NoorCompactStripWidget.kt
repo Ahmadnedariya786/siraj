@@ -122,7 +122,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 }
 
                 val now = System.currentTimeMillis()
-                val style = WidgetStyleHelper.parseConfig(context, payload, now)
+                val style = WidgetStyleHelper.parseConfig(context, payload, now, appWidgetId)
                 val options = try {
                     mgr.getAppWidgetOptions(appWidgetId)
                 } catch (e: Throwable) {

@@ -92,6 +92,26 @@ export interface PrayerPayload {
   tickMode?: 'premium_1s' | 'adaptive' | 'saver_1m';
   fluidAnimations?: boolean;
   todayCheckIns?: Record<string, boolean>;
+
+  // Widget Pass W2: Qibla Compass & Ramadan/Eid offline snapshot
+  latitude?: number;
+  longitude?: number;
+  qiblaBearingDeg?: number;
+  qiblaDistanceKm?: number;
+  ramadanYear?: number;
+  daysUntilRamadan?: number;
+  ramadanDay?: number;
+  isRamadanNow?: boolean;
+  ramadanProgress?: number;
+  upcomingEidName?: string;
+  daysUntilEid?: number;
+  eidProgress?: number;
+}
+
+export interface WidgetInstanceSummary {
+  widgetId: number;
+  widgetType: string;
+  hasCustomConfig?: boolean;
 }
 
 export interface AyahContent {

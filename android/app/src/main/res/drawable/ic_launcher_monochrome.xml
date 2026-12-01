@@ -1,3 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@mipmap/ic_launcher_foreground" />
+<!-- Simplified single-color crescent & 5-pointed star emblem for Android 12+ monochrome themed icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Crescent moon centered within 66dp adaptive safe zone (x: 24..74, y: 24..84) -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M58.5,27.5C43.8,27.5 32,39.4 32,54C32,68.6 43.8,80.5 58.5,80.5C64.2,80.5 69.5,78.7 73.8,75.6C67.9,76.8 61.5,75.1 56.8,70.7C49.6,64 49.3,52.7 56,45.5C60.2,41 66.3,39.2 72.1,40.4C68.1,32.7 63.7,27.5 58.5,27.5Z" />
+
+    <!-- Companion crisp star nested inside the crescent opening -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M69,47.5L71.1,52.3L76.3,52.8L72.4,56.2L73.6,61.3L69,58.6L64.4,61.3L65.6,56.2L61.7,52.8L66.9,52.3Z" />
+</vector>

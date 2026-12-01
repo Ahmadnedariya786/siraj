@@ -273,4 +273,127 @@ class WidgetBridge : Plugin() {
             call.reject("Failed: ${e.message}")
         }
     }
+
+    // ─────────────────────────────────────────────────────────
+    // 9) Per-Instance Config & Apply-to-All (Widget Pass W2)
+    // ─────────────────────────────────────────────────────────
+    @PluginMethod
+    fun getWidgetInstanceConfig(call: PluginCall) {
+        try {
+            val widgetId = call.getInt("widgetId") ?: -1
+            if (widgetId <= 0) {
+                call.reject("valid widgetId is required")
+                return
+            }
+            val cfg = WidgetPrefs.getInstanceConfig(getContext(), widgetId) ?: WidgetPrefs.getWidgetStyleConfig(getContext())
+            call.resolve(JSObject().put("configJson", cfg ?: ""))
+        } catch (e: Exception) {
+            Log.e(TAG, "getWidgetInstanceConfig error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun saveWidgetInstanceConfig(call: PluginCall) {
+        try {
+            val widgetId = call.getInt("widgetId") ?: -1
+            val widgetType = call.getString("widgetType") ?: "next_prayer"
+            val configJson = call.getString("configJson")
+            if (widgetId <= 0 || configJson.isNullOrBlank()) {
+                call.reject("widgetId and configJson are required")
+                return
+            }
+            val ctx = getContext()
+            WidgetPrefs.saveInstanceConfig(ctx, widgetId, widgetType, configJson)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(ctx)
+            }
+            call.resolve(JSObject().put("status", "ok"))
+        } catch (e: Exception) {
+            Log.e(TAG, "saveWidgetInstanceConfig error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun applyConfigToWidgetType(call: PluginCall) {
+        try {
+            val widgetType = call.getString("widgetType")
+            val configJson = call.getString("configJson")
+            if (widgetType.isNullOrBlank() || configJson.isNullOrBlank()) {
+                call.reject("widgetType and configJson are required")
+                return
+            }
+            val ctx = getContext()
+            val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+            val providerCls: Class<*> = when (widgetType.lowercase()) {
+                "circular_clock" -> com.siraj.app.widgets.circularclock.NoorCircularClockWidget::class.java
+                "compact_strip" -> com.siraj.app.widgets.compactstrip.NoorCompactStripWidget::class.java
+                "qibla_compass" -> com.siraj.app.widgets.qiblacompass.QiblaCompassWidget::class.java
+                "ramadan_countdown" -> com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget::class.java
+                "daily_names" -> com.siraj.app.widgets.dailynames.DailyNamesWidget::class.java
+                "daily_ayah" -> com.siraj.app.widgets.dailyayah.DailyAyahWidget::class.java
+                "daily_hadith" -> com.siraj.app.widgets.dailyhadith.DailyHadithWidget::class.java
+                "quran_progress" -> com.siraj.app.widgets.quranprogress.QuranProgressWidget::class.java
+                "tasbeeh" -> com.siraj.app.widgets.tasbeeh.TasbeehWidget::class.java
+                else -> com.siraj.app.widgets.nextprayer.NextPrayerWidget::class.java
+            }
+            val ids = mgr.getAppWidgetIds(android.content.ComponentName(ctx, providerCls)) ?: intArrayOf()
+            val updated = WidgetPrefs.applyConfigToWidgetIds(ctx, ids, widgetType, configJson)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(ctx)
+            }
+            call.resolve(JSObject().put("updatedCount", updated))
+        } catch (e: Exception) {
+            Log.e(TAG, "applyConfigToWidgetType error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun listWidgetInstances(call: PluginCall) {
+        try {
+            val ctx = getContext()
+            val mgr = android.appwidget.AppWidgetManager.getInstance(ctx)
+            val arr = org.json.JSONArray()
+            val customMap = WidgetPrefs.getAllInstanceRecordsJson(ctx)
+            val providers = listOf(
+                "next_prayer" to com.siraj.app.widgets.nextprayer.NextPrayerWidget::class.java,
+                "circular_clock" to com.siraj.app.widgets.circularclock.NoorCircularClockWidget::class.java,
+                "compact_strip" to com.siraj.app.widgets.compactstrip.NoorCompactStripWidget::class.java,
+                "qibla_compass" to com.siraj.app.widgets.qiblacompass.QiblaCompassWidget::class.java,
+                "ramadan_countdown" to com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget::class.java,
+                "daily_names" to com.siraj.app.widgets.dailynames.DailyNamesWidget::class.java,
+                "daily_ayah" to com.siraj.app.widgets.dailyayah.DailyAyahWidget::class.java,
+                "daily_hadith" to com.siraj.app.widgets.dailyhadith.DailyHadithWidget::class.java,
+                "quran_progress" to com.siraj.app.widgets.quranprogress.QuranProgressWidget::class.java,
+                "tasbeeh" to com.siraj.app.widgets.tasbeeh.TasbeehWidget::class.java
+            )
+            for ((typeKey, cls) in providers) {
+                val ids = mgr.getAppWidgetIds(android.content.ComponentName(ctx, cls)) ?: intArrayOf()
+                for (id in ids) {
+                    arr.put(JSONObject().apply {
+                        put("widgetId", id)
+                        put("widgetType", typeKey)
+                        put("hasCustomConfig", customMap.has(id.toString()))
+                    })
+                }
+            }
+            call.resolve(JSObject().put("instancesJson", arr.toString()))
+        } catch (e: Exception) {
+            Log.e(TAG, "listWidgetInstances error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    @PluginMethod
+    fun getMaterialYouAccentColor(call: PluginCall) {
+        try {
+            val (accentHex, _, _) = WidgetStyleHelper.resolveMaterialYouColors(getContext())
+            call.resolve(JSObject().put("accentHex", accentHex))
+        } catch (e: Exception) {
+            Log.e(TAG, "getMaterialYouAccentColor error", e)
+            call.resolve(JSObject().put("accentHex", "#E6C255"))
+        }
+    }
 }

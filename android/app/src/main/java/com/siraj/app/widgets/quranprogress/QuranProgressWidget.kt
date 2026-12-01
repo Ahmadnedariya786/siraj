@@ -40,7 +40,7 @@ class QuranProgressWidget : AppWidgetProvider() {
 
                 // ─── 1. Customizer Styles (Background & Colors) ───
                 val prayerPayload = WidgetPrefs.getPrayerPayload(context)
-                val style = WidgetStyleHelper.parseConfig(context, prayerPayload)
+                val style = WidgetStyleHelper.parseConfig(context, prayerPayload, System.currentTimeMillis(), appWidgetId)
                 val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,

@@ -145,7 +145,7 @@ class DailyAyahWidget : AppWidgetProvider() {
 
                 // ─── 1. Customizer Styles (Editorial Luxury Card) ───
                 val prayerPayload = WidgetPrefs.getPrayerPayload(context)
-                val style = WidgetStyleHelper.parseConfig(context, prayerPayload)
+                val style = WidgetStyleHelper.parseConfig(context, prayerPayload, System.currentTimeMillis(), appWidgetId)
                 val bgBitmap = WidgetStyleHelper.renderEditorialBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,

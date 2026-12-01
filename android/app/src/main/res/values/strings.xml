@@ -12,6 +12,9 @@
     <string name="widget_daily_hadith_label">Siraj • Daily Hadith</string>
     <string name="widget_quran_progress_label">Siraj • Quran Progress</string>
     <string name="widget_tasbeeh_label">Siraj • Tasbeeh</string>
+    <string name="widget_qibla_compass_label">Siraj • Qibla Compass</string>
+    <string name="widget_ramadan_countdown_label">Siraj • Ramadan Countdown</string>
+    <string name="widget_daily_names_label">Siraj • Daily Asma-ul-Husna</string>
 
     <!-- Widget descriptions (shown under label in picker) -->
     <string name="widget_next_prayer_desc">Live countdown to the next salah with progress ring.</string>
@@ -21,6 +24,9 @@
     <string name="widget_daily_hadith_desc">A hadith from the Sunnah every day with narrator and grade.</string>
     <string name="widget_quran_progress_desc">Track your daily Quran reading progress and streak.</string>
     <string name="widget_tasbeeh_desc">Tap anywhere to count your dhikr, with haptic feedback.</string>
+    <string name="widget_qibla_compass_desc">Live Qibla direction needle with alignment guidance (4×2).</string>
+    <string name="widget_ramadan_countdown_desc">Offline Ramadan, Suhoor/Iftar and upcoming Eid countdown (4×1).</string>
+    <string name="widget_daily_names_desc">Daily Asma-ul-Husna rotating at Fajr with meaning (2×2).</string>
 
     <!-- Empty states -->
     <string name="widget_empty_title">Siraj</string>

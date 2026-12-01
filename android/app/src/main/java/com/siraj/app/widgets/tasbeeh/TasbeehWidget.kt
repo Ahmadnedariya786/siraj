@@ -47,7 +47,7 @@ class TasbeehWidget : AppWidgetProvider() {
 
                 // ─── 1. Customizer Styles (Background & High-DPI Ring) ───
                 val prayerPayload = WidgetPrefs.getPrayerPayload(context)
-                val style = WidgetStyleHelper.parseConfig(context, prayerPayload)
+                val style = WidgetStyleHelper.parseConfig(context, prayerPayload, System.currentTimeMillis(), appWidgetId)
                 val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,

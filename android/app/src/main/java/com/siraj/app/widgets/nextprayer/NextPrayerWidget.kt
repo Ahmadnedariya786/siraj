@@ -103,7 +103,7 @@ class NextPrayerWidget : AppWidgetProvider() {
                 }
 
                 val now = System.currentTimeMillis()
-                val style = WidgetStyleHelper.parseConfig(context, payload, now)
+                val style = WidgetStyleHelper.parseConfig(context, payload, now, appWidgetId)
 
                 // ─── 1. Luxury Rounded Surface Bitmap ───
                 if (!partialOnly) {

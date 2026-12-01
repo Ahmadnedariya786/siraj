@@ -260,6 +260,46 @@
                        android:resource="@xml/widget_tasbeeh_info" />
         </receiver>
 
+        <!-- Qibla Compass Widget (4×2) -->
+        <receiver android:name=".widgets.qiblacompass.QiblaCompassWidget" android:exported="true"
+                  android:label="@string/widget_qibla_compass_label"
+                  android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.siraj.app.WIDGET_REFRESH" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                       android:resource="@xml/widget_qibla_compass_info" />
+        </receiver>
+
+        <!-- Ramadan Countdown Widget (4×1) -->
+        <receiver android:name=".widgets.ramadancountdown.RamadanCountdownWidget" android:exported="true"
+                  android:label="@string/widget_ramadan_countdown_label"
+                  android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.siraj.app.WIDGET_REFRESH" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                       android:resource="@xml/widget_ramadan_countdown_info" />
+        </receiver>
+
+        <!-- Daily Asma-ul-Husna Widget (2×2) -->
+        <receiver android:name=".widgets.dailynames.DailyNamesWidget" android:exported="true"
+                  android:label="@string/widget_daily_names_label"
+                  android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.siraj.app.WIDGET_REFRESH" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                       android:resource="@xml/widget_daily_names_info" />
+        </receiver>
+
         <!-- Widget Configuration Activity -->
         <activity
             android:name=".widgets.WidgetConfigureActivity"

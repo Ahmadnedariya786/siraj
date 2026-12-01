@@ -142,7 +142,19 @@ data class PrayerPayload(
     val hijriScript: String = "arabic",
     val tickMode: String = "adaptive",
     val fluidAnimations: Boolean = true,
-    val todayCheckIns: Map<String, Boolean> = emptyMap()
+    val todayCheckIns: Map<String, Boolean> = emptyMap(),
+    val latitude: Double = 24.034072,
+    val longitude: Double = 72.401621,
+    val qiblaBearingDeg: Int = 272,
+    val qiblaDistanceKm: Int = 3450,
+    val ramadanYear: Int = 2027,
+    val daysUntilRamadan: Int = 142,
+    val ramadanDay: Int = 0,
+    val isRamadanNow: Boolean = false,
+    val ramadanProgress: Float = 0.6f,
+    val upcomingEidName: String = "",
+    val daysUntilEid: Int = -1,
+    val eidProgress: Float = 0f
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("prayers", JSONArray().also { arr ->
@@ -191,6 +203,18 @@ data class PrayerPayload(
                 todayCheckIns.forEach { (k, v) -> put(k, v) }
             })
         }
+        put("latitude", latitude)
+        put("longitude", longitude)
+        put("qiblaBearingDeg", qiblaBearingDeg)
+        put("qiblaDistanceKm", qiblaDistanceKm)
+        put("ramadanYear", ramadanYear)
+        put("daysUntilRamadan", daysUntilRamadan)
+        put("ramadanDay", ramadanDay)
+        put("isRamadanNow", isRamadanNow)
+        put("ramadanProgress", ramadanProgress.toDouble())
+        put("upcomingEidName", upcomingEidName)
+        put("daysUntilEid", daysUntilEid)
+        put("eidProgress", eidProgress.toDouble())
     }
 
     companion object {
@@ -288,7 +312,19 @@ data class PrayerPayload(
                         val map = mutableMapOf<String, Boolean>()
                         obj.keys().forEach { k -> map[k] = obj.optBoolean(k, false) }
                         map
-                    } ?: emptyMap()
+                    } ?: emptyMap(),
+                    latitude = o.optDouble("latitude", 24.034072),
+                    longitude = o.optDouble("longitude", 72.401621),
+                    qiblaBearingDeg = o.optInt("qiblaBearingDeg", 272),
+                    qiblaDistanceKm = o.optInt("qiblaDistanceKm", 3450),
+                    ramadanYear = o.optInt("ramadanYear", 2027),
+                    daysUntilRamadan = o.optInt("daysUntilRamadan", -1),
+                    ramadanDay = o.optInt("ramadanDay", 0),
+                    isRamadanNow = o.optBoolean("isRamadanNow", false),
+                    ramadanProgress = o.optDouble("ramadanProgress", 0.6).toFloat(),
+                    upcomingEidName = o.optString("upcomingEidName", ""),
+                    daysUntilEid = o.optInt("daysUntilEid", -1),
+                    eidProgress = o.optDouble("eidProgress", 0.0).toFloat()
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse PrayerPayload", e)

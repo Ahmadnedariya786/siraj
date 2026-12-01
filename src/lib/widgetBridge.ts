@@ -58,6 +58,11 @@ interface NativeWidgetBridge {
     updatesLastHour: number;
     screenOffUpdatesLastHour: number;
   }>;
+  getWidgetInstanceConfig?(opts: { widgetId: number }): Promise<{ configJson: string }>;
+  saveWidgetInstanceConfig?(opts: { widgetId: number; widgetType: string; configJson: string }): Promise<{ status: string }>;
+  applyConfigToWidgetType?(opts: { widgetType: string; configJson: string }): Promise<{ updatedCount: number }>;
+  listWidgetInstances?(): Promise<{ instancesJson: string }>;
+  getMaterialYouAccentColor?(): Promise<{ accentHex: string }>;
 }
 
 let nativePluginInstance: NativeWidgetBridge | null = null;
@@ -283,6 +288,82 @@ export async function getWidgetTickStats(): Promise<NativeWidgetTickStats | null
     return await plugin.getWidgetTickStats();
   } catch (err) {
     console.debug('[WidgetBridge] getWidgetTickStats skipped:', err);
+    return null;
+  }
+}
+
+export async function getWidgetInstanceConfig(widgetId: number): Promise<string | null> {
+  if (!Capacitor.isNativePlatform() || !Number.isFinite(widgetId) || widgetId <= 0) return null;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.getWidgetInstanceConfig !== 'function') return null;
+    const res = await plugin.getWidgetInstanceConfig({ widgetId });
+    return res?.configJson ?? null;
+  } catch (err) {
+    console.debug('[WidgetBridge] getWidgetInstanceConfig skipped:', err);
+    return null;
+  }
+}
+
+export async function saveWidgetInstanceConfig(
+  widgetId: number,
+  widgetType: string,
+  configJson: string
+): Promise<boolean> {
+  if (!Capacitor.isNativePlatform() || !Number.isFinite(widgetId) || widgetId <= 0) return false;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.saveWidgetInstanceConfig !== 'function') return false;
+    await plugin.saveWidgetInstanceConfig({ widgetId, widgetType, configJson });
+    return true;
+  } catch (err) {
+    console.debug('[WidgetBridge] saveWidgetInstanceConfig skipped:', err);
+    return false;
+  }
+}
+
+export async function applyConfigToWidgetTypeNative(
+  widgetType: string,
+  configJson: string
+): Promise<number> {
+  if (!Capacitor.isNativePlatform()) return 0;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.applyConfigToWidgetType !== 'function') return 0;
+    const res = await plugin.applyConfigToWidgetType({ widgetType, configJson });
+    return typeof res?.updatedCount === 'number' ? res.updatedCount : 0;
+  } catch (err) {
+    console.debug('[WidgetBridge] applyConfigToWidgetType skipped:', err);
+    return 0;
+  }
+}
+
+export async function listNativeWidgetInstances(): Promise<
+  Array<{ widgetId: number; widgetType: string; hasCustomConfig?: boolean }>
+> {
+  if (!Capacitor.isNativePlatform()) return [];
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.listWidgetInstances !== 'function') return [];
+    const res = await plugin.listWidgetInstances();
+    if (!res?.instancesJson) return [];
+    const parsed = JSON.parse(res.instancesJson);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.debug('[WidgetBridge] listWidgetInstances skipped:', err);
+    return [];
+  }
+}
+
+export async function getNativeMaterialYouAccent(): Promise<string | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.getMaterialYouAccentColor !== 'function') return null;
+    const res = await plugin.getMaterialYouAccentColor();
+    return res?.accentHex ?? null;
+  } catch (err) {
+    console.debug('[WidgetBridge] getMaterialYouAccentColor skipped:', err);
     return null;
   }
 }

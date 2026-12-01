@@ -54,6 +54,43 @@ object WidgetDeeplink {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    fun toConfigureInstanceIntent(context: Context, widgetId: Int, widgetType: String): Intent {
+        val encodedType = Uri.encode(widgetType)
+        val route = "$WIDGET_SETTINGS_ROUTE?instanceId=$widgetId&widgetType=$encodedType"
+        return Intent(Intent.ACTION_VIEW).apply {
+            data = Uri.parse("$SCHEME://$ROUTE_HOST$route")
+            setClassName(context.packageName, "com.siraj.app.MainActivity")
+            putExtra(EXTRA_TARGET_ROUTE, route)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+    }
+
+    fun toRoutePendingIntent(context: Context, route: String, requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            requestCode,
+            Intent(Intent.ACTION_VIEW).apply {
+                data = Uri.parse("$SCHEME://$ROUTE_HOST$route")
+                setClassName(context.packageName, "com.siraj.app.MainActivity")
+                putExtra(EXTRA_TARGET_ROUTE, route)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    fun toQiblaPendingIntent(context: Context, requestCode: Int): PendingIntent =
+        toRoutePendingIntent(context, "/qibla", requestCode)
+
+    fun toRamadanPendingIntent(context: Context, requestCode: Int): PendingIntent =
+        toRoutePendingIntent(context, "/ramadan", requestCode)
+
+    fun toNamesPendingIntent(context: Context, requestCode: Int): PendingIntent =
+        toRoutePendingIntent(context, "/names-of-allah", requestCode)
+
     fun buildPrayers(focus: String = "next"): Uri =
         Uri.Builder()
             .scheme(SCHEME)

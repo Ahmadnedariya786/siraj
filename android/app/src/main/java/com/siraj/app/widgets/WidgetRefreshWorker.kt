@@ -23,13 +23,16 @@ import com.siraj.app.widgets.circularclock.NoorCircularClockWidget
 import com.siraj.app.widgets.compactstrip.NoorCompactStripWidget
 import com.siraj.app.widgets.dailyayah.DailyAyahWidget
 import com.siraj.app.widgets.dailyhadith.DailyHadithWidget
+import com.siraj.app.widgets.dailynames.DailyNamesWidget
 import com.siraj.app.widgets.nextprayer.NextPrayerWidget
+import com.siraj.app.widgets.qiblacompass.QiblaCompassWidget
 import com.siraj.app.widgets.quranprogress.QuranProgressWidget
+import com.siraj.app.widgets.ramadancountdown.RamadanCountdownWidget
 import com.siraj.app.widgets.tasbeeh.TasbeehWidget
 import java.util.concurrent.TimeUnit
 
 /**
- * Single WorkManager worker that refreshes all 7 widgets.
+ * Single WorkManager worker that refreshes all 10 widgets.
  *
  * Runs:
  *  - Periodic (every 30 minutes) via [enqueuePeriodic]
@@ -54,6 +57,9 @@ class WidgetRefreshWorker(
             NextPrayerWidget(),
             NoorCircularClockWidget(),
             NoorCompactStripWidget(),
+            QiblaCompassWidget(),
+            RamadanCountdownWidget(),
+            DailyNamesWidget(),
             DailyAyahWidget(),
             DailyHadithWidget(),
             QuranProgressWidget(),
