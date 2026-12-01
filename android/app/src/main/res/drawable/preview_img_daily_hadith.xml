@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#05070B"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:pathData="M18,2 L302,2 A16,16 0 0,1 318,18 L318,142 A16,16 0 0,1 302,158 L18,158 A16,16 0 0,1 2,142 L2,18 A16,16 0 0,1 18,2 Z" />
+    <!-- Header: Brand + DAILY HADITH + Bukhari Source Chip -->
+    <path android:fillColor="#D4AF37" android:pathData="M18,16 h104 a3,3 0 0,1 0,6 h-104 a3,3 0 0,1 0,-6 z" />
+    <path android:fillColor="#1A2232" android:strokeColor="#59D4AF37" android:strokeWidth="0.9" android:pathData="M214,13 h88 a9,9 0 0,1 0,18 h-88 a9,9 0 0,1 0,-18 z" />
+    <path android:fillColor="#D4AF37" android:pathData="M228,19 h60 a2.5,2.5 0 0,1 0,5 h-60 a2.5,2.5 0 0,1 0,-5 z" />
+    <!-- Hero Arabic Hadith Strip -->
+    <path android:fillColor="#FDFBF7" android:pathData="M88,58 h212 a6,6 0 0,1 0,12 h-212 a6,6 0 0,1 0,-12 z" />
+    <!-- Hairline Divider -->
+    <path android:strokeColor="#40D4AF37" android:strokeWidth="1" android:pathData="M20,96 L300,96" />
+    <!-- One-line English Snippet + Narrator -->
+    <path android:fillColor="#E2E8F0" android:pathData="M20,112 h268 a3,3 0 0,1 0,6 h-268 a3,3 0 0,1 0,-6 z" />
+    <path android:fillColor="#94A3B8" android:pathData="M20,126 h144 a2.5,2.5 0 0,1 0,5 h-144 a2.5,2.5 0 0,1 0,-5 z" />
+</vector>

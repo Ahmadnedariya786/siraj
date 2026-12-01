@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="160dp"
+    android:viewportWidth="160"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#05070B"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:pathData="M18,2 L142,2 A16,16 0 0,1 158,18 L158,142 A16,16 0 0,1 142,158 L18,158 A16,16 0 0,1 2,142 L2,18 A16,16 0 0,1 18,2 Z" />
+    <!-- Top Dhikr Pill -->
+    <path android:fillColor="#1A2232" android:strokeColor="#59D4AF37" android:strokeWidth="0.9" android:pathData="M34,12 h92 a8,8 0 0,1 0,16 h-92 a8,8 0 0,1 0,-16 z" />
+    <path android:fillColor="#D4AF37" android:pathData="M50,18 h60 a2,2 0 0,1 0,4 h-60 a2,2 0 0,1 0,-4 z" />
+    <!-- Center Tasbeeh Ring (12/33 ~ 36%) -->
+    <path android:fillColor="#00000000" android:strokeColor="#33D4AF37" android:strokeWidth="6" android:pathData="M80,38 A42,42 0 1,1 79.9,38 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#D4AF37" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M80,38 A42,42 0 0,1 112,107" />
+    <!-- Center Counter Block (12 / 33) + (+1) Pill -->
+    <path android:fillColor="#FFFFFF" android:pathData="M62,56 h36 a4,4 0 0,1 0,16 h-36 a4,4 0 0,1 0,-16 z" />
+    <path android:fillColor="#94A3B8" android:pathData="M68,76 h24 a2,2 0 0,1 0,4 h-24 a2,2 0 0,1 0,-4 z" />
+    <path android:fillColor="#D4AF37" android:pathData="M62,88 h36 a7,7 0 0,1 0,14 h-36 a7,7 0 0,1 0,-14 z" />
+    <path android:fillColor="#0B0E14" android:pathData="M78,91 v8 M74,95 h8" />
+    <!-- Bottom Total Today bar -->
+    <path android:fillColor="#CBD5E1" android:pathData="M42,138 h76 a2.5,2.5 0 0,1 0,5 h-76 a2.5,2.5 0 0,1 0,-5 z" />
+</vector>

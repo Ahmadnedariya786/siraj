@@ -743,6 +743,13 @@ object WidgetStyleHelper {
                 else -> Color.parseColor("#FFE6C255")
             }
         }
+        if (preset.equals("material_you", ignoreCase = true) && context != null) {
+            return try {
+                Color.parseColor(resolveMaterialYouColors(context).first)
+            } catch (_: Throwable) {
+                Color.parseColor("#FFE6C255")
+            }
+        }
         return when (preset.lowercase()) {
             "white", "pure-white" -> Color.parseColor("#FFFFFFFF")
             "parchment", "warm-parchment" -> Color.parseColor("#FFE6C280")
@@ -776,6 +783,44 @@ object WidgetStyleHelper {
             "rose", "velvet-rose" -> com.siraj.app.R.drawable.widget_strip_pill_accent_rose
             else -> com.siraj.app.R.drawable.widget_strip_pill_accent_ivory
         }
+    }
+
+    /**
+     * Renders a dynamic rounded pill bitmap tinted with the active swatch accent color
+     * (including Material You / Rose / Circadian / Ivory), eliminating static hardcoded fills.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun renderStripCellPillBitmap(
+        accentHex: String,
+        fillAlpha: Int = 56,
+        strokeAlpha: Int = 148
+    ): Bitmap {
+        val w = 144
+        val h = 112
+        val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val parsed = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#E6C255") }
+        val r = Color.red(parsed)
+        val g = Color.green(parsed)
+        val b = Color.blue(parsed)
+        val radius = 24f
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(fillAlpha.coerceIn(0, 255), r, g, b)
+        }
+        canvas.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), radius, radius, fillPaint)
+
+        if (strokeAlpha > 0) {
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 2.5f
+                color = Color.argb(strokeAlpha.coerceIn(0, 255), r, g, b)
+            }
+            canvas.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), radius, radius, strokePaint)
+        }
+        return bitmap
     }
 
     /**

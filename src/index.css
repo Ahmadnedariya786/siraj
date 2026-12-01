@@ -970,16 +970,27 @@
     -webkit-tap-highlight-color: transparent !important;
   }
 
-  /* Item 1: Instant Page/Tab Transition (Zero Blank Screen Flash) */
+  /* Route Fade-Through-Scrim Transition (80ms fade to scrim, then new route fades in; zero double-text ghost) */
   .page-transition-wrapper {
     width: 100%;
     min-height: 100%;
     background-color: var(--bg-base);
   }
 
-  @keyframes pageEnterInstant {
+  @keyframes sirajRouteScrimOut {
     from {
-      opacity: 0.94;
+      opacity: 1;
+      transform: translateZ(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateZ(0);
+    }
+  }
+
+  @keyframes sirajRouteScrimIn {
+    from {
+      opacity: 0;
       transform: translateZ(0);
     }
     to {
@@ -988,9 +999,34 @@
     }
   }
 
-  .animate-page-enter {
-    animation: pageEnterInstant 80ms ease-out forwards;
+  .animate-route-scrim-out {
+    animation: sirajRouteScrimOut 80ms cubic-bezier(0.4, 0, 1, 1) both;
     will-change: opacity;
+  }
+
+  .animate-route-scrim-in,
+  .animate-page-enter {
+    animation: sirajRouteScrimIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: opacity;
+  }
+
+  html[data-animations="off"] .animate-route-scrim-out,
+  html[data-animations="off"] .animate-route-scrim-in,
+  html[data-animations="off"] .animate-page-enter,
+  .no-animations .animate-route-scrim-out,
+  .no-animations .animate-route-scrim-in,
+  .no-animations .animate-page-enter {
+    animation: none !important;
+    opacity: 1 !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .animate-route-scrim-out,
+    .animate-route-scrim-in,
+    .animate-page-enter {
+      animation: none !important;
+      opacity: 1 !important;
+    }
   }
 
   /* Toast Viewport 360px Mobile Containment (Centered below header) */

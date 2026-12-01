@@ -145,8 +145,11 @@ class RamadanCountdownWidget : AppWidgetProvider() {
                 val textCol = Color.parseColor(style.textHex)
                 val subCol = Color.parseColor(style.subHex)
 
-                val fajrStr = payload?.prayers?.firstOrNull { it.name.contains("fajr", true) }?.formattedTime ?: "05:10"
-                val maghribStr = payload?.prayers?.firstOrNull { it.name.contains("maghrib", true) }?.formattedTime ?: "18:15"
+                val rawFajr = payload?.prayers?.firstOrNull { it.name.contains("fajr", true) }?.formattedTime ?: "05:46"
+                val rawMaghrib = payload?.prayers?.firstOrNull { it.name.contains("maghrib", true) }?.formattedTime ?: "05:55"
+                val stripAmPm = Regex("\\s*(AM|PM)", RegexOption.IGNORE_CASE)
+                val fajrStr = rawFajr.replace(stripAmPm, "").trim()
+                val maghribStr = rawMaghrib.replace(stripAmPm, "").trim()
 
                 if (state.isRamadan) {
                     views.setTextViewText(R.id.widget_ramadan_arc_label, "${state.ramadanDay}/30")
@@ -161,7 +164,7 @@ class RamadanCountdownWidget : AppWidgetProvider() {
                     )
                     views.setTextViewText(
                         R.id.widget_ramadan_subline,
-                        "Suhoor $fajrStr • Iftar $maghribStr • Offline Hijri"
+                        "Suhoor $fajrStr • Iftar $maghribStr"
                     )
                 }
 

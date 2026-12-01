@@ -17,6 +17,7 @@ export interface RamadanWidgetSummary {
   ramadanDay: number; // 1..30 when in Ramadan, else 0
   ramadanHijriYear: number;
   ramadanGregorianYear: number;
+  ramadanStartMonthYear: string; // e.g. "February 2027"
   daysUntilRamadan: number;
   ramadanProgress: number; // 0..1 year progress or day/30 during Ramadan
   headline: string; // e.g. "Ramadan 2027 • 142 days" or "Ramadan Day 12/30"
@@ -27,6 +28,10 @@ export interface RamadanWidgetSummary {
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+export function stripTimeMeridiem(raw: string): string {
+  return raw.replace(/\s*(?:AM|PM|am|pm)\b/g, '').trim();
+}
 
 function stripToNoon(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
@@ -65,6 +70,12 @@ export function computeRamadanWidgetSummary(
   const ramadanGregorianYear = isRamadan
     ? nowDate.getFullYear()
     : nextRamadanStart?.gregorianDate.getFullYear() ?? nowDate.getFullYear();
+
+  const startRefDate = isRamadan ? nowDate : (nextRamadanStart?.gregorianDate ?? nowDate);
+  const ramadanStartMonthYear = startRefDate.toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+  });
 
   const ramadanProgress = isRamadan
     ? Math.max(0.03, Math.min(1, ramadanDay / 30))
@@ -135,11 +146,12 @@ export function computeRamadanWidgetSummary(
     ramadanDay,
     ramadanHijriYear: targetRamadanYear,
     ramadanGregorianYear,
+    ramadanStartMonthYear,
     daysUntilRamadan,
     ramadanProgress,
     headline,
-    suhoorTime: options?.suhoorTime || '04:55',
-    iftarTime: options?.iftarTime || '18:22',
+    suhoorTime: stripTimeMeridiem(options?.suhoorTime || '05:46'),
+    iftarTime: stripTimeMeridiem(options?.iftarTime || '05:55'),
     upcomingEids,
     nextEid: upcomingEids[0] ?? null,
   };

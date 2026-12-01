@@ -15,6 +15,9 @@ import { IslamicRamadanAPI } from "@/lib/islamic-fasting-api";
 import { useIslamicCalendar } from "@/hooks/useIslamicCalendar";
 import { RamadanNotifications } from "@/lib/ramadan-notifications";
 import { useLanguage } from "@/contexts/LanguageContext-new";
+import { convertGregorianToHijri, getStoredHijriOffset } from "@/lib/hijri-date";
+import { computeRamadanWidgetSummary } from "@/lib/widget-ramadan";
+import { calculatePrayerTimes } from "@/lib/prayer-calculator";
 
 const RAMADAN_STORAGE = 'ramadan-data';
 
@@ -129,22 +132,69 @@ const NextEventCountdownCard = memo(function NextEventCountdownCard({
   );
 });
 
+function formatSyncPrayerClock(date: Date): string {
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+function subtractMinutes(date: Date, minutes: number): Date {
+  return new Date(date.getTime() - minutes * 60_000);
+}
+
+function getSyncLocalHijriFormatted(): string {
+  const unified = convertGregorianToHijri(new Date(), getStoredHijriOffset());
+  return unified?.formattedHijri || '';
+}
+
 export default function RamadanMode() {
   const { t } = useLanguage();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const [suhoorTime, setSuhoorTime] = useState<string>("");
-  const [iftarTime, setIftarTime] = useState<string>("");
-  const [loadingTimes, setLoadingTimes] = useState(true);
-  const [apiSource, setApiSource] = useState<'islamic' | 'aladhan' | 'fallback'>('islamic');
-  const [fastingDuration, setFastingDuration] = useState<string>("");
-  const [hijriDate, setHijriDate] = useState<string>("");
+  const location = useLocationState();
+  const syncRamadanSummary = useMemo(
+    () => computeRamadanWidgetSummary(new Date(), { hijriOffset: getStoredHijriOffset() }),
+    []
+  );
+  const initialOfflineTimes = useMemo(() => {
+    try {
+      const times = calculatePrayerTimes(location.latitude, location.longitude, new Date());
+      const suhoor = subtractMinutes(times.fajr, 10);
+      const iftar = times.sunset || times.maghrib;
+      const diffMs = Math.max(0, iftar.getTime() - suhoor.getTime());
+      const hrs = Math.floor(diffMs / 3_600_000);
+      const mins = Math.floor((diffMs % 3_600_000) / 60_000);
+      return {
+        suhoor: formatSyncPrayerClock(suhoor),
+        iftar: formatSyncPrayerClock(iftar),
+        duration: `${hrs}h ${mins}m`,
+      };
+    } catch {
+      return { suhoor: '05:46 AM', iftar: '05:55 PM', duration: '12h 09m' };
+    }
+  }, [location.latitude, location.longitude]);
+
+  const [suhoorTime, setSuhoorTime] = useState<string>(initialOfflineTimes.suhoor);
+  const [iftarTime, setIftarTime] = useState<string>(initialOfflineTimes.iftar);
+  const [loadingTimes, setLoadingTimes] = useState(false);
+  const [apiSource, setApiSource] = useState<'islamic' | 'aladhan' | 'fallback'>('fallback');
+  const [fastingDuration, setFastingDuration] = useState<string>(initialOfflineTimes.duration);
+  const [hijriDate, setHijriDate] = useState<string>(() => getSyncLocalHijriFormatted());
   const [dailyDua, setDailyDua] = useState<{ title: string; arabic: string; translation: string; transliteration: string; reference: string } | null>(null);
   const [dailyHadith, setDailyHadith] = useState<{ arabic: string; english: string; source: string; grade: string } | null>(null);
-  const [ramadanYear, setRamadanYear] = useState<number>(1447);
-  
-  // Use Islamic calendar hook for accurate Ramadan detection
-  const { isRamadan, ramadanDay, daysUntilRamadan, isLoading: islamicLoading, error: islamicError, islamicInfo } = useIslamicCalendar();
+  const [ramadanYear, setRamadanYear] = useState<number>(() => syncRamadanSummary.ramadanHijriYear);
+
+  // Use Islamic calendar hook alongside synchronous local Hijri baseline
+  const { isRamadan, ramadanDay, error: islamicError } = useIslamicCalendar();
+  const effectiveIsRamadan = syncRamadanSummary.isRamadan || isRamadan;
+  const effectiveRamadanDay = syncRamadanSummary.isRamadan ? syncRamadanSummary.ramadanDay : ramadanDay;
+  const effectiveDaysUntilRamadan = syncRamadanSummary.isRamadan
+    ? 0
+    : syncRamadanSummary.daysUntilRamadan;
+  const nextRamadanHijriYear = Math.max(ramadanYear, syncRamadanSummary.ramadanHijriYear);
+  const effectiveHijriDate = hijriDate || getSyncLocalHijriFormatted();
   
   const [data, setData] = useState<RamadanData>({
     fastingDays: [],
@@ -160,9 +210,6 @@ export default function RamadanMode() {
   const [currentDay, setCurrentDay] = useState(1);
   const [todayFasted, setTodayFasted] = useState(false);
 
-  // Global location state
-  const location = useLocationState();
-
   useEffect(() => {
     // Load saved data
     const saved = localStorage.getItem(RAMADAN_STORAGE);
@@ -170,65 +217,22 @@ export default function RamadanMode() {
       const parsed = JSON.parse(saved) as RamadanData;
       setData(parsed);
 
-      // Update current Ramadan day from hook
-      if (isRamadan && ramadanDay > 0) {
-        setCurrentDay(ramadanDay);
+      // Update current Ramadan day only from 1 Ramadan onward
+      if (effectiveIsRamadan && effectiveRamadanDay > 0) {
+        setCurrentDay(effectiveRamadanDay);
       }
 
       // Check if today is fasted
       setTodayFasted(parsed.fastingDays.includes(new Date().toDateString()));
     }
 
-    // Load dynamic prayer times
+    // Background API refresh for Suhoor/Iftar
     loadRamadanTimes();
   }, []);
 
   const loadRamadanTimes = async () => {
-    setLoadingTimes(true);
     try {
-      // Try Islamic Ramadan API first
-      try {
-        const ramadanData = await IslamicRamadanAPI.getTodaysRamadanTimes(
-          location.latitude,
-          location.longitude,
-          3 // Muslim World League method
-        );
-
-        if (ramadanData.fastingTime && ramadanData.fullData.status === 'success') {
-          const todayFasting = ramadanData.fastingTime;
-          setSuhoorTime(todayFasting.time.sahur);
-          setIftarTime(todayFasting.time.iftar);
-          setFastingDuration(todayFasting.time.duration);
-          setHijriDate(todayFasting.hijri_readable);
-          setRamadanYear(ramadanData.fullData.ramadan_year);
-          setApiSource('islamic');
-
-          // Set daily dua and hadith if available
-          if (ramadanData.fullData.resource) {
-            setDailyDua(ramadanData.fullData.resource.dua);
-            setDailyHadith(ramadanData.fullData.resource.hadith);
-          }
-
-          // Schedule Ramadan notifications if it's Ramadan
-          if (isRamadan && ramadanDay > 0) {
-            const ramadanNotifications = RamadanNotifications.getInstance();
-            await ramadanNotifications.scheduleDailyRamadanNotifications(
-              todayFasting.time.sahur,
-              todayFasting.time.iftar,
-              "22:00", // Default Isha time
-              location.locationName,
-              ramadanDay,
-              data.waterRemindersEnabled
-            );
-          }
-          return;
-        }
-      } catch (islamicError) {
-        console.warn('Islamic Ramadan API failed, falling back to Aladhan API:', islamicError);
-      }
-
-      // Fallback to Aladhan API
-      setApiSource('aladhan');
+      // Refresh Suhoor/Iftar from Aladhan API (precaution: Suhoor = Fajr -10m, Iftar = sunset base)
       const hasValidCache = AladhanAPI.isCachedDataValid();
 
       if (!hasValidCache) {
@@ -243,44 +247,52 @@ export default function RamadanMode() {
 
       const result = await AladhanAPI.getTodaysPrayerTimes(location.latitude, location.longitude, 3);
       const timings = result.timings;
+      const fajrDate = parseTimeToDate(formatTime(timings.Fajr));
+      const suhoorPrecaution = timings.Imsak
+        ? formatTime(timings.Imsak)
+        : formatTimeFromDate(subtractMinutes(fajrDate, 10));
+      const iftarSunset = formatTime(timings.Sunset || timings.Maghrib);
 
-      setSuhoorTime(formatTime(timings.Imsak || timings.Fajr));
-      setIftarTime(formatTime(timings.Maghrib));
-      setFastingDuration(calculateDuration(timings.Imsak || timings.Fajr, timings.Maghrib));
-      const hijri = islamicInfo?.currentDate?.hijri;
-      setHijriDate(
-        hijri ? `${hijri.day} ${hijri.month.en} ${hijri.year}` : "Calculating..."
-      );
-      setDailyDua(null);
-      setDailyHadith(null);
+      setSuhoorTime(suhoorPrecaution);
+      setIftarTime(iftarSunset);
+      setFastingDuration(calculateDuration(suhoorPrecaution, iftarSunset));
+      setApiSource('aladhan');
+      setRamadanYear(syncRamadanSummary.ramadanHijriYear);
+
+      // Optional Islamic API enrichment for dua/hadith only
+      try {
+        const ramadanData = await IslamicRamadanAPI.getTodaysRamadanTimes(
+          location.latitude,
+          location.longitude,
+          3
+        );
+        if (ramadanData.fullData.status === 'success' && ramadanData.fullData.resource) {
+          setDailyDua(ramadanData.fullData.resource.dua);
+          setDailyHadith(ramadanData.fullData.resource.hadith);
+        }
+      } catch (islamicErr) {
+        console.warn('Islamic Ramadan resource enrich skipped:', islamicErr);
+      }
 
       // Schedule Ramadan notifications if it's Ramadan
-      if (isRamadan && ramadanDay > 0) {
+      if (effectiveIsRamadan && effectiveRamadanDay > 0) {
         const ramadanNotifications = RamadanNotifications.getInstance();
         await ramadanNotifications.scheduleDailyRamadanNotifications(
           timings.Fajr,
           timings.Maghrib,
           timings.Isha,
           location.locationName,
-          ramadanDay,
+          effectiveRamadanDay,
           data.waterRemindersEnabled
         );
       }
-
     } catch (error) {
-      console.error('All APIs failed, using offline calculation:', error);
+      console.error('Aladhan refresh failed, keeping offline Fajr -10m calculation:', error);
       setApiSource('fallback');
-      
-      // Ultimate fallback to offline calculation
-      const { calculatePrayerTimes } = await import('@/lib/prayer-calculator');
-      const times = calculatePrayerTimes(location.latitude, location.longitude, new Date());
-
-      setSuhoorTime(formatTimeFromDate(times.fajr));
-      setIftarTime(formatTimeFromDate(times.maghrib));
-      setFastingDuration(calculateDurationFromDates(times.fajr, times.maghrib));
-      setHijriDate("Offline Mode");
-      setDailyDua(null);
-      setDailyHadith(null);
+      setSuhoorTime(initialOfflineTimes.suhoor);
+      setIftarTime(initialOfflineTimes.iftar);
+      setFastingDuration(initialOfflineTimes.duration);
+      setHijriDate(getSyncLocalHijriFormatted());
     } finally {
       setLoadingTimes(false);
     }
@@ -318,7 +330,7 @@ export default function RamadanMode() {
       
       return `${hours}h ${minutes}m`;
     } catch {
-      return "Calculating...";
+      return initialOfflineTimes.duration;
     }
   };
 
@@ -333,7 +345,7 @@ export default function RamadanMode() {
       
       return `${hours}h ${minutes}m`;
     } catch {
-      return "Calculating...";
+      return initialOfflineTimes.duration;
     }
   };
 
@@ -474,33 +486,40 @@ export default function RamadanMode() {
             <Button variant="ghost" size="icon" onClick={() => goBackOrFallback(navigate, '/dashboard')} className="rounded-full">
               <ArrowLeft className="w-5 h-5" />
             </Button>
-            <div className="flex-1">
+            <div className="flex-1 min-w-0">
               <h1 className="text-xl font-bold font-arabic">رمضان مبارك</h1>
               <p className="text-sm text-muted-foreground">Ramadan Mubarak</p>
             </div>
-            <div className="text-right">
-              <p className="text-2xl font-bold text-primary">Day {currentDay}</p>
-              <p className="text-xs text-muted-foreground">of 30</p>
+            <div className="text-right shrink-0" data-testid="ramadan-header-counter">
+              {effectiveIsRamadan ? (
+                <>
+                  <p className="text-2xl font-bold text-primary">Day {effectiveRamadanDay}</p>
+                  <p className="text-xs text-muted-foreground">of 30</p>
+                </>
+              ) : (
+                <p className="text-xs font-semibold text-primary leading-snug max-w-[165px]">
+                  Starts in {effectiveDaysUntilRamadan} {effectiveDaysUntilRamadan === 1 ? 'day' : 'days'} • {syncRamadanSummary.ramadanStartMonthYear}
+                </p>
+              )}
             </div>
           </div>
 
           {/* Ramadan Status */}
-          {!islamicLoading && (
-            <>
-              <Card className={`p-4 ${isRamadan ? 'bg-[var(--accent-soft)] border border-[var(--border)]' : 'bg-muted/30'}`}>
+          <>
+              <Card className={`p-4 ${effectiveIsRamadan ? 'bg-[var(--accent-soft)] border border-[var(--border)]' : 'bg-muted/30'}`}>
                 <div className="text-center space-y-2">
                                     
-                  {isRamadan ? (
+                  {effectiveIsRamadan ? (
                     <>
                       <div className="flex items-center justify-center gap-2">
                         <Moon className="w-5 h-5 text-[var(--accent)]" />
                         <p className="font-semibold text-[var(--accent-text)]">Ramadan Active</p>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        Day {ramadanDay} of 30
+                        Day {effectiveRamadanDay} of 30
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {islamicInfo?.currentDate.hijri.day} {islamicInfo?.currentDate.hijri.month.en} {islamicInfo?.currentDate.hijri.year}
+                        {effectiveHijriDate}
                       </p>
                     </>
                   ) : (
@@ -510,13 +529,11 @@ export default function RamadanMode() {
                         <p className="font-semibold text-muted-foreground">Ramadan Not Started</p>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        {daysUntilRamadan > 0 ? `${daysUntilRamadan} days until Ramadan` : 'Check calendar for Ramadan dates'}
+                        Starts in {effectiveDaysUntilRamadan} {effectiveDaysUntilRamadan === 1 ? 'day' : 'days'} • {syncRamadanSummary.ramadanStartMonthYear}
                       </p>
-                      {islamicInfo && (
-                        <p className="text-xs text-muted-foreground">
-                          Current: {islamicInfo.currentDate.hijri.day} {islamicInfo.currentDate.hijri.month.en}
-                        </p>
-                      )}
+                      <p className="text-xs text-muted-foreground">
+                        Current: {effectiveHijriDate}
+                      </p>
                     </>
                   )}
                   {islamicError && (
@@ -528,7 +545,7 @@ export default function RamadanMode() {
               </Card>
 
               {/* Eid Countdown */}
-              {isRamadan && (
+              {effectiveIsRamadan && (
                 <Card className="p-4 bg-gradient-to-br from-yellow-500/20 to-orange-600/5 border-yellow-500/20">
                   <div className="text-center space-y-2">
                     <div className="flex items-center justify-center gap-2">
@@ -549,8 +566,7 @@ export default function RamadanMode() {
                   </div>
                 </Card>
               )}
-            </>
-          )}
+          </>
 
           {/* Location Info */}
           <Card className="p-3 bg-muted/30">
@@ -569,7 +585,7 @@ export default function RamadanMode() {
                   <div>
                     <p className="text-xs text-muted-foreground">Suhoor Ends</p>
                     <p className="text-xl font-bold">
-                      {loadingTimes ? "--:--" : suhoorTime || "--:--"}
+                      {loadingTimes ? initialOfflineTimes.suhoor : suhoorTime || initialOfflineTimes.suhoor}
                     </p>
                   </div>
                 </div>
@@ -583,12 +599,15 @@ export default function RamadanMode() {
                   <div>
                     <p className="text-xs text-muted-foreground">Iftar Time</p>
                     <p className="text-xl font-bold">
-                      {loadingTimes ? "--:--" : iftarTime || "--:--"}
+                      {loadingTimes ? initialOfflineTimes.iftar : iftarTime || initialOfflineTimes.iftar}
                     </p>
                   </div>
                 </div>
               </Card>
             </div>
+            <p className="text-[11px] text-center text-muted-foreground" data-testid="suhoor-iftar-caption">
+              Suhoor = Fajr -10m precaution • Iftar = sunset base
+            </p>
 
             {/* Fasting Duration */}
             {fastingDuration && (
@@ -603,21 +622,19 @@ export default function RamadanMode() {
               </Card>
             )}
 
-            {/* Hijri Date */}
-            {hijriDate && (
-              <Card className="p-3 bg-muted/30">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">Hijri Date</span>
-                  </div>
-                  <span className="text-sm text-muted-foreground">{hijriDate}</span>
+            {/* Hijri Date (synchronous local Hijri service) */}
+            <Card className="p-3 bg-muted/30" data-testid="ramadan-hijri-row">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Hijri Date</span>
                 </div>
-              </Card>
-            )}
+                <span className="text-sm text-muted-foreground">{effectiveHijriDate}</span>
+              </div>
+            </Card>
 
             {/* API Source Indicator */}
-            <Card className="p-3 bg-muted/30">
+            <Card className="p-3 bg-muted/30" data-testid="ramadan-source-row">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className={`w-2 h-2 rounded-full ${
@@ -632,13 +649,11 @@ export default function RamadanMode() {
                     apiSource === 'aladhan' ? 'text-blue-600' : 'text-orange-600'
                   }`}>
                     {apiSource === 'islamic' ? 'Islamic API' : 
-                     apiSource === 'aladhan' ? 'Aladhan API' : 'Offline'}
+                     apiSource === 'aladhan' ? 'Aladhan API' : 'Offline + Aladhan'}
                   </span>
-                  {ramadanYear && (
-                    <span className="text-xs text-muted-foreground block">
-                      Ramadan {ramadanYear} AH
-                    </span>
-                  )}
+                  <span className="text-xs text-muted-foreground block" data-testid="ramadan-data-source-year">
+                    Ramadan {nextRamadanHijriYear} AH
+                  </span>
                 </div>
               </div>
             </Card>

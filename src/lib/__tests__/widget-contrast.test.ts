@@ -194,12 +194,14 @@ describe('Widget Premium Pass W2 — 10 Widgets, Material You Fallback & Per-Ins
   it('computes offline Ramadan countdown and Suhoor/Iftar/Eid cards cleanly', () => {
     const offSeason = computeRamadanWidgetSummary(new Date('2026-12-01T08:00:00Z'), {
       hijriOffset: 0,
-      suhoorTime: '05:12',
-      iftarTime: '17:58',
+      suhoorTime: '05:46 AM',
+      iftarTime: '05:55 PM',
     });
     assert.ok(offSeason.daysUntilRamadan > 0);
+    assert.equal(offSeason.ramadanHijriYear, 1448);
+    assert.equal(offSeason.ramadanStartMonthYear, 'February 2027');
     assert.ok(offSeason.headline.startsWith('Ramadan '));
-    assert.equal(offSeason.suhoorTime, '05:12');
-    assert.equal(offSeason.iftarTime, '17:58');
+    assert.equal(offSeason.suhoorTime, '05:46');
+    assert.equal(offSeason.iftarTime, '05:55');
   });
 });

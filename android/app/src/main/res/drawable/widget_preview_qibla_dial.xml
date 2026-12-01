@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Outer compass bezel -->
+    <path
+        android:fillColor="#0B111C"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.5"
+        android:pathData="M60,10 A50,50 0 1,1 59.9,10 Z" />
+    <!-- Cardinal ticks N, E, S, W -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M60,13 L60,21 M107,60 L99,60 M60,107 L60,99 M13,60 L21,60" />
+    <!-- True North marker -->
+    <path
+        android:fillColor="#34D399"
+        android:pathData="M60,6 m-2.5,0 a2.5,2.5 0 1,0 5,0 a2.5,2.5 0 1,0 -5,0" />
+    <!-- Qibla needle pointing 272° W (roughly West-Northwest) -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M60,60 L24,58.5" />
+    <path
+        android:strokeColor="#66CBD5E1"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M60,60 L76,60.7" />
+    <!-- Kaaba tip gold dot & center pivot -->
+    <path
+        android:fillColor="#FFD700"
+        android:pathData="M24,58.5 m-3.8,0 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M60,60 m-3.2,0 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0" />
+</vector>

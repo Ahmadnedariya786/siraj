@@ -72,7 +72,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:text="Offline Hijri Calendar • Suhoor &amp; Iftar ready"
+                android:text="Suhoor 05:46 • Iftar 05:55"
                 android:textColor="#CBD5E1"
                 android:textSize="10sp"
                 android:maxLines="1"

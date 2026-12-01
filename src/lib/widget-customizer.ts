@@ -848,7 +848,7 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     pinQuranProgress: 'Quran Progress',
     pinTasbeeh: 'Tasbeeh',
     pinQiblaCompass: 'Qibla Compass',
-    pinRamadanCountdown: 'Ramadan Countdown',
+    pinRamadanCountdown: 'Ramadan',
     pinDailyNames: 'Daily Names',
     applyToAllType: 'Apply to all of this type',
     materialYouChip: 'System Accent • Material You',

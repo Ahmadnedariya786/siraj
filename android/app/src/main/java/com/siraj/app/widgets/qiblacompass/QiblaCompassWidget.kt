@@ -139,11 +139,6 @@ class QiblaCompassWidget : AppWidgetProvider() {
                 val cardinal = cardinalLabel(bearing)
                 val distKm = payload?.qiblaDistanceKm ?: calculateDistanceKm(lat, lon)
 
-                val heading = WidgetPrefs.getLastCompassHeading(context).toDouble()
-                val signedDelta = shortestSignedAngle(heading, bearing)
-                val absDelta = abs(signedDelta)
-                val aligned = absDelta <= ALIGNED_THRESHOLD_DEG
-
                 if (!partialOnly) {
                     val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                         surfaceStyle = style.surfaceStyle,
@@ -155,13 +150,14 @@ class QiblaCompassWidget : AppWidgetProvider() {
                     views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
                 }
 
+                // Render dial referenced from True North (live turn guidance runs in-app on /qibla)
                 views.setImageViewBitmap(
                     R.id.widget_qibla_dial,
                     WidgetStyleHelper.renderQiblaDialBitmap(
                         sizePx = 240,
                         qiblaBearingDeg = bearing.toFloat(),
-                        headingDeg = heading.toFloat(),
-                        aligned = aligned,
+                        headingDeg = 0f,
+                        aligned = true,
                         accentHex = style.accentHex
                     )
                 )
@@ -178,26 +174,16 @@ class QiblaCompassWidget : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_qibla_bearing, "${bearingRounded}°")
                 views.setTextViewText(R.id.widget_qibla_cardinal, "$cardinal • ${distKm} km")
 
-                val guidanceText = if (aligned) {
-                    "Aligned ✓"
-                } else {
-                    val dirWord = if (signedDelta > 0) "Right" else "Left"
-                    "Turn ${absDelta.roundToInt()}° $dirWord"
-                }
+                val guidanceText = "From North: ${bearingRounded}° $cardinal"
                 views.setTextViewText(R.id.widget_qibla_guidance, guidanceText)
-                if (aligned) {
-                    val pillRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset, style.circadianWindow)
-                    val pillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
-                    val ink = WidgetStyleHelper.resolveContrastInk(pillFill)
-                    views.setInt(R.id.widget_qibla_guidance, "setBackgroundResource", pillRes)
-                    views.setTextColor(R.id.widget_qibla_guidance, ink)
-                } else {
-                    views.setInt(R.id.widget_qibla_guidance, "setBackgroundResource", R.drawable.widget_chip_shape)
-                    views.setTextColor(R.id.widget_qibla_guidance, textCol)
-                }
+                val pillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
+                val ink = WidgetStyleHelper.resolveContrastInk(pillFill)
+                val pillRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset, style.circadianWindow)
+                views.setInt(R.id.widget_qibla_guidance, "setBackgroundResource", pillRes)
+                views.setTextColor(R.id.widget_qibla_guidance, ink)
 
                 val cityLabel = style.city.ifBlank { payload?.locationLabel ?: "Makkah" }
-                views.setTextViewText(R.id.widget_qibla_location, "$cityLabel • 30s compass sync")
+                views.setTextViewText(R.id.widget_qibla_location, "$cityLabel • Tap for live compass")
 
                 val refreshIntent = Intent(context, QiblaCompassWidget::class.java).apply {
                     action = ACTION_WIDGET_REFRESH

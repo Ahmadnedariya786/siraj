@@ -52,6 +52,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
             val slotId: String,
             val titleCase: String,
             val colId: Int,
+            val bgId: Int?,
             val nameId: Int,
             val timeId: Int,
             val checkId: Int?
@@ -231,12 +232,12 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val dhuhrTitle = if (isFriday) "Juma" else "Dhuhr"
 
                 val slots = listOf(
-                    SlotViewIds("fajr", "Fajr", R.id.widget_col_fajr, R.id.widget_name_fajr, R.id.widget_time_fajr, R.id.widget_check_fajr),
-                    SlotViewIds("sunrise", "Sunrise", R.id.widget_col_sunrise, R.id.widget_name_sunrise, R.id.widget_time_sunrise, null),
-                    SlotViewIds("dhuhr", dhuhrTitle, R.id.widget_col_dhuhr, R.id.widget_name_dhuhr, R.id.widget_time_dhuhr, R.id.widget_check_dhuhr),
-                    SlotViewIds("asr", "Asr", R.id.widget_col_asr, R.id.widget_name_asr, R.id.widget_time_asr, R.id.widget_check_asr),
-                    SlotViewIds("maghrib", "Maghrib", R.id.widget_col_maghrib, R.id.widget_name_maghrib, R.id.widget_time_maghrib, R.id.widget_check_maghrib),
-                    SlotViewIds("isha", "Isha", R.id.widget_col_isha, R.id.widget_name_isha, R.id.widget_time_isha, R.id.widget_check_isha)
+                    SlotViewIds("fajr", "Fajr", R.id.widget_col_fajr, R.id.widget_col_bg_fajr, R.id.widget_name_fajr, R.id.widget_time_fajr, R.id.widget_check_fajr),
+                    SlotViewIds("sunrise", "Sunrise", R.id.widget_col_sunrise, null, R.id.widget_name_sunrise, R.id.widget_time_sunrise, null),
+                    SlotViewIds("dhuhr", dhuhrTitle, R.id.widget_col_dhuhr, R.id.widget_col_bg_dhuhr, R.id.widget_name_dhuhr, R.id.widget_time_dhuhr, R.id.widget_check_dhuhr),
+                    SlotViewIds("asr", "Asr", R.id.widget_col_asr, R.id.widget_col_bg_asr, R.id.widget_name_asr, R.id.widget_time_asr, R.id.widget_check_asr),
+                    SlotViewIds("maghrib", "Maghrib", R.id.widget_col_maghrib, R.id.widget_col_bg_maghrib, R.id.widget_name_maghrib, R.id.widget_time_maghrib, R.id.widget_check_maghrib),
+                    SlotViewIds("isha", "Isha", R.id.widget_col_isha, R.id.widget_col_bg_isha, R.id.widget_name_isha, R.id.widget_time_isha, R.id.widget_check_isha)
                 )
 
                 val todayDateKey = try {
@@ -265,13 +266,17 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
                 val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentPillFill)
                 val nextPillInk = Color.parseColor("#0B0E14")
+                val isDynamicMaterialYou = style.accentPreset.equals("material_you", ignoreCase = true)
+                val checkedPillBitmap = WidgetStyleHelper.renderStripCellPillBitmap(style.accentHex, 56, 148)
+                val dynamicOngoingBitmap = if (isDynamicMaterialYou) {
+                    WidgetStyleHelper.renderStripCellPillBitmap(style.accentHex, 255, 0)
+                } else null
 
                 val sunriseNameCol = Color.parseColor("#FDE68A")
                 val sunriseTimeCol = Color.WHITE
                 val passedCol = Color.parseColor("#ADFFFFFF")
                 val upcomingNameCol = Color.parseColor("#F2FFFFFF")
                 val upcomingTimeCol = Color.WHITE
-                val checkedGreenInk = Color.parseColor("#34D399")
 
                 val scaledNameSp = (9.5f * style.fontScale / 100f).coerceIn(8.5f, if (isTallLayout) 11.5f else 10.5f)
                 val scaledTimeSp = (12.5f * style.fontScale / 100f).coerceIn(10.5f, if (isTallLayout) 14.5f else 13f)
@@ -313,31 +318,47 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                         }
                         isNextUpcoming -> {
                             // Next Upcoming Prayer: Elevated Pure White pill + jet-black #0B0E14 ink
+                            if (slot.bgId != null) views.setViewVisibility(slot.bgId, View.GONE)
                             views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_next)
                             views.setTextColor(slot.nameId, nextPillInk)
                             views.setTextColor(slot.timeId, nextPillInk)
-                            if (slot.checkId != null) views.setTextColor(slot.checkId, Color.parseColor("#047857"))
+                            if (slot.checkId != null) views.setTextColor(slot.checkId, accentCol)
                         }
                         isCurrentOngoing -> {
                             // Current Ongoing Prayer: Active Accent Swatch pill + WCAG luminance auto-contrast ink
-                            views.setInt(slot.colId, "setBackgroundResource", accentDrawableRes)
+                            if (dynamicOngoingBitmap != null && slot.bgId != null) {
+                                views.setInt(slot.colId, "setBackgroundResource", 0)
+                                views.setViewVisibility(slot.bgId, View.VISIBLE)
+                                views.setImageViewBitmap(slot.bgId, dynamicOngoingBitmap)
+                            } else {
+                                if (slot.bgId != null) views.setViewVisibility(slot.bgId, View.GONE)
+                                views.setInt(slot.colId, "setBackgroundResource", accentDrawableRes)
+                            }
                             views.setTextColor(slot.nameId, accentContrastInk)
                             views.setTextColor(slot.timeId, accentContrastInk)
                             if (slot.checkId != null) views.setTextColor(slot.checkId, accentContrastInk)
                         }
                         isChecked -> {
-                            // Checked-in Fard prayer: Filled check pill state
-                            views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_checked)
-                            views.setTextColor(slot.nameId, Color.parseColor("#ECFDF5"))
+                            // Checked-in Fard prayer: Active swatch accent token pill (dynamic Material You / Velvet Rose / Ivory / Mint / etc.)
+                            views.setInt(slot.colId, "setBackgroundResource", 0)
+                            if (slot.bgId != null) {
+                                views.setViewVisibility(slot.bgId, View.VISIBLE)
+                                views.setImageViewBitmap(slot.bgId, checkedPillBitmap)
+                            } else {
+                                views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_checked)
+                            }
+                            views.setTextColor(slot.nameId, Color.WHITE)
                             views.setTextColor(slot.timeId, Color.WHITE)
-                            if (slot.checkId != null) views.setTextColor(slot.checkId, checkedGreenInk)
+                            if (slot.checkId != null) views.setTextColor(slot.checkId, accentCol)
                         }
                         isPassed -> {
+                            if (slot.bgId != null) views.setViewVisibility(slot.bgId, View.GONE)
                             views.setInt(slot.colId, "setBackgroundResource", 0)
                             views.setTextColor(slot.nameId, passedCol)
                             views.setTextColor(slot.timeId, passedCol)
                         }
                         else -> {
+                            if (slot.bgId != null) views.setViewVisibility(slot.bgId, View.GONE)
                             views.setInt(slot.colId, "setBackgroundResource", 0)
                             views.setTextColor(slot.nameId, upcomingNameCol)
                             views.setTextColor(slot.timeId, upcomingTimeCol)

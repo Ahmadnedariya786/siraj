@@ -114,7 +114,7 @@
                 android:paddingTop="3dp"
                 android:paddingBottom="3dp"
                 android:background="@drawable/widget_strip_pill_accent_ivory"
-                android:text="Aligned ✓"
+                android:text="From North: 272° W"
                 android:textColor="#0B0E14"
                 android:textSize="10.5sp"
                 android:textStyle="bold"

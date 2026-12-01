@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#05070B"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="1.5"
+        android:pathData="M18,2 L302,2 A16,16 0 0,1 318,18 L318,142 A16,16 0 0,1 302,158 L18,158 A16,16 0 0,1 2,142 L2,18 A16,16 0 0,1 18,2 Z" />
+    <!-- Header: Brand + DAILY AYAH + Reference chip -->
+    <path android:fillColor="#D4AF37" android:pathData="M18,16 h88 a3,3 0 0,1 0,6 h-88 a3,3 0 0,1 0,-6 z" />
+    <path android:fillColor="#1A2232" android:strokeColor="#59D4AF37" android:strokeWidth="0.9" android:pathData="M210,13 h92 a9,9 0 0,1 0,18 h-92 a9,9 0 0,1 0,-18 z" />
+    <path android:fillColor="#D4AF37" android:pathData="M224,19 h64 a2.5,2.5 0 0,1 0,5 h-64 a2.5,2.5 0 0,1 0,-5 z" />
+    <!-- Stylized RTL Arabic Ayah Lines -->
+    <path android:fillColor="#FDFBF7" android:pathData="M62,52 h238 a5,5 0 0,1 0,10 h-238 a5,5 0 0,1 0,-10 z M110,70 h190 a5,5 0 0,1 0,10 h-190 a5,5 0 0,1 0,-10 z" />
+    <!-- Gold Diamond Divider -->
+    <path android:strokeColor="#4DD4AF37" android:strokeWidth="1" android:pathData="M20,98 L152,98 M168,98 L300,98" />
+    <path android:fillColor="#D4AF37" android:pathData="M160,93 L165,98 L160,103 L155,98 Z" />
+    <!-- English Translation Lines -->
+    <path android:fillColor="#C5A059" android:pathData="M20,114 h272 a3,3 0 0,1 0,6 h-272 a3,3 0 0,1 0,-6 z M20,128 h208 a3,3 0 0,1 0,6 h-208 a3,3 0 0,1 0,-6 z" />
+</vector>

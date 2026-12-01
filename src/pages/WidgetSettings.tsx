@@ -40,7 +40,7 @@ import { evaluateMakruhState } from '@/lib/makruh-times';
 import { getMadhab, get24HourTime } from '@/lib/storage';
 import { WidgetService, getUnifiedWidgetHijri } from '@/lib/widget-service';
 import { getStoredHijriOffset } from '@/lib/hijri-date';
-import { calculateQiblaBearing, calculateDistanceToKaabaKm, getCardinalDirection, shortestSignedAngle } from '@/lib/qibla';
+import { calculateQiblaBearing, calculateDistanceToKaabaKm, getCardinalDirection } from '@/lib/qibla';
 import { computeRamadanWidgetSummary } from '@/lib/widget-ramadan';
 import { NAMES_OF_ALLAH } from '@/components/NamesOfAllahData';
 import {
@@ -131,7 +131,6 @@ export const WidgetSettings: React.FC = () => {
   const paramWidgetType = searchParams.get('widgetType') as WidgetTypeKey | null;
 
   const [materialYouDynamicHex, setMaterialYouDynamicHex] = useState<string | null>(null);
-  const [previewHeadingOffsetDeg, setPreviewHeadingOffsetDeg] = useState<number>(0);
   const [previewNameOffset, setPreviewNameOffset] = useState<number>(0);
 
   useEffect(() => {
@@ -438,9 +437,10 @@ export const WidgetSettings: React.FC = () => {
     syncWidgetStyleToNative(config, buildFullPayload());
     setRefreshMotionKey((k) => k + 1);
     const label = WIDGET_TYPE_CATALOG.find((w) => w.id === targetType)?.label || targetType;
+    const instanceCount = Math.max(updatedLocal, updatedNative, 1);
     toast({
       title: `Applied to all ${label} widgets`,
-      description: `Synced style & settings across ${Math.max(updatedLocal, updatedNative, 1)} widget instance(s).`,
+      description: `Synced style & settings across ${instanceCount} ${instanceCount === 1 ? 'widget instance' : 'widget instances'}.`,
     });
   };
 
@@ -558,19 +558,14 @@ export const WidgetSettings: React.FC = () => {
     return basePreset;
   }, [isCircadian, isMaterialYou, circadianWindow, materialYouResolved, basePreset]);
 
-  // Live W2 preview data (Qibla bearing/offset, Ramadan/Eid countdown, Daily Names at Fajr)
+  // Live W2 preview data (Qibla bearing, Ramadan/Eid countdown, Daily Names at Fajr)
   const qiblaPreviewData = useMemo(() => {
     const bearing = Math.round(calculateQiblaBearing(lat, lon));
     const cardinal = getCardinalDirection(bearing);
     const distKm = Math.round(calculateDistanceToKaabaKm(lat, lon));
-    const simHeading = ((bearing - previewHeadingOffsetDeg) % 360 + 360) % 360;
-    const signedDelta = shortestSignedAngle(simHeading, bearing);
-    const aligned = Math.abs(signedDelta) <= 5;
-    const guidance = aligned
-      ? 'Aligned ✓'
-      : `Turn ${Math.round(Math.abs(signedDelta))}° ${signedDelta > 0 ? 'Right' : 'Left'}`;
-    return { bearing, cardinal, distKm, signedDelta, aligned, guidance, needleRelDeg: signedDelta };
-  }, [lat, lon, previewHeadingOffsetDeg]);
+    const guidance = `From North: ${bearing}° ${cardinal}`;
+    return { bearing, cardinal, distKm, aligned: true, guidance, needleRelDeg: bearing };
+  }, [lat, lon]);
 
   const ramadanPreviewData = useMemo(() => {
     const fajrSlot = prayerStripMeta.slots.find((s) => s.id === 'fajr');
@@ -700,18 +695,18 @@ export const WidgetSettings: React.FC = () => {
             </span>
           </button>
 
-          {/* 2-Column Grid of All Other 6 Widgets (360px Safe, No Text Cut-Off) */}
-          <div className="grid grid-cols-2 gap-2 pt-0.5">
+          {/* 2-Column Grid of All Other Widgets (360px Safe, Full 2-Line Labels, Zero Ellipsis) */}
+          <div className="grid grid-cols-2 gap-2 pt-0.5" data-testid="pin-widgets-grid">
             <button
               type="button"
+              data-testid="pin-circular-clock"
               onClick={() => handlePinWidget('circular_clock')}
               disabled={pinningType === 'circular_clock'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Clock className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinCircularClock.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinCircularClock.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 2×2
@@ -720,14 +715,14 @@ export const WidgetSettings: React.FC = () => {
 
             <button
               type="button"
+              data-testid="pin-compact-strip"
               onClick={() => handlePinWidget('compact_strip')}
               disabled={pinningType === 'compact_strip'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <StretchHorizontal className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinCompactStrip.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinCompactStrip.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 4×1
@@ -736,14 +731,14 @@ export const WidgetSettings: React.FC = () => {
 
             <button
               type="button"
+              data-testid="pin-daily-ayah"
               onClick={() => handlePinWidget('daily_ayah')}
               disabled={pinningType === 'daily_ayah'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <BookOpen className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinDailyAyah.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinDailyAyah.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 4×2
@@ -752,14 +747,14 @@ export const WidgetSettings: React.FC = () => {
 
             <button
               type="button"
+              data-testid="pin-daily-hadith"
               onClick={() => handlePinWidget('daily_hadith')}
               disabled={pinningType === 'daily_hadith'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Scroll className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinDailyHadith.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinDailyHadith.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 4×2
@@ -768,14 +763,14 @@ export const WidgetSettings: React.FC = () => {
 
             <button
               type="button"
+              data-testid="pin-quran-progress"
               onClick={() => handlePinWidget('quran_progress')}
               disabled={pinningType === 'quran_progress'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <TrendingUp className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinQuranProgress.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinQuranProgress.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 2×2
@@ -784,14 +779,14 @@ export const WidgetSettings: React.FC = () => {
 
             <button
               type="button"
+              data-testid="pin-tasbeeh"
               onClick={() => handlePinWidget('tasbeeh')}
               disabled={pinningType === 'tasbeeh'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <CircleDot className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinTasbeeh.replace(/^\+\s*/, '')}</span>
+                <span className="text-left leading-tight break-words">{strings.pinTasbeeh.replace(/^\+\s*/, '')}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 2×2
@@ -803,12 +798,11 @@ export const WidgetSettings: React.FC = () => {
               data-testid="pin-qibla-compass"
               onClick={() => handlePinWidget('qibla_compass')}
               disabled={pinningType === 'qibla_compass'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Compass className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinQiblaCompass}</span>
+                <span className="text-left leading-tight break-words">{strings.pinQiblaCompass}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 4×2
@@ -820,12 +814,11 @@ export const WidgetSettings: React.FC = () => {
               data-testid="pin-ramadan-countdown"
               onClick={() => handlePinWidget('ramadan_countdown')}
               disabled={pinningType === 'ramadan_countdown'}
-              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Moon className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinRamadanCountdown}</span>
+                <span className="text-left leading-tight break-words">{strings.pinRamadanCountdown}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 4×1
@@ -837,12 +830,11 @@ export const WidgetSettings: React.FC = () => {
               data-testid="pin-daily-names"
               onClick={() => handlePinWidget('daily_names')}
               disabled={pinningType === 'daily_names'}
-              className="col-span-2 rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[11.5px]"
-              style={{ fontSize: '11.5px', padding: '8px 8px', whiteSpace: 'nowrap' }}
+              className="col-span-2 rounded-xl font-medium border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] hover:border-[var(--accent)]/50 active:scale-95 transition-all flex items-center justify-between gap-1.5 cursor-pointer text-[12px] leading-tight p-2"
             >
-              <div className="flex items-center gap-1.5 min-w-0 truncate">
+              <div className="flex items-center gap-1.5 min-w-0">
                 <Sparkles className="w-3.5 h-3.5 text-[var(--accent-text)] flex-shrink-0" />
-                <span className="truncate">{strings.pinDailyNames}</span>
+                <span className="text-left leading-tight break-words">{strings.pinDailyNames}</span>
               </div>
               <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border)] shrink-0">
                 2×2
@@ -1348,11 +1340,16 @@ export const WidgetSettings: React.FC = () => {
                           timeCol = ongoingSwatch.ink;
                           checkCol = ongoingSwatch.ink;
                         } else if (isChecked) {
-                          pillBg = 'rgba(16, 185, 129, 0.20)';
-                          pillBorder = 'rgba(52, 211, 153, 0.55)';
-                          nameCol = '#ECFDF5';
+                          const cHex = activePreset.accentHex || '#E6C255';
+                          const clean = cHex.replace('#', '');
+                          const r = parseInt(clean.slice(0, 2), 16) || 230;
+                          const g = parseInt(clean.slice(2, 4), 16) || 194;
+                          const b = parseInt(clean.slice(4, 6), 16) || 85;
+                          pillBg = `rgba(${r}, ${g}, ${b}, 0.22)`;
+                          pillBorder = `rgba(${r}, ${g}, ${b}, 0.58)`;
+                          nameCol = '#FFFFFF';
                           timeCol = '#FFFFFF';
-                          checkCol = '#34D399';
+                          checkCol = cHex;
                         } else if (isPassed) {
                           nameCol = 'rgba(255, 255, 255, 0.68)';
                           timeCol = 'rgba(255, 255, 255, 0.68)';
@@ -1687,30 +1684,17 @@ export const WidgetSettings: React.FC = () => {
                       <span
                         data-testid="qibla-guidance-pill"
                         className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
-                        style={
-                          qiblaPreviewData.aligned
-                            ? {
-                                backgroundColor: activePreset.accentHex,
-                                color: '#0B0E14',
-                                borderColor: activePreset.accentHex,
-                              }
-                            : {
-                                backgroundColor: 'rgba(255,255,255,0.10)',
-                                color: activePreset.textHex,
-                                borderColor: activePreset.borderHex,
-                              }
-                        }
+                        style={{
+                          backgroundColor: activePreset.accentHex,
+                          color: '#0B0E14',
+                          borderColor: activePreset.accentHex,
+                        }}
                       >
                         {qiblaPreviewData.guidance}
                       </span>
-                      <button
-                        type="button"
-                        data-testid="qibla-test-offset-btn"
-                        onClick={() => setPreviewHeadingOffsetDeg((d) => (d === 0 ? -45 : 0))}
-                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-secondary)] cursor-pointer"
-                      >
-                        {previewHeadingOffsetDeg === 0 ? 'Test 45° Left' : 'Reset Aligned'}
-                      </button>
+                      <span className="text-[10px] font-medium" style={{ color: activePreset.subHex }}>
+                        Tap for live compass
+                      </span>
                     </div>
                   </div>
                 </div>

@@ -178,6 +178,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="1.5dp"
                 android:layout_marginEnd="1.5dp">
+                <ImageView
+                    android:id="@+id/widget_col_bg_fajr"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -283,6 +290,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="1.5dp"
                 android:layout_marginEnd="1.5dp">
+                <ImageView
+                    android:id="@+id/widget_col_bg_dhuhr"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -344,6 +358,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="1.5dp"
                 android:layout_marginEnd="1.5dp">
+                <ImageView
+                    android:id="@+id/widget_col_bg_asr"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -405,6 +426,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="1.5dp"
                 android:layout_marginEnd="1.5dp">
+                <ImageView
+                    android:id="@+id/widget_col_bg_maghrib"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
@@ -466,6 +494,13 @@
                 android:layout_weight="1"
                 android:layout_marginStart="1.5dp"
                 android:layout_marginEnd="1.5dp">
+                <ImageView
+                    android:id="@+id/widget_col_bg_isha"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitXY"
+                    android:visibility="gone"
+                    android:contentDescription="@null" />
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"

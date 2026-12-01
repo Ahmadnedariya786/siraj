@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <!-- Subtle outer ring track -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#33D4AF37"
+        android:strokeWidth="5"
+        android:pathData="M60,10 A50,50 0 1,1 59.9,10 Z" />
+    <!-- Active Ivory & Gold sweep arc (~72%) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M60,10 A50,50 0 1,1 13.5,41.5" />
+    <!-- Leading glow dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13.5,41.5 m-3.5,0 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0" />
+</vector>

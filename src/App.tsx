@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, Suspense, lazy } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, Suspense, lazy } from "react";
 import { markStartupStep, completeStartupStep } from "@/lib/startup-breadcrumb";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -325,8 +325,57 @@ function AppRoutes() {
   const location = useLocation();
   const { animationEnabled } = useSettings();
   const { t } = useTranslation(undefined, { i18n });
+  const [displayLocation, setDisplayLocation] = useState(location);
+  const [transitionPhase, setTransitionPhase] = useState<'idle' | 'out' | 'in'>('idle');
+  const outTimerRef = useRef<number | null>(null);
+  const inTimerRef = useRef<number | null>(null);
 
-  // Scroll to top on navigation — single pass, no repeated layout thrashing
+  useLayoutEffect(() => {
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animOffAttr =
+      typeof document !== 'undefined' &&
+      (document.documentElement.getAttribute('data-animations') === 'off' ||
+        document.documentElement.classList.contains('no-animations'));
+    const motionAllowed = animationEnabled && !prefersReduced && !animOffAttr;
+
+    if (location.pathname === displayLocation.pathname) {
+      if (
+        location.search !== displayLocation.search ||
+        location.hash !== displayLocation.hash
+      ) {
+        setDisplayLocation(location);
+      }
+      return;
+    }
+
+    if (outTimerRef.current) window.clearTimeout(outTimerRef.current);
+    if (inTimerRef.current) window.clearTimeout(inTimerRef.current);
+
+    if (!motionAllowed) {
+      setDisplayLocation(location);
+      setTransitionPhase('idle');
+      return;
+    }
+
+    setTransitionPhase('out');
+    outTimerRef.current = window.setTimeout(() => {
+      setDisplayLocation(location);
+      setTransitionPhase('in');
+      inTimerRef.current = window.setTimeout(() => {
+        setTransitionPhase('idle');
+      }, 145);
+    }, 80);
+
+    return () => {
+      if (outTimerRef.current) window.clearTimeout(outTimerRef.current);
+      if (inTimerRef.current) window.clearTimeout(inTimerRef.current);
+    };
+  }, [location, displayLocation.pathname, displayLocation.search, displayLocation.hash, animationEnabled]);
+
+  // Scroll to top when the new route enters — single pass, zero layout thrashing
   useEffect(() => {
     const resetScroll = () => {
       window.scrollTo(0, 0);
@@ -336,12 +385,22 @@ function AppRoutes() {
     resetScroll();
     const id = requestAnimationFrame(resetScroll);
     return () => cancelAnimationFrame(id);
-  }, [location.pathname]);
+  }, [displayLocation.pathname]);
+
+  const phaseClass =
+    transitionPhase === 'out'
+      ? 'animate-route-scrim-out'
+      : transitionPhase === 'in'
+        ? 'animate-route-scrim-in'
+        : '';
 
   return (
     <Suspense
       fallback={
-        <div className="w-full min-h-screen bg-transparent flex items-center justify-center">
+        <div
+          className="w-full min-h-screen flex items-center justify-center"
+          style={{ backgroundColor: 'var(--bg-base)' }}
+        >
           <div
             className="w-7 h-7 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin"
             aria-label="Loading screen"
@@ -350,11 +409,13 @@ function AppRoutes() {
       }
     >
       <div
-        key={location.pathname}
-        className={`w-full h-full page-transition-wrapper ${animationEnabled ? "animate-page-enter" : ""}`}
-        style={{ background: 'transparent' }}
+        key={displayLocation.pathname}
+        data-route-phase={transitionPhase}
+        data-route-path={displayLocation.pathname}
+        className={`w-full h-full page-transition-wrapper ${phaseClass}`}
+        style={{ backgroundColor: 'var(--bg-base)' }}
       >
-        <Routes location={location}>
+        <Routes location={displayLocation}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/dashboard-widgets" element={<DashboardWidgets />} />
