@@ -52,9 +52,35 @@ class RamadanCountdownWidget : AppWidgetProvider() {
         )
 
         fun computeOfflineState(payload: PrayerPayload?): OfflineRamadanState {
+            // Single Source of Truth: when today's web Hijri engine payload is synced, use its canonical
+            // daysUntilRamadan() count (whole days from tomorrow to 1 Ramadan inclusive) so widget & /ramadan match 100%.
+            if (payload != null && payload.daysUntilRamadan >= 0 && payload.lastUpdated > 0L) {
+                val syncedCal = java.util.Calendar.getInstance().apply { timeInMillis = payload.lastUpdated }
+                val todayCal = java.util.Calendar.getInstance()
+                val sameLocalDay =
+                    syncedCal.get(java.util.Calendar.YEAR) == todayCal.get(java.util.Calendar.YEAR) &&
+                    syncedCal.get(java.util.Calendar.DAY_OF_YEAR) == todayCal.get(java.util.Calendar.DAY_OF_YEAR)
+                if (sameLocalDay) {
+                    val eid = if (!payload.upcomingEidName.isNullOrBlank() && payload.daysUntilEid in 0..60) {
+                        "${payload.upcomingEidName} • ${payload.daysUntilEid}d"
+                    } else {
+                        ""
+                    }
+                    return OfflineRamadanState(
+                        isRamadan = payload.isRamadanNow,
+                        ramadanDay = payload.ramadanDay,
+                        ramadanGregorianYear = payload.ramadanYear,
+                        daysUntilRamadan = payload.daysUntilRamadan,
+                        progress = payload.ramadanProgress.coerceIn(0.04f, 1f),
+                        upcomingEidLabel = eid
+                    )
+                }
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 try {
                     val todayG = LocalDate.now()
+                    val tomorrowG = todayG.plusDays(1)
                     val todayH = HijrahDate.now()
                     val hYear = todayH.get(ChronoField.YEAR)
                     val hMonth = todayH.get(ChronoField.MONTH_OF_YEAR)
@@ -64,7 +90,8 @@ class RamadanCountdownWidget : AppWidgetProvider() {
                     val targetRamYear = if (hMonth <= 9) hYear else hYear + 1
                     val nextRamadan = HijrahChronology.INSTANCE.date(targetRamYear, 9, 1)
                     val nextRamadanG = LocalDate.from(nextRamadan)
-                    val daysUntil = if (isRamadan) 0 else ChronoUnit.DAYS.between(todayG, nextRamadanG).toInt().coerceAtLeast(0)
+                    // Whole days from tomorrow to 1 Ramadan inclusive
+                    val daysUntil = if (isRamadan) 0 else (ChronoUnit.DAYS.between(tomorrowG, nextRamadanG).toInt() + 1).coerceAtLeast(0)
                     val progress = if (isRamadan) {
                         (hDay / 30f).coerceIn(0.04f, 1f)
                     } else {

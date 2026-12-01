@@ -43,6 +43,51 @@ export function diffCalendarDays(fromDate: Date, toDate: Date): number {
   return Math.max(0, Math.round((b - a) / MS_PER_DAY));
 }
 
+/**
+ * Single canonical source for the countdown until 1 Ramadan.
+ *
+ * Rule (eliminates 70-vs-69 off-by-one drift):
+ *   Count whole calendar days from TOMORROW through 1 Ramadan INCLUSIVE.
+ *   Mathematically: if tomorrow === 1 Ramadan, diff(tomorrow, ramadan1) + 1 === 1 day.
+ *   When today is already inside Ramadan (Hijri month 9), returns 0.
+ *
+ * Consumed directly by RamadanMode (/ramadan header + status card),
+ * WidgetSettings live preview, and WidgetService -> Android PrayerPayload.
+ */
+export function daysUntilRamadan(
+  nowDate: Date = new Date(),
+  hijriOffset: number = getStoredHijriOffset()
+): number {
+  const todayHijri = convertGregorianToHijri(nowDate, hijriOffset);
+  const currentMonth = todayHijri?.hijriMonthNumber ?? 1;
+  const currentYear = todayHijri?.hijriYear ?? 1448;
+  if (currentMonth === 9) return 0;
+
+  const targetRamadanYear = currentMonth < 9 ? currentYear : currentYear + 1;
+  const nextRamadanStart = convertHijriToGregorian(targetRamadanYear, 9, 1, hijriOffset);
+  if (!nextRamadanStart) {
+    return Math.max(1, ((9 - currentMonth + 12) % 12) * 29);
+  }
+
+  const tomorrowNoon = new Date(
+    nowDate.getFullYear(),
+    nowDate.getMonth(),
+    nowDate.getDate() + 1,
+    12,
+    0,
+    0,
+    0
+  );
+  const ramadanNoon = stripToNoon(nextRamadanStart.gregorianDate);
+  const inclusiveDaysFromTomorrow = Math.round((ramadanNoon.getTime() - tomorrowNoon.getTime()) / MS_PER_DAY) + 1;
+  return Math.max(0, inclusiveDaysFromTomorrow);
+}
+
+export function formatRamadanStartBanner(days: number, startMonthYear: string): string {
+  const unit = days === 1 ? 'day' : 'days';
+  return `Starts in ${days} ${unit} • ${startMonthYear}`;
+}
+
 export function computeRamadanWidgetSummary(
   nowDate: Date = new Date(),
   options?: {
@@ -61,11 +106,7 @@ export function computeRamadanWidgetSummary(
   const ramadanDay = isRamadan ? currentDay : 0;
   const targetRamadanYear = currentMonth <= 9 ? currentYear : currentYear + 1;
   const nextRamadanStart = convertHijriToGregorian(targetRamadanYear, 9, 1, offset);
-  const daysUntilRamadan = isRamadan
-    ? 0
-    : nextRamadanStart
-      ? diffCalendarDays(nowDate, nextRamadanStart.gregorianDate)
-      : Math.max(1, (9 - currentMonth + 12) % 12 * 29);
+  const daysRemaining = daysUntilRamadan(nowDate, offset);
 
   const ramadanGregorianYear = isRamadan
     ? nowDate.getFullYear()
@@ -79,11 +120,11 @@ export function computeRamadanWidgetSummary(
 
   const ramadanProgress = isRamadan
     ? Math.max(0.03, Math.min(1, ramadanDay / 30))
-    : Math.max(0.04, Math.min(1, (354 - Math.min(354, daysUntilRamadan)) / 354));
+    : Math.max(0.04, Math.min(1, (354 - Math.min(354, daysRemaining)) / 354));
 
   const headline = isRamadan
     ? `Ramadan Day ${ramadanDay}/30`
-    : `Ramadan ${ramadanGregorianYear} • ${daysUntilRamadan} day${daysUntilRamadan === 1 ? '' : 's'}`;
+    : `Ramadan ${ramadanGregorianYear} • ${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`;
 
   // Evaluate Eid al-Fitr (1 Shawwal) & Eid al-Adha (10 Dhul Hijjah) within next 60 days
   const eidsToCheck: Array<{
@@ -147,7 +188,7 @@ export function computeRamadanWidgetSummary(
     ramadanHijriYear: targetRamadanYear,
     ramadanGregorianYear,
     ramadanStartMonthYear,
-    daysUntilRamadan,
+    daysUntilRamadan: daysRemaining,
     ramadanProgress,
     headline,
     suhoorTime: stripTimeMeridiem(options?.suhoorTime || '05:46'),

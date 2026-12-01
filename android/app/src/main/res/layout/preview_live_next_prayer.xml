@@ -124,7 +124,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="in 3:18:42"
+                    android:text="in 27:05"
                     android:textColor="#0B0E14"
                     android:textSize="11.5sp"
                     android:textStyle="bold"

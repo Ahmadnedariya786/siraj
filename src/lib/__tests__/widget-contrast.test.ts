@@ -19,7 +19,11 @@ import {
   loadInstanceWidgetStyleConfig,
   applyConfigToAllWidgetInstancesOfType,
 } from '../widget-customizer.ts';
-import { computeRamadanWidgetSummary } from '../widget-ramadan.ts';
+import {
+  computeRamadanWidgetSummary,
+  daysUntilRamadan,
+  formatRamadanStartBanner,
+} from '../widget-ramadan.ts';
 
 describe('Widget Premium Pass W1 — Contrast Guard Matrix', () => {
   it('verifies every shipped combo (6 swatches x 3 surfaces x 8 themes x opacities) meets 4.5:1 AA with guard enabled', () => {
@@ -203,5 +207,26 @@ describe('Widget Premium Pass W2 — 10 Widgets, Material You Fallback & Per-Ins
     assert.ok(offSeason.headline.startsWith('Ramadan '));
     assert.equal(offSeason.suhoorTime, '05:46');
     assert.equal(offSeason.iftarTime, '05:55');
+  });
+
+  it('enforces single-source Ramadan page vs widget day-count parity across 3 fixture dates', () => {
+    const fixtures = [
+      new Date('2026-12-01T12:00:00Z'),
+      new Date('2027-01-15T12:00:00Z'),
+      new Date('2027-02-07T12:00:00Z'),
+    ];
+    for (const fixtureDate of fixtures) {
+      for (const offset of [0, -1]) {
+        const canonicalDays = daysUntilRamadan(fixtureDate, offset);
+        const widgetSummary = computeRamadanWidgetSummary(fixtureDate, { hijriOffset: offset });
+        const pageBanner = formatRamadanStartBanner(canonicalDays, widgetSummary.ramadanStartMonthYear);
+        assert.equal(widgetSummary.daysUntilRamadan, canonicalDays);
+        assert.ok(
+          widgetSummary.headline.includes(`${canonicalDays} day`) &&
+            pageBanner.startsWith(`Starts in ${canonicalDays} day`),
+          `Mismatch on ${fixtureDate.toISOString()} (offset ${offset}): page="${pageBanner}" vs widget="${widgetSummary.headline}"`
+        );
+      }
+    }
   });
 });

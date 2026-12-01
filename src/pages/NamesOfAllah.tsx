@@ -231,8 +231,16 @@ export default function NamesOfAllah() {
 
         <div className="max-w-lg mx-auto px-4 pt-3 space-y-4">
           {/* 2-Language Selector Pill (EN / اردو) */}
-          <div className="flex justify-center">
+          <div className="flex flex-col items-center gap-1">
             <ContentLanguageBar compact />
+            <p
+              data-testid="names-lang-subtitle"
+              dir={isUrdu ? 'rtl' : 'ltr'}
+              className={`text-[11px] font-medium text-center ${isUrdu ? 'font-urdu text-xs' : ''}`}
+              style={{ color: 'var(--text-secondary)' }}
+            >
+              {isUrdu ? 'مزید زبانیں جلد شامل کی جائیں گی' : 'English & Urdu • More languages soon'}
+            </p>
           </div>
 
           {/* Hero Card (opaque surface gradients, zero blur blobs) */}

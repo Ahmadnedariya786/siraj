@@ -16,7 +16,7 @@ import { useIslamicCalendar } from "@/hooks/useIslamicCalendar";
 import { RamadanNotifications } from "@/lib/ramadan-notifications";
 import { useLanguage } from "@/contexts/LanguageContext-new";
 import { convertGregorianToHijri, getStoredHijriOffset } from "@/lib/hijri-date";
-import { computeRamadanWidgetSummary } from "@/lib/widget-ramadan";
+import { computeRamadanWidgetSummary, daysUntilRamadan as getCanonicalDaysUntilRamadan, formatRamadanStartBanner } from "@/lib/widget-ramadan";
 import { calculatePrayerTimes } from "@/lib/prayer-calculator";
 
 const RAMADAN_STORAGE = 'ramadan-data';
@@ -186,13 +186,17 @@ export default function RamadanMode() {
   const [dailyHadith, setDailyHadith] = useState<{ arabic: string; english: string; source: string; grade: string } | null>(null);
   const [ramadanYear, setRamadanYear] = useState<number>(() => syncRamadanSummary.ramadanHijriYear);
 
-  // Use Islamic calendar hook alongside synchronous local Hijri baseline
+  // Use Islamic calendar hook alongside synchronous single-source local Hijri helper
   const { isRamadan, ramadanDay, error: islamicError } = useIslamicCalendar();
   const effectiveIsRamadan = syncRamadanSummary.isRamadan || isRamadan;
   const effectiveRamadanDay = syncRamadanSummary.isRamadan ? syncRamadanSummary.ramadanDay : ramadanDay;
-  const effectiveDaysUntilRamadan = syncRamadanSummary.isRamadan
+  const effectiveDaysUntilRamadan = effectiveIsRamadan
     ? 0
-    : syncRamadanSummary.daysUntilRamadan;
+    : getCanonicalDaysUntilRamadan(new Date(), getStoredHijriOffset());
+  const nextRamadanBanner = formatRamadanStartBanner(
+    effectiveDaysUntilRamadan,
+    syncRamadanSummary.ramadanStartMonthYear
+  );
   const nextRamadanHijriYear = Math.max(ramadanYear, syncRamadanSummary.ramadanHijriYear);
   const effectiveHijriDate = hijriDate || getSyncLocalHijriFormatted();
   
@@ -498,7 +502,7 @@ export default function RamadanMode() {
                 </>
               ) : (
                 <p className="text-xs font-semibold text-primary leading-snug max-w-[165px]">
-                  Starts in {effectiveDaysUntilRamadan} {effectiveDaysUntilRamadan === 1 ? 'day' : 'days'} • {syncRamadanSummary.ramadanStartMonthYear}
+                  {nextRamadanBanner}
                 </p>
               )}
             </div>
@@ -529,7 +533,7 @@ export default function RamadanMode() {
                         <p className="font-semibold text-muted-foreground">Ramadan Not Started</p>
                       </div>
                       <p className="text-sm text-muted-foreground">
-                        Starts in {effectiveDaysUntilRamadan} {effectiveDaysUntilRamadan === 1 ? 'day' : 'days'} • {syncRamadanSummary.ramadanStartMonthYear}
+                        {nextRamadanBanner}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Current: {effectiveHijriDate}
