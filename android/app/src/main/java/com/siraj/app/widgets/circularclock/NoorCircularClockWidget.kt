@@ -80,7 +80,13 @@ class NoorCircularClockWidget : AppWidgetProvider() {
             )
         }
 
-        fun updateWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
+        @JvmOverloads
+        fun updateWidget(
+            context: Context,
+            mgr: AppWidgetManager,
+            appWidgetId: Int,
+            partialOnly: Boolean = false
+        ) {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_circular_clock)
 
@@ -91,8 +97,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                     rawPayload
                 }
 
-                val style = WidgetStyleHelper.parseConfig(context)
                 val now = System.currentTimeMillis()
+                val style = WidgetStyleHelper.parseConfig(context, payload, now)
 
                 // ─── Resolve Live State from 7-Day Precomputed Schedule ───
                 var isSunriseMakruh = false
@@ -204,7 +210,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                     themeHex = style.themeHex,
                     opacityPercent = style.opacity,
                     accentHex = activeAccentHex,
-                    progressPercent = progressPercent
+                    progressPercent = progressPercent,
+                    contrastGuardActive = style.contrastGuardActive
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, dialBitmap)
 
@@ -302,7 +309,11 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 val openPi = WidgetDeeplink.toWidgetSettingsPendingIntent(context, 102)
                 views.setOnClickPendingIntent(R.id.widget_root, openPi)
 
-                mgr.updateAppWidget(appWidgetId, views)
+                if (partialOnly) {
+                    mgr.partiallyUpdateAppWidget(appWidgetId, views)
+                } else {
+                    mgr.updateAppWidget(appWidgetId, views)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Error updating NoorCircularClockWidget $appWidgetId", t)
             }

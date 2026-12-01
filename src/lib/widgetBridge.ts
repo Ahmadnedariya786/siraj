@@ -47,6 +47,17 @@ interface NativeWidgetBridge {
     targetPerSession: number;
     lastIncrementAt: number;
   }>;
+  syncPrayerCheckIns?(opts: { dateKey: string; checkInsJson: string }): Promise<{ status: string }>;
+  consumePendingWidgetCheckIns?(): Promise<{ itemsJson: string }>;
+  getWidgetTickStats?(): Promise<{
+    tickMode: string;
+    intervalMs: number;
+    screenOn: boolean;
+    charging: boolean;
+    interactive: boolean;
+    updatesLastHour: number;
+    screenOffUpdatesLastHour: number;
+  }>;
 }
 
 let nativePluginInstance: NativeWidgetBridge | null = null;
@@ -209,6 +220,69 @@ export async function getTasbeehState(): Promise<{
     return await plugin.getTasbeehState();
   } catch (err) {
     console.warn('[WidgetBridge] getTasbeehState skipped:', err);
+    return null;
+  }
+}
+
+export async function syncPrayerCheckIns(
+  dateKey: string,
+  checkIns: Record<string, boolean>
+): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.syncPrayerCheckIns !== 'function') return;
+    await plugin.syncPrayerCheckIns({
+      dateKey,
+      checkInsJson: JSON.stringify(checkIns),
+    });
+  } catch (err) {
+    console.debug('[WidgetBridge] syncPrayerCheckIns skipped:', err);
+  }
+}
+
+export interface NativePendingWidgetCheckIn {
+  id: string;
+  dateKey: string;
+  prayer: 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
+  previousCompleted: boolean;
+  newCompleted: boolean;
+  timestamp: number;
+}
+
+export async function consumePendingWidgetCheckIns(): Promise<NativePendingWidgetCheckIn[]> {
+  if (!Capacitor.isNativePlatform()) return [];
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.consumePendingWidgetCheckIns !== 'function') return [];
+    const res = await plugin.consumePendingWidgetCheckIns();
+    if (!res?.itemsJson) return [];
+    const parsed = JSON.parse(res.itemsJson);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.debug('[WidgetBridge] consumePendingWidgetCheckIns skipped:', err);
+    return [];
+  }
+}
+
+export interface NativeWidgetTickStats {
+  tickMode: string;
+  intervalMs: number;
+  screenOn: boolean;
+  charging: boolean;
+  interactive: boolean;
+  updatesLastHour: number;
+  screenOffUpdatesLastHour: number;
+}
+
+export async function getWidgetTickStats(): Promise<NativeWidgetTickStats | null> {
+  if (!Capacitor.isNativePlatform()) return null;
+  try {
+    const plugin = getNativePlugin();
+    if (!plugin || typeof plugin.getWidgetTickStats !== 'function') return null;
+    return await plugin.getWidgetTickStats();
+  } catch (err) {
+    console.debug('[WidgetBridge] getWidgetTickStats skipped:', err);
     return null;
   }
 }

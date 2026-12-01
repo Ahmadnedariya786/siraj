@@ -17,9 +17,18 @@
  * the legacy `notifyWidgetDataChanged` API.
  */
 
-import { useEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { syncQuranProgress, pushTasbeehIncrement, getTasbeehState } from '@/lib/widgetBridge';
 import type { QuranProgressPayload } from '@/lib/widget-types';
+import { useToast } from '@/hooks/use-toast';
+import { ToastAction, type ToastActionElement } from '@/components/ui/toast';
+import {
+  pushTodayCheckInsToNative,
+  syncNativePendingCheckInsOnOpen,
+  undoWidgetCheckIn,
+  WIDGET_CHECKIN_TOAST_EVENT,
+  type WidgetCheckInUndoItem,
+} from '@/lib/widget-checkin-sync';
 
 const QURAN_PROGRESS_KEY = 'quran-reading-progress';
 const TASBEEH_TOTAL_KEY = 'tasbeeh-total';
@@ -72,6 +81,7 @@ function parseQuranProgress(raw: string | null): QuranProgressPayload | null {
 export function useWidgetSync() {
   // Keep the previous tasbeeh total so we can compute deltas
   const prevTasbeehRef = useRef<number | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     // Initial read
@@ -145,15 +155,50 @@ export function useWidgetSync() {
         .catch((err) => console.debug('[WidgetSync] getTasbeehState skipped:', err));
     };
 
+    const onSalahUpdated = () => {
+      pushTodayCheckInsToNative().catch((err) => {
+        console.debug('[WidgetSync] pushTodayCheckInsToNative skipped:', err);
+      });
+    };
+
+    const onWidgetCheckInToast = (event: Event) => {
+      const detail = (event as CustomEvent<WidgetCheckInUndoItem | undefined>)?.detail;
+      if (!detail || !detail.prayer) return;
+      const label = detail.prayer.charAt(0).toUpperCase() + detail.prayer.slice(1);
+      toast({
+        title: detail.newCompleted ? `${label} checked in` : `${label} unchecked`,
+        description: 'Synced between 6-Prayer Strip widget & Daily Salah journal.',
+        duration: 5000,
+        action: React.createElement(
+          ToastAction,
+          {
+            altText: 'Undo',
+            onClick: () => {
+              undoWidgetCheckIn(detail);
+            },
+          },
+          'Undo',
+        ) as unknown as ToastActionElement,
+      });
+    };
+
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
         pullNativeTasbeeh();
+        syncNativePendingCheckInsOnOpen().catch((err) => {
+          console.debug('[WidgetSync] syncNativePendingCheckInsOnOpen skipped:', err);
+        });
       }
     };
 
     pullNativeTasbeeh();
+    syncNativePendingCheckInsOnOpen().catch((err) => {
+      console.debug('[WidgetSync] initial check-in sync skipped:', err);
+    });
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener(STORAGE_EVENT, onStorage);
+    window.addEventListener('salah-updated', onSalahUpdated);
+    window.addEventListener(WIDGET_CHECKIN_TOAST_EVENT, onWidgetCheckInToast);
     window.addEventListener('noorconnect:quran-progress-changed', onQuranProgressCustom);
     window.addEventListener(TASBEEH_UPDATED_EVENT, onTasbeehCustom);
     window.addEventListener('prayer-offsets-changed', onPrayerSettingsChanged);
@@ -164,6 +209,8 @@ export function useWidgetSync() {
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener(STORAGE_EVENT, onStorage);
+      window.removeEventListener('salah-updated', onSalahUpdated);
+      window.removeEventListener(WIDGET_CHECKIN_TOAST_EVENT, onWidgetCheckInToast);
       window.removeEventListener('noorconnect:quran-progress-changed', onQuranProgressCustom);
       window.removeEventListener(TASBEEH_UPDATED_EVENT, onTasbeehCustom);
       window.removeEventListener('prayer-offsets-changed', onPrayerSettingsChanged);
@@ -171,5 +218,5 @@ export function useWidgetSync() {
       window.removeEventListener('time-format-changed', onPrayerSettingsChanged);
       window.removeEventListener('hijri-date-offset-changed', onPrayerSettingsChanged);
     };
-  }, []);
+  }, [toast]);
 }

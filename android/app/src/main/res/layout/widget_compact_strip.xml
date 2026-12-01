@@ -171,48 +171,65 @@
             android:gravity="center_vertical">
 
             <!-- FAJR -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/widget_col_fajr"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
                 android:layout_marginStart="1.5dp"
-                android:layout_marginEnd="1.5dp"
-                android:paddingStart="1dp"
-                android:paddingEnd="1dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp">
-                <TextView
-                    android:id="@+id/widget_name_fajr"
+                android:layout_marginEnd="1.5dp">
+                <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingStart="1dp"
+                    android:paddingEnd="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+                    <TextView
+                        android:id="@+id/widget_name_fajr"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Fajr"
+                        android:textSize="9.5sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/widget_time_fajr"
+                        android:layout_width="match_parent"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="1.5dp"
+                        android:gravity="center"
+                        android:text="05:45"
+                        android:textSize="12.5sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="10sp"
+                        android:autoSizeMaxTextSize="13sp"
+                        android:autoSizeStepGranularity="0.5sp"
+                        android:fontFamily="sans-serif-condensed"
+                        android:fontFeatureSettings="tnum"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_check_fajr"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Fajr"
-                    android:textSize="9.5sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true" />
-                <TextView
-                    android:id="@+id/widget_time_fajr"
-                    android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:layout_marginTop="1.5dp"
-                    android:gravity="center"
-                    android:text="05:45"
-                    android:textSize="12.5sp"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:autoSizeStepGranularity="0.5sp"
-                    android:fontFamily="sans-serif-condensed"
-                    android:fontFeatureSettings="tnum"
+                    android:layout_gravity="top|end"
+                    android:paddingEnd="2dp"
+                    android:paddingTop="1dp"
+                    android:text="✓"
+                    android:textSize="7.5sp"
                     android:textStyle="bold"
+                    android:textColor="#34D399"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- SUNRISE -->
             <LinearLayout
@@ -259,180 +276,248 @@
             </LinearLayout>
 
             <!-- DHUHR / JUMA -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/widget_col_dhuhr"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
                 android:layout_marginStart="1.5dp"
-                android:layout_marginEnd="1.5dp"
-                android:paddingStart="1dp"
-                android:paddingEnd="1dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp">
-                <TextView
-                    android:id="@+id/widget_name_dhuhr"
+                android:layout_marginEnd="1.5dp">
+                <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingStart="1dp"
+                    android:paddingEnd="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+                    <TextView
+                        android:id="@+id/widget_name_dhuhr"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Dhuhr"
+                        android:textSize="9.5sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/widget_time_dhuhr"
+                        android:layout_width="match_parent"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="1.5dp"
+                        android:gravity="center"
+                        android:text="12:29"
+                        android:textSize="12.5sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="10sp"
+                        android:autoSizeMaxTextSize="13sp"
+                        android:autoSizeStepGranularity="0.5sp"
+                        android:fontFamily="sans-serif-condensed"
+                        android:fontFeatureSettings="tnum"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_check_dhuhr"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Dhuhr"
-                    android:textSize="9.5sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true" />
-                <TextView
-                    android:id="@+id/widget_time_dhuhr"
-                    android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:layout_marginTop="1.5dp"
-                    android:gravity="center"
-                    android:text="12:29"
-                    android:textSize="12.5sp"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:autoSizeStepGranularity="0.5sp"
-                    android:fontFamily="sans-serif-condensed"
-                    android:fontFeatureSettings="tnum"
+                    android:layout_gravity="top|end"
+                    android:paddingEnd="2dp"
+                    android:paddingTop="1dp"
+                    android:text="✓"
+                    android:textSize="7.5sp"
                     android:textStyle="bold"
+                    android:textColor="#34D399"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- ASR -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/widget_col_asr"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
                 android:layout_marginStart="1.5dp"
-                android:layout_marginEnd="1.5dp"
-                android:paddingStart="1dp"
-                android:paddingEnd="1dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp">
-                <TextView
-                    android:id="@+id/widget_name_asr"
+                android:layout_marginEnd="1.5dp">
+                <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingStart="1dp"
+                    android:paddingEnd="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+                    <TextView
+                        android:id="@+id/widget_name_asr"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Asr"
+                        android:textSize="9.5sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/widget_time_asr"
+                        android:layout_width="match_parent"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="1.5dp"
+                        android:gravity="center"
+                        android:text="04:16"
+                        android:textSize="12.5sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="10sp"
+                        android:autoSizeMaxTextSize="13sp"
+                        android:autoSizeStepGranularity="0.5sp"
+                        android:fontFamily="sans-serif-condensed"
+                        android:fontFeatureSettings="tnum"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_check_asr"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Asr"
-                    android:textSize="9.5sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true" />
-                <TextView
-                    android:id="@+id/widget_time_asr"
-                    android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:layout_marginTop="1.5dp"
-                    android:gravity="center"
-                    android:text="04:16"
-                    android:textSize="12.5sp"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:autoSizeStepGranularity="0.5sp"
-                    android:fontFamily="sans-serif-condensed"
-                    android:fontFeatureSettings="tnum"
+                    android:layout_gravity="top|end"
+                    android:paddingEnd="2dp"
+                    android:paddingTop="1dp"
+                    android:text="✓"
+                    android:textSize="7.5sp"
                     android:textStyle="bold"
+                    android:textColor="#34D399"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- MAGHRIB -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/widget_col_maghrib"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
                 android:layout_marginStart="1.5dp"
-                android:layout_marginEnd="1.5dp"
-                android:paddingStart="1dp"
-                android:paddingEnd="1dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp">
-                <TextView
-                    android:id="@+id/widget_name_maghrib"
+                android:layout_marginEnd="1.5dp">
+                <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingStart="1dp"
+                    android:paddingEnd="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+                    <TextView
+                        android:id="@+id/widget_name_maghrib"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Maghrib"
+                        android:textSize="9.5sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/widget_time_maghrib"
+                        android:layout_width="match_parent"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="1.5dp"
+                        android:gravity="center"
+                        android:text="05:55"
+                        android:textSize="12.5sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="10sp"
+                        android:autoSizeMaxTextSize="13sp"
+                        android:autoSizeStepGranularity="0.5sp"
+                        android:fontFamily="sans-serif-condensed"
+                        android:fontFeatureSettings="tnum"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_check_maghrib"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Maghrib"
-                    android:textSize="9.5sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true" />
-                <TextView
-                    android:id="@+id/widget_time_maghrib"
-                    android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:layout_marginTop="1.5dp"
-                    android:gravity="center"
-                    android:text="05:55"
-                    android:textSize="12.5sp"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:autoSizeStepGranularity="0.5sp"
-                    android:fontFamily="sans-serif-condensed"
-                    android:fontFeatureSettings="tnum"
+                    android:layout_gravity="top|end"
+                    android:paddingEnd="2dp"
+                    android:paddingTop="1dp"
+                    android:text="✓"
+                    android:textSize="7.5sp"
                     android:textStyle="bold"
+                    android:textColor="#34D399"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- ISHA -->
-            <LinearLayout
+            <FrameLayout
                 android:id="@+id/widget_col_isha"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:orientation="vertical"
-                android:gravity="center"
                 android:layout_marginStart="1.5dp"
-                android:layout_marginEnd="1.5dp"
-                android:paddingStart="1dp"
-                android:paddingEnd="1dp"
-                android:paddingTop="3dp"
-                android:paddingBottom="3dp">
-                <TextView
-                    android:id="@+id/widget_name_isha"
+                android:layout_marginEnd="1.5dp">
+                <LinearLayout
                     android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:paddingStart="1dp"
+                    android:paddingEnd="1dp"
+                    android:paddingTop="3dp"
+                    android:paddingBottom="3dp">
+                    <TextView
+                        android:id="@+id/widget_name_isha"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="Isha"
+                        android:textSize="9.5sp"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="1"
+                        android:singleLine="true" />
+                    <TextView
+                        android:id="@+id/widget_time_isha"
+                        android:layout_width="match_parent"
+                        android:layout_height="16dp"
+                        android:layout_marginTop="1.5dp"
+                        android:gravity="center"
+                        android:text="07:12"
+                        android:textSize="12.5sp"
+                        android:autoSizeTextType="uniform"
+                        android:autoSizeMinTextSize="10sp"
+                        android:autoSizeMaxTextSize="13sp"
+                        android:autoSizeStepGranularity="0.5sp"
+                        android:fontFamily="sans-serif-condensed"
+                        android:fontFeatureSettings="tnum"
+                        android:textStyle="bold"
+                        android:includeFontPadding="false"
+                        android:maxLines="1" />
+                </LinearLayout>
+                <TextView
+                    android:id="@+id/widget_check_isha"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="Isha"
-                    android:textSize="9.5sp"
-                    android:fontFamily="sans-serif-medium"
-                    android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true" />
-                <TextView
-                    android:id="@+id/widget_time_isha"
-                    android:layout_width="match_parent"
-                    android:layout_height="16dp"
-                    android:layout_marginTop="1.5dp"
-                    android:gravity="center"
-                    android:text="07:12"
-                    android:textSize="12.5sp"
-                    android:autoSizeTextType="uniform"
-                    android:autoSizeMinTextSize="10sp"
-                    android:autoSizeMaxTextSize="13sp"
-                    android:autoSizeStepGranularity="0.5sp"
-                    android:fontFamily="sans-serif-condensed"
-                    android:fontFeatureSettings="tnum"
+                    android:layout_gravity="top|end"
+                    android:paddingEnd="2dp"
+                    android:paddingTop="1dp"
+                    android:text="✓"
+                    android:textSize="7.5sp"
                     android:textStyle="bold"
+                    android:textColor="#34D399"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
-            </LinearLayout>
+                    android:visibility="gone" />
+            </FrameLayout>
 
         </LinearLayout>
 

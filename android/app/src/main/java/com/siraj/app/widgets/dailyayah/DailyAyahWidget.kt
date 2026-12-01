@@ -144,12 +144,14 @@ class DailyAyahWidget : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_daily_ayah)
 
                 // ─── 1. Customizer Styles (Editorial Luxury Card) ───
-                val style = WidgetStyleHelper.parseConfig(context)
+                val prayerPayload = WidgetPrefs.getPrayerPayload(context)
+                val style = WidgetStyleHelper.parseConfig(context, prayerPayload)
                 val bgBitmap = WidgetStyleHelper.renderEditorialBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,
                     opacityPercent = style.opacity,
-                    accentHex = style.accentHex
+                    accentHex = style.accentHex,
+                    contrastGuardActive = style.contrastGuardActive
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 

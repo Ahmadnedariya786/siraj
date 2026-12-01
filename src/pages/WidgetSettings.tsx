@@ -41,14 +41,26 @@ import {
   type WidgetStyleConfig,
   type WidgetSurfaceStyle,
   type WidgetHijriScript,
+  type WidgetTickMode,
   ACCENT_PRESETS,
+  TICK_MODES,
   loadWidgetStyleConfig,
   saveWidgetStyleConfig,
   syncWidgetStyleToNative,
   pinWidgetNative,
   getWidgetCustomizerI18n,
   getActiveThemeHex,
+  resolveCircadianWindow,
+  resolveTickIntervalMs,
 } from '@/lib/widget-customizer';
+import { evaluateContrastGuard } from '@/lib/widget-contrast';
+import {
+  getTodayCheckInMap,
+  togglePrayerCheckInFromWidget,
+  type StripCheckInMap,
+} from '@/lib/widget-checkin-sync';
+import type { PrayerName } from '@/lib/salah-tracker';
+import { useSettings } from '@/contexts/SettingsContext';
 import { getLocalizedPrayerName } from '@/lib/home-prayer-i18n';
 
 const ONGOING_ACCENT_SWATCH_MAP: Record<
@@ -86,10 +98,12 @@ export const WidgetSettings: React.FC = () => {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { language } = useLanguage();
+  const { animationEnabled } = useSettings();
   const strings = useMemo(() => getWidgetCustomizerI18n(language), [language]);
   useIslamicCalendar();
   const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [todayCheckIns, setTodayCheckIns] = useState<StripCheckInMap>(() => getTodayCheckInMap());
 
   useEffect(() => {
     const syncOffset = () => setHijriOffset(getStoredHijriOffset());
@@ -98,6 +112,17 @@ export const WidgetSettings: React.FC = () => {
     return () => {
       window.removeEventListener('hijri-date-offset-changed', syncOffset);
       window.removeEventListener('storage', syncOffset);
+    };
+  }, []);
+
+  // Bidirectional sync with Daily Salah journal & Home Dashboard
+  useEffect(() => {
+    const refreshCheckIns = () => setTodayCheckIns(getTodayCheckInMap());
+    window.addEventListener('salah-updated', refreshCheckIns);
+    window.addEventListener('storage', refreshCheckIns);
+    return () => {
+      window.removeEventListener('salah-updated', refreshCheckIns);
+      window.removeEventListener('storage', refreshCheckIns);
     };
   }, []);
 
@@ -114,6 +139,7 @@ export const WidgetSettings: React.FC = () => {
   const [liveClockTime, setLiveClockTime] = useState<string>('04:17');
   const [syncedRecently, setSyncedRecently] = useState(false);
   const [pinningType, setPinningType] = useState<string | null>(null);
+  const [refreshMotionKey, setRefreshMotionKey] = useState<number>(0);
 
   // Live 7-Widget Interactive Preview Switcher Tab state
   const [previewTab, setPreviewTab] = useState<
@@ -121,7 +147,7 @@ export const WidgetSettings: React.FC = () => {
   >('next_prayer');
   const [tasbeehPreviewCount, setTasbeehPreviewCount] = useState<number>(12);
 
-  // Live TextClock & Chronometer countdown simulator for preview
+  // Live TextClock & Chronometer countdown simulator honoring Tick Mode (recomputed from wall-clock)
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
@@ -138,9 +164,14 @@ export const WidgetSettings: React.FC = () => {
       }
     };
     updateTime();
-    const interval = setInterval(updateTime, 1000);
+    const intervalMs = resolveTickIntervalMs(config.tickMode ?? 'adaptive', {
+      screenOn: true,
+      charging: false,
+      interactive: true,
+    });
+    const interval = setInterval(updateTime, intervalMs);
     return () => clearInterval(interval);
-  }, []);
+  }, [config.tickMode]);
 
   // Authoritative location resolution: latest stored location-storage -> hook -> Chhāpi, India
   const activeLocation = useMemo(() => {
@@ -320,8 +351,10 @@ export const WidgetSettings: React.FC = () => {
     });
   }, [buildFullPayload]);
 
-  // Manual Apply & Refresh Button
+  // Manual Apply & Refresh Button (triggers 220ms cross-fade + 4% scale-in when Fluid Animations ON)
   const handleApply = async () => {
+    setNowTick(Date.now());
+    setRefreshMotionKey((k) => k + 1);
     saveWidgetStyleConfig(config);
 
     try {
@@ -339,6 +372,26 @@ export const WidgetSettings: React.FC = () => {
       title: strings.syncedToastTitle,
       description: strings.syncedToastDesc,
     });
+  };
+
+  // Switch carousel tab with unified cross-fade refresh motion
+  const handleSelectPreviewTab = (nextTab: typeof previewTab) => {
+    if (nextTab !== previewTab) {
+      setPreviewTab(nextTab);
+      setRefreshMotionKey((k) => k + 1);
+    }
+  };
+
+  // Interactive 6-Prayer Strip cell tap handler
+  const handleStripCellTap = (slotId: string) => {
+    if (slotId === 'sunrise') {
+      navigate('/');
+      return;
+    }
+    const validPrayers: PrayerName[] = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+    if (!validPrayers.includes(slotId as PrayerName)) return;
+    togglePrayerCheckInFromWidget(slotId as PrayerName);
+    setTodayCheckIns(getTodayCheckInMap());
   };
 
   // 1-Tap Pin Widget Handler
@@ -370,8 +423,52 @@ export const WidgetSettings: React.FC = () => {
     }
   };
 
-  // Compute Live Preview styles
-  const activePreset = ACCENT_PRESETS[config.accentPreset] || ACCENT_PRESETS.ivory;
+  // Resolve Circadian active prayer window & Live Preview styles (via theme tokens for circadian)
+  const circadianWindow = useMemo(
+    () => resolveCircadianWindow(prayerStripMeta.slots, nowTick),
+    [prayerStripMeta.slots, nowTick]
+  );
+
+  const isCircadian = config.accentPreset === 'circadian';
+  const basePreset = ACCENT_PRESETS[config.accentPreset] || ACCENT_PRESETS.ivory;
+  const activePreset = useMemo(() => {
+    if (isCircadian) {
+      return {
+        id: 'circadian' as const,
+        name: `Auto Circadian • ${circadianWindow.windowName}`,
+        accentHex: circadianWindow.cssVar,
+        textHex: circadianWindow.textCssVar,
+        subHex: circadianWindow.subCssVar,
+        borderHex: circadianWindow.borderCss,
+      };
+    }
+    return basePreset;
+  }, [isCircadian, circadianWindow, basePreset]);
+
+  const contrastGuard = useMemo(
+    () =>
+      evaluateContrastGuard({
+        opacity: config.opacity,
+        surfaceStyle: config.surfaceStyle,
+        themeHex: getActiveThemeHex(),
+        textHex: isCircadian ? circadianWindow.textHex : basePreset.textHex,
+        subHex: isCircadian ? circadianWindow.subHex : basePreset.subHex,
+        accentHex: isCircadian ? circadianWindow.accentHex : basePreset.accentHex,
+      }),
+    [config.opacity, config.surfaceStyle, isCircadian, circadianWindow, basePreset]
+  );
+
+  const scrimRowStyle = useMemo<React.CSSProperties | undefined>(
+    () =>
+      contrastGuard.active
+        ? {
+            backgroundColor: contrastGuard.scrimRgba,
+            borderRadius: '12px',
+            padding: '5px 8px',
+          }
+        : undefined,
+    [contrastGuard.active, contrastGuard.scrimRgba]
+  );
 
   const surfaceLabel = useMemo(() => {
     if (config.surfaceStyle === 'oled') return 'OLED';
@@ -566,21 +663,37 @@ export const WidgetSettings: React.FC = () => {
 
         {/* ── 3-STYLE LIVE PREVIEW SWITCHER ── */}
         <section className="space-y-2.5">
-          <div className="flex items-center justify-between px-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
             <Label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] flex items-center gap-1.5">
               <Eye className="w-3.5 h-3.5 text-[var(--accent-text)]" />
               {strings.livePreview}
             </Label>
-            <span
-              className="text-[10px] font-mono px-2 py-0.5 rounded-full border transition-all"
-              style={{
-                borderColor: activePreset.borderHex,
-                color: activePreset.accentHex,
-                background: 'var(--surface-2)',
-              }}
-            >
-              {config.opacity}% • {activePreset.name} • {surfaceLabel} • {config.fontScale}%
-            </span>
+            <div className="flex flex-wrap items-center justify-end gap-1.5 min-w-0">
+              {contrastGuard.active && (
+                <span
+                  data-testid="contrast-guard-chip"
+                  className="text-[10px] font-bold px-2 py-0.5 rounded-full border whitespace-nowrap"
+                  style={{
+                    borderColor: 'var(--warning)',
+                    color: 'var(--warning)',
+                    background: 'var(--surface-2)',
+                  }}
+                >
+                  {strings.contrastGuardChip}
+                </span>
+              )}
+              <span
+                data-testid="preview-meta-chip"
+                className="text-[10px] font-mono px-2 py-0.5 rounded-full border transition-all max-w-full truncate"
+                style={{
+                  borderColor: activePreset.borderHex,
+                  color: activePreset.accentHex,
+                  background: 'var(--surface-2)',
+                }}
+              >
+                {config.opacity}% • {activePreset.name} • {surfaceLabel} • {config.fontScale}%
+              </span>
+            </div>
           </div>
 
           {/* 7-Widget Scrollable Pill Switcher */}
@@ -602,7 +715,7 @@ export const WidgetSettings: React.FC = () => {
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setPreviewTab(tab.id as typeof previewTab)}
+                  onClick={() => handleSelectPreviewTab(tab.id as typeof previewTab)}
                   className="px-3 py-1.5 text-xs font-bold rounded-xl transition-all text-center cursor-pointer whitespace-nowrap shrink-0"
                   style={{
                     background: isActive ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'transparent',
@@ -618,9 +731,10 @@ export const WidgetSettings: React.FC = () => {
 
           {/* LIVE PREVIEW CONTAINER (Pure opaque & depth rendering without blur filter) */}
           <div
-            className={`relative rounded-3xl overflow-hidden transition-all duration-300 border shadow-2xl ${
-              previewTab === 'compact_strip' ? 'p-2.5 sm:p-4' : 'p-4 sm:p-5'
-            }`}
+            data-testid="widget-preview-container"
+            className={`relative rounded-3xl overflow-hidden border shadow-2xl ${
+              animationEnabled ? 'transition-colors duration-200' : ''
+            } ${previewTab === 'compact_strip' ? 'p-2.5 sm:p-4' : 'p-4 sm:p-5'}`}
             style={{
               backgroundColor: previewSurfaceBg,
               borderColor: config.surfaceStyle === 'frosted' ? 'rgba(255, 255, 255, 0.22)' : activePreset.borderHex,
@@ -629,11 +743,18 @@ export const WidgetSettings: React.FC = () => {
                 : `0 12px 36px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, ${config.opacity * 0.0015})`,
             }}
           >
+            <div
+              key={`${previewTab}-${refreshMotionKey}`}
+              data-testid="widget-preview-stage"
+              data-refresh-motion={animationEnabled ? 'crossfade-220ms' : 'instant'}
+              data-motion-key={refreshMotionKey}
+              className={animationEnabled ? 'widget-crossfade-enter' : undefined}
+            >
             {/* ══════ PREVIEW 1: NEXT PRAYER FLAGSHIP CARD (4x2) ══════ */}
             {previewTab === 'next_prayer' && (
               <div className="space-y-2.5">
                 {/* Top row: سِراج + City Pill | Hijri + Gregorian */}
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2" style={scrimRowStyle}>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
                       className="font-arabic font-bold text-sm leading-none shrink-0"
@@ -672,7 +793,7 @@ export const WidgetSettings: React.FC = () => {
                 </div>
 
                 {/* Middle Hero Section */}
-                <div className="flex items-center justify-between gap-3 py-0.5">
+                <div className="flex items-center justify-between gap-3 py-0.5" style={scrimRowStyle}>
                   <div className="min-w-0">
                     <div
                       className="text-[9px] font-bold tracking-widest uppercase mb-0.5"
@@ -733,11 +854,13 @@ export const WidgetSettings: React.FC = () => {
 
                 {/* Bottom 6-Prayer Mini Strip + Progress Bar */}
                 {config.showFullStrip && (
-                  <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'rgba(255, 255, 255, 0.14)' }}>
+                  <div className="pt-2 border-t space-y-1.5" style={{ borderColor: 'rgba(255, 255, 255, 0.14)', ...(scrimRowStyle || {}) }}>
                     <div className="grid grid-cols-6 gap-1 text-center">
                       {prayerStripMeta.slots.map((slot) => {
-                        const ongoingSwatch =
-                          ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory;
+                        const ongoingSwatch = isCircadian
+                          ? { pillBg: circadianWindow.cssVar, ink: circadianWindow.ongoingPillInk }
+                          : (ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory);
+                        const isChecked = slot.id !== 'sunrise' && Boolean(todayCheckIns[slot.id as PrayerName]);
                         let pillBg = 'transparent';
                         let nameCol = 'rgba(255,255,255,0.85)';
                         let timeCol = '#FFFFFF';
@@ -754,7 +877,15 @@ export const WidgetSettings: React.FC = () => {
                           nameCol = '#FDE68A';
                         }
                         return (
-                          <div key={slot.id} className="py-1 rounded-lg" style={{ backgroundColor: pillBg }}>
+                          <div key={slot.id} className="relative py-1 rounded-lg" style={{ backgroundColor: pillBg }}>
+                            {isChecked && (
+                              <span
+                                className="absolute top-0.5 right-0.5 text-[7px] font-bold leading-none"
+                                style={{ color: slot.isCurrentOngoing || slot.isNextUpcoming ? nameCol : 'var(--success)' }}
+                              >
+                                ✓
+                              </span>
+                            )}
                             <div className="text-[8px] font-bold truncate" style={{ color: nameCol }}>
                               {slot.titleCase}
                             </div>
@@ -831,7 +962,14 @@ export const WidgetSettings: React.FC = () => {
                     </svg>
 
                     {/* Center Content Inside Circular Bezel (zero detached ↻ box) */}
-                    <div className="relative z-10 flex flex-col items-center justify-center text-center px-5">
+                    <div
+                      className="relative z-10 flex flex-col items-center justify-center text-center px-5 py-2"
+                      style={
+                        contrastGuard.active
+                          ? { backgroundColor: contrastGuard.scrimRgba, borderRadius: '9999px' }
+                          : undefined
+                      }
+                    >
                       <span
                         dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
                         className={`text-[9.5px] font-bold tracking-tight truncate max-w-[120px] ${
@@ -887,8 +1025,9 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 3: FLAGSHIP 6-PRAYER STRIP (4x1 / 4x2) ══════ */}
             {previewTab === 'compact_strip' && (() => {
-              const ongoingSwatch =
-                ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory;
+              const ongoingSwatch = isCircadian
+                ? { pillBg: circadianWindow.cssVar, ink: circadianWindow.ongoingPillInk }
+                : (ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory);
               const isArabicScript = (config.hijriScript ?? 'arabic') === 'arabic';
               const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
 
@@ -898,11 +1037,11 @@ export const WidgetSettings: React.FC = () => {
                     className="rounded-[18px] px-2.5 py-2 border transition-all"
                     style={{
                       backgroundColor: previewSurfaceBg,
-                      borderColor: hexToRgba(activePreset.accentHex, 0.28),
+                      borderColor: activePreset.borderHex,
                     }}
                   >
                     {/* Strictly Single-Line 3-Zone Header Bar (Zero Hijri truncation!) */}
-                    <div className="flex items-center justify-between gap-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1 min-w-0" style={scrimRowStyle}>
                       {/* Left: Concise Date (Nov 29 Sun) */}
                       <span
                         className="text-[10.5px] font-bold leading-none whitespace-nowrap shrink-0"
@@ -954,18 +1093,20 @@ export const WidgetSettings: React.FC = () => {
                       style={{ backgroundColor: 'rgba(255, 255, 255, 0.14)' }}
                     />
 
-                    {/* Spacious 6-Column Prayer Strip (grid-cols-6 gap-1, zero digit collision!) */}
-                    <div className="grid grid-cols-6 gap-1 text-center">
+                    {/* Spacious 6-Column Interactive Prayer Strip (tap prayer -> check-in; tap Sunrise -> Home) */}
+                    <div className="grid grid-cols-6 gap-1 text-center" style={scrimRowStyle}>
                       {prayerStripMeta.slots.map((slot) => {
                         const isSunrise = slot.id === 'sunrise';
                         const isNextUpcoming = slot.isNextUpcoming;
                         const isCurrentOngoing = slot.isCurrentOngoing;
                         const isPassed = slot.isPassed;
+                        const isChecked = !isSunrise && Boolean(todayCheckIns[slot.id as PrayerName]);
 
                         let pillBg = 'transparent';
                         let pillBorder = 'transparent';
                         let nameCol = 'rgba(255, 255, 255, 0.95)';
                         let timeCol = '#FFFFFF';
+                        let checkCol = 'var(--success)';
 
                         if (isSunrise) {
                           pillBg = 'rgba(245, 158, 11, 0.10)';
@@ -976,24 +1117,46 @@ export const WidgetSettings: React.FC = () => {
                           pillBg = '#F8FAFC';
                           nameCol = '#0B0E14';
                           timeCol = '#0B0E14';
+                          checkCol = '#047857';
                         } else if (isCurrentOngoing) {
                           pillBg = ongoingSwatch.pillBg;
                           nameCol = ongoingSwatch.ink;
                           timeCol = ongoingSwatch.ink;
+                          checkCol = ongoingSwatch.ink;
+                        } else if (isChecked) {
+                          pillBg = 'rgba(16, 185, 129, 0.20)';
+                          pillBorder = 'rgba(52, 211, 153, 0.55)';
+                          nameCol = '#ECFDF5';
+                          timeCol = '#FFFFFF';
+                          checkCol = '#34D399';
                         } else if (isPassed) {
                           nameCol = 'rgba(255, 255, 255, 0.68)';
                           timeCol = 'rgba(255, 255, 255, 0.68)';
                         }
 
                         return (
-                          <div
+                          <button
                             key={slot.id}
-                            className="min-w-0 flex flex-col items-center justify-center rounded-lg py-1.5 px-0.5 transition-all"
+                            type="button"
+                            data-testid={`strip-cell-${slot.id}`}
+                            data-checked={isChecked ? 'true' : 'false'}
+                            onClick={() => handleStripCellTap(slot.id)}
+                            aria-label={isSunrise ? 'Sunrise — open Home' : `Toggle ${slot.titleCase} check-in`}
+                            className="relative min-w-0 flex flex-col items-center justify-center rounded-lg py-1.5 px-0.5 transition-all cursor-pointer active:scale-95"
                             style={{
                               backgroundColor: pillBg,
                               border: pillBorder !== 'transparent' ? `1px solid ${pillBorder}` : 'none',
                             }}
                           >
+                            {isChecked && (
+                              <span
+                                data-testid={`strip-check-${slot.id}`}
+                                className="absolute top-0.5 right-0.5 text-[7.5px] font-bold leading-none"
+                                style={{ color: checkCol }}
+                              >
+                                ✓
+                              </span>
+                            )}
                             <span
                               className="text-[9px] font-medium leading-none truncate max-w-full"
                               style={{ color: nameCol }}
@@ -1007,7 +1170,7 @@ export const WidgetSettings: React.FC = () => {
                             >
                               {slot.time.replace(/\s*(?:AM|PM|am|pm)/i, '').trim()}
                             </span>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -1028,7 +1191,7 @@ export const WidgetSettings: React.FC = () => {
                   </div>
 
                   <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
-                    4×1 / 4×2 Flagship 6-Prayer Strip{config.showCity ? ` · ${shortCity}` : ''}
+                    4×1 / 4×2 6-Prayer Strip • Tap prayer to check in • Sunrise opens Home
                   </div>
                 </div>
               );
@@ -1036,7 +1199,7 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 4: DAILY AYAH (4x2) ══════ */}
             {previewTab === 'daily_ayah' && (
-              <div className="relative pl-3.5 space-y-2.5">
+              <div className="relative pl-3.5 space-y-2.5" style={scrimRowStyle}>
                 <div
                   className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full"
                   style={{ backgroundColor: activePreset.accentHex }}
@@ -1086,7 +1249,7 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 5: DAILY HADITH (4x2) ══════ */}
             {previewTab === 'daily_hadith' && (
-              <div className="relative pl-3.5 space-y-2.5">
+              <div className="relative pl-3.5 space-y-2.5" style={scrimRowStyle}>
                 <div
                   className="absolute left-0 top-1 bottom-1 w-[3px] rounded-full"
                   style={{ backgroundColor: activePreset.accentHex }}
@@ -1134,7 +1297,7 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 6: QURAN PROGRESS (2x2) ══════ */}
             {previewTab === 'quran_progress' && (
-              <div className="flex items-center justify-between gap-4 py-1">
+              <div className="flex items-center justify-between gap-4 py-1" style={scrimRowStyle}>
                 <div className="relative w-20 h-20 flex items-center justify-center shrink-0">
                   <svg viewBox="0 0 80 80" className="w-full h-full">
                     <circle cx="40" cy="40" r="33" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.2" strokeWidth="6" />
@@ -1179,7 +1342,7 @@ export const WidgetSettings: React.FC = () => {
 
             {/* ══════ PREVIEW 7: INTERACTIVE TASBEEH (2x2) ══════ */}
             {previewTab === 'tasbeeh' && (
-              <div className="relative flex flex-col items-center justify-center py-1.5 space-y-1.5 select-none">
+              <div className="relative flex flex-col items-center justify-center py-1.5 space-y-1.5 select-none" style={scrimRowStyle}>
                 {/* Top Arabic Dhikr chip cleanly above ring */}
                 <span
                   className="text-[10.5px] font-bold px-2.5 py-0.5 rounded-full border font-arabic"
@@ -1248,6 +1411,7 @@ export const WidgetSettings: React.FC = () => {
                 </div>
               </div>
             )}
+            </div>
           </div>
         </section>
 
@@ -1352,32 +1516,91 @@ export const WidgetSettings: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
-            {(Object.values(ACCENT_PRESETS) as typeof activePreset[]).map((preset) => {
+            {Object.values(ACCENT_PRESETS).map((preset) => {
               const isSelected = config.accentPreset === preset.id;
+              const isCircadianSwatch = preset.id === 'circadian';
               return (
                 <button
                   key={preset.id}
                   type="button"
+                  data-testid={`swatch-${preset.id}`}
                   onClick={() => updateConfig({ accentPreset: preset.id })}
-                  className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 active:scale-95 cursor-pointer ${isSelected
+                  className={`p-2.5 rounded-xl border text-left transition-all flex items-center gap-2.5 active:scale-95 cursor-pointer ${
+                    isCircadianSwatch ? 'col-span-2 sm:col-span-3' : ''
+                  } ${
+                    isSelected
                       ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]/30'
                       : 'border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--text-secondary)]/40'
-                    }`}
+                  }`}
                 >
                   <div
                     className="w-6 h-6 rounded-full border flex items-center justify-center flex-shrink-0 shadow-sm"
-                    style={{
-                      backgroundColor: preset.accentHex,
-                      borderColor: 'rgba(255, 255, 255, 0.4)',
-                    }}
+                    style={
+                      isCircadianSwatch
+                        ? {
+                            background: `linear-gradient(135deg, var(--widget-circadian-fajr), var(--widget-circadian-dhuhr), var(--widget-circadian-maghrib), var(--widget-circadian-isha))`,
+                            borderColor: 'rgba(255, 255, 255, 0.45)',
+                          }
+                        : {
+                            backgroundColor: preset.accentHex,
+                            borderColor: 'rgba(255, 255, 255, 0.4)',
+                          }
+                    }
                   >
                     {isSelected && <Check className="w-3.5 h-3.5 text-black stroke-[3]" />}
                   </div>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold leading-tight break-words text-[var(--text-primary)]">
                       {preset.name}
                     </div>
+                    {isCircadianSwatch && (
+                      <div className="text-[10px] font-medium text-[var(--text-secondary)] truncate mt-0.5">
+                        Active: {circadianWindow.windowName} ({circadianWindow.label})
+                      </div>
+                    )}
                   </div>
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* ── 3B. ADAPTIVE TICK & BATTERY CADENCE ── */}
+        <Card className="p-4 space-y-3 rounded-2xl">
+          <div>
+            <Label className="text-sm font-bold flex items-center gap-2">
+              <Clock className="w-4 h-4 text-[var(--accent-text)]" />
+              {strings.tickModeTitle}
+            </Label>
+            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+              {strings.tickModeSub}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 pt-1">
+            {(Object.values(TICK_MODES) as Array<typeof TICK_MODES[WidgetTickMode]>).map((mode) => {
+              const isSelected = (config.tickMode ?? 'adaptive') === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  data-testid={`tick-mode-${mode.id}`}
+                  onClick={() => updateConfig({ tickMode: mode.id })}
+                  className={`p-3 rounded-xl border text-left transition-all flex items-center justify-between gap-2 active:scale-98 cursor-pointer ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-2 ring-[var(--accent)]/30'
+                      : 'border-[var(--border)] bg-[var(--surface-2)] hover:border-[var(--text-secondary)]/40'
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-bold text-[var(--text-primary)]">{mode.label}</div>
+                    <div className="text-[10.5px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                      {mode.description}
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--accent-text)] shrink-0">
+                    {mode.badge}
+                  </span>
                 </button>
               );
             })}

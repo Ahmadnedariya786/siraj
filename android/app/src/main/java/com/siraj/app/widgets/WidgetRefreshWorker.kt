@@ -99,6 +99,9 @@ class WidgetRefreshWorker(
         @JvmStatic
         fun refreshAllWidgetsNow(context: Context) {
             try {
+                val screenOn = WidgetTickCoordinator.isScreenOn(context)
+                WidgetPrefs.recordWidgetUpdateTimestamp(context, screenOn)
+                WidgetTickCoordinator.scheduleNextTick(context)
                 val mgr = AppWidgetManager.getInstance(context) ?: return
                 WIDGET_PROVIDERS.forEach { provider ->
                     try {

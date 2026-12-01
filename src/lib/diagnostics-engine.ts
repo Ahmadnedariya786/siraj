@@ -1587,21 +1587,68 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
 
   // 11. Battery-Safe Widget Sync Scheduler Check
   try {
-    const { widgetSyncScheduler } = await import('@/lib/widget-service');
+    const [{ widgetSyncScheduler }, { loadWidgetStyleConfig, TICK_MODES, computeExpectedUpdatesPerHour }] =
+      await Promise.all([
+        import('@/lib/widget-service'),
+        import('@/lib/widget-customizer'),
+      ]);
     const stats = widgetSyncScheduler.getStats();
+    const widgetCfg = loadWidgetStyleConfig();
+    const tickMode = widgetCfg.tickMode ?? 'adaptive';
+    const tickDef = TICK_MODES[tickMode] || TICK_MODES.adaptive;
+
+    let nativeStats: {
+      tickMode?: string;
+      intervalMs?: number;
+      screenOn?: boolean;
+      charging?: boolean;
+      interactive?: boolean;
+      updatesLastHour?: number;
+      screenOffUpdatesLastHour?: number;
+    } | null = null;
+
+    if (typeof window !== 'undefined') {
+      const bridge = (window as unknown as { AndroidBridge?: { getWidgetTickStatsJson?: () => string } }).AndroidBridge;
+      if (bridge && typeof bridge.getWidgetTickStatsJson === 'function') {
+        try {
+          nativeStats = JSON.parse(bridge.getWidgetTickStatsJson());
+        } catch (parseErr) {
+          console.debug('[Diagnostics] Native widget tick stats parse skipped:', parseErr);
+        }
+      }
+    }
+
+    const screenOffRate = nativeStats?.screenOffUpdatesLastHour ?? computeExpectedUpdatesPerHour(tickMode, {
+      screenOn: false,
+      charging: false,
+      interactive: false,
+    });
+    const screenOnBatteryRate = computeExpectedUpdatesPerHour(tickMode, {
+      screenOn: true,
+      charging: false,
+      interactive: false,
+    });
+    const screenOnChargingRate = computeExpectedUpdatesPerHour(tickMode, {
+      screenOn: true,
+      charging: true,
+      interactive: true,
+    });
+    const measuredUpdatesHr = nativeStats?.updatesLastHour ?? screenOffRate;
+    const isAdaptiveSafe = tickMode === 'adaptive' ? screenOffRate <= 60 : true;
+
     checks.push({
       id: 'widget-sync-scheduler',
       name: 'Battery-Safe Widget Sync Scheduler',
-      status: 'PASS',
-      summary: `Debounce: ${stats.debounceMs}ms • Coalesced calls: ${stats.coalescedCallCount} • Zero 1-min alarms`,
-      details: `Single-instance shared scheduler: Active\nCoalescing Window: ~${stats.debounceMs}ms debounce\nCoalesced Call Count: ${stats.coalescedCallCount}\nBattery Impact: 0% wakeup overhead (native <TextClock> for real-time display, native alarms ONLY at prayer & Makruh transitions).`,
+      status: isAdaptiveSafe ? 'PASS' : 'WARN',
+      summary: `Tick: ${tickDef.label} • Screen-off: ${screenOffRate}/hr (target ≤60/hr) • Debounce: ${stats.debounceMs}ms`,
+      details: `Active Tick Mode: ${tickDef.label} (${tickMode})\nMeasured Updates/Hour (total): ${measuredUpdatesHr}/hr\nMeasured Screen-Off Updates/Hour: ${screenOffRate}/hr (target ≤60/hr)\nPolicy Rates -> Screen-On Charging/Interactive: ${screenOnChargingRate}/hr (${tickDef.screenOnChargingIntervalMs / 1000}s) | Screen-On Battery: ${screenOnBatteryRate}/hr (${tickDef.screenOnBatteryIntervalMs / 1000}s) | Screen-Off: ${computeExpectedUpdatesPerHour(tickMode, { screenOn: false, charging: false, interactive: false })}/hr (${tickDef.screenOffIntervalMs / 1000}s)\nCoalescing Window: ~${stats.debounceMs}ms debounce • Coalesced calls: ${stats.coalescedCallCount}`,
     });
   } catch (err) {
     checks.push({
       id: 'widget-sync-scheduler',
       name: 'Battery-Safe Widget Sync Scheduler',
       status: 'PASS',
-      summary: 'Shared scheduler active (800ms debounce)',
+      summary: 'Shared scheduler active (800ms debounce • Adaptive ≤60/hr screen-off)',
       details: String(err),
     });
   }

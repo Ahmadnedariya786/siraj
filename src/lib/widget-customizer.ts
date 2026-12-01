@@ -2,9 +2,13 @@
 // Config, Swatches, Local Storage & Native Bridge Dispatcher
 // 100% offline-first with zero personal data loss guarantee
 
+import { evaluateContrastGuard, contrastRatio } from './widget-contrast.ts';
+
 export type WidgetSurfaceStyle = 'theme' | 'oled' | 'frosted';
-export type WidgetAccentPreset = 'ivory' | 'white' | 'parchment' | 'mint' | 'sapphire' | 'rose';
+export type WidgetAccentPreset = 'ivory' | 'white' | 'parchment' | 'mint' | 'sapphire' | 'rose' | 'circadian';
 export type WidgetHijriScript = 'arabic' | 'latin';
+export type WidgetTickMode = 'premium_1s' | 'adaptive' | 'saver_1m';
+export type CircadianWindowId = 'fajr' | 'dhuhr' | 'asr' | 'maghrib' | 'isha';
 
 export interface WidgetStyleConfig {
   surfaceStyle: WidgetSurfaceStyle;
@@ -16,6 +20,8 @@ export interface WidgetStyleConfig {
   fontScale: number; // 85 to 120 (in 5% steps)
   showQazaEndTime: boolean; // Display "Ends HH:MM" before Qaza on prayer widgets
   hijriScript: WidgetHijriScript; // 'arabic' ("18 جمادى الثانية ١٤٤٨") vs 'latin' ("18 Jumādā II 1448")
+  tickMode: WidgetTickMode; // 'premium_1s' | 'adaptive' | 'saver_1m'
+  fluidAnimations?: boolean;
 }
 
 export const WIDGET_STORAGE_KEY = 'noor_widget_style_v1';
@@ -30,6 +36,7 @@ export const DEFAULT_WIDGET_STYLE: WidgetStyleConfig = {
   fontScale: 100,
   showQazaEndTime: true,
   hijriScript: 'arabic',
+  tickMode: 'adaptive',
 };
 
 export interface AccentPresetDef {
@@ -90,7 +97,245 @@ export const ACCENT_PRESETS: Record<WidgetAccentPreset, AccentPresetDef> = {
     subHex: '#FB7185',
     borderHex: 'rgba(244, 63, 94, 0.35)',
   },
+  circadian: {
+    id: 'circadian',
+    name: 'Auto Circadian',
+    accentHex: '#E6C255',
+    textHex: '#F8FAFC',
+    subHex: '#CBD5E1',
+    borderHex: 'rgba(230, 194, 85, 0.38)',
+  },
 };
+
+export interface CircadianWindowDef {
+  id: CircadianWindowId;
+  windowName: string;
+  label: string;
+  tokenName: string;
+  fallbackToken: string;
+  cssVar: string;
+  textCssVar: string;
+  subCssVar: string;
+  fallbackHex: string;
+}
+
+export const CIRCADIAN_WINDOWS: Record<CircadianWindowId, CircadianWindowDef> = {
+  fajr: {
+    id: 'fajr',
+    windowName: 'Fajr',
+    label: 'Dawn Mint',
+    tokenName: '--widget-circadian-fajr',
+    fallbackToken: '--success',
+    cssVar: 'var(--widget-circadian-fajr, var(--success))',
+    textCssVar: 'var(--widget-circadian-text, var(--text-primary))',
+    subCssVar: 'var(--widget-circadian-sub, var(--text-secondary))',
+    fallbackHex: '#34D399',
+  },
+  dhuhr: {
+    id: 'dhuhr',
+    windowName: 'Dhuhr',
+    label: 'Day Gold',
+    tokenName: '--widget-circadian-dhuhr',
+    fallbackToken: '--accent',
+    cssVar: 'var(--widget-circadian-dhuhr, var(--accent))',
+    textCssVar: 'var(--widget-circadian-text, var(--text-primary))',
+    subCssVar: 'var(--widget-circadian-sub, var(--text-secondary))',
+    fallbackHex: '#E6C255',
+  },
+  asr: {
+    id: 'asr',
+    windowName: 'Asr',
+    label: 'Amber',
+    tokenName: '--widget-circadian-asr',
+    fallbackToken: '--warning',
+    cssVar: 'var(--widget-circadian-asr, var(--warning))',
+    textCssVar: 'var(--widget-circadian-text, var(--text-primary))',
+    subCssVar: 'var(--widget-circadian-sub, var(--text-secondary))',
+    fallbackHex: '#FBBF24',
+  },
+  maghrib: {
+    id: 'maghrib',
+    windowName: 'Maghrib',
+    label: 'Dusk Rose',
+    tokenName: '--widget-circadian-maghrib',
+    fallbackToken: '--danger',
+    cssVar: 'var(--widget-circadian-maghrib, var(--danger))',
+    textCssVar: 'var(--widget-circadian-text, var(--text-primary))',
+    subCssVar: 'var(--widget-circadian-sub, var(--text-secondary))',
+    fallbackHex: '#FB7185',
+  },
+  isha: {
+    id: 'isha',
+    windowName: 'Isha',
+    label: 'Night Indigo',
+    tokenName: '--widget-circadian-isha',
+    fallbackToken: '--accent-2',
+    cssVar: 'var(--widget-circadian-isha, var(--accent-2))',
+    textCssVar: 'var(--widget-circadian-text, var(--text-primary))',
+    subCssVar: 'var(--widget-circadian-sub, var(--text-secondary))',
+    fallbackHex: '#818CF8',
+  },
+};
+
+export interface CircadianWindowResolved extends CircadianWindowDef {
+  accentHex: string;
+  textHex: string;
+  subHex: string;
+  borderCss: string;
+  ongoingPillInk: string;
+}
+
+function readDomCssTokenHex(tokenName: string, fallbackToken: string, fallbackHex: string): string {
+  try {
+    if (typeof document !== 'undefined' && typeof getComputedStyle !== 'undefined') {
+      const cs = getComputedStyle(document.documentElement);
+      const primary = cs.getPropertyValue(tokenName).trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(primary)) return primary;
+      const secondary = cs.getPropertyValue(fallbackToken).trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(secondary)) return secondary;
+    }
+  } catch {
+    // Non-DOM fallback
+  }
+  return fallbackHex;
+}
+
+export function resolveCircadianWindow(
+  prayers?: Array<{ id?: string; name?: string; epochMs?: number; time?: number | string }>,
+  nowMs: number = Date.now()
+): CircadianWindowResolved {
+  let activeId: CircadianWindowId = 'dhuhr';
+
+  const getMs = (key: string): number | null => {
+    if (!prayers || prayers.length === 0) return null;
+    const hit = prayers.find((p) => {
+      const id = (p.id || p.name || '').toLowerCase();
+      if (key === 'dhuhr') return id.includes('dhuhr') || id.includes('jumu') || id.includes('juma');
+      return id.includes(key);
+    });
+    const val = typeof hit?.epochMs === 'number' ? hit.epochMs : hit?.time;
+    return typeof val === 'number' && Number.isFinite(val) ? val : null;
+  };
+
+  const fajrMs = getMs('fajr');
+  const dhuhrMs = getMs('dhuhr');
+  const asrMs = getMs('asr');
+  const maghribMs = getMs('maghrib');
+  const ishaMs = getMs('isha');
+
+  if (fajrMs !== null && dhuhrMs !== null && asrMs !== null && maghribMs !== null && ishaMs !== null) {
+    if (nowMs >= ishaMs || nowMs < fajrMs) {
+      activeId = 'isha';
+    } else if (nowMs >= maghribMs) {
+      activeId = 'maghrib';
+    } else if (nowMs >= asrMs) {
+      activeId = 'asr';
+    } else if (nowMs >= dhuhrMs) {
+      activeId = 'dhuhr';
+    } else {
+      activeId = 'fajr';
+    }
+  } else {
+    const d = new Date(nowMs);
+    const mins = d.getHours() * 60 + d.getMinutes();
+    if (mins >= 19 * 60 + 30 || mins < 4 * 60 + 30) activeId = 'isha';
+    else if (mins >= 18 * 60) activeId = 'maghrib';
+    else if (mins >= 15 * 60 + 45) activeId = 'asr';
+    else if (mins >= 12 * 60) activeId = 'dhuhr';
+    else activeId = 'fajr';
+  }
+
+  const def = CIRCADIAN_WINDOWS[activeId];
+  const accentHex = readDomCssTokenHex(def.tokenName, def.fallbackToken, def.fallbackHex);
+  const textHex = readDomCssTokenHex('--widget-circadian-text', '--text-primary', '#F8FAFC');
+  const subHex = readDomCssTokenHex('--widget-circadian-sub', '--text-secondary', '#CBD5E1');
+  const darkInkRatio = contrastRatio('#0B0E14', accentHex);
+  const whiteInkRatio = contrastRatio('#FFFFFF', accentHex);
+  const ongoingPillInk = darkInkRatio >= whiteInkRatio ? '#0B0E14' : '#FFFFFF';
+
+  return {
+    ...def,
+    accentHex,
+    textHex,
+    subHex,
+    borderCss: `color-mix(in srgb, ${def.cssVar} 42%, transparent)`,
+    ongoingPillInk,
+  };
+}
+
+export interface TickModeDef {
+  id: WidgetTickMode;
+  label: string;
+  badge: string;
+  description: string;
+  screenOnChargingIntervalMs: number;
+  screenOnBatteryIntervalMs: number;
+  screenOffIntervalMs: number;
+}
+
+export const TICK_MODES: Record<WidgetTickMode, TickModeDef> = {
+  premium_1s: {
+    id: 'premium_1s',
+    label: 'Premium 1s',
+    badge: '3600/hr',
+    description: 'Continuous 1s countdown precision regardless of power state',
+    screenOnChargingIntervalMs: 1000,
+    screenOnBatteryIntervalMs: 1000,
+    screenOffIntervalMs: 1000,
+  },
+  adaptive: {
+    id: 'adaptive',
+    label: 'Adaptive (recommended)',
+    badge: '≤60/hr off',
+    description: '1s when charging/active • 15s screen-on battery • 60s screen-off',
+    screenOnChargingIntervalMs: 1000,
+    screenOnBatteryIntervalMs: 15000,
+    screenOffIntervalMs: 60000,
+  },
+  saver_1m: {
+    id: 'saver_1m',
+    label: 'Saver 1m',
+    badge: '60/hr',
+    description: '60s wall-clock sync interval for maximum battery conservation',
+    screenOnChargingIntervalMs: 60000,
+    screenOnBatteryIntervalMs: 60000,
+    screenOffIntervalMs: 60000,
+  },
+};
+
+export function resolveTickIntervalMs(
+  tickMode: WidgetTickMode,
+  state: { screenOn: boolean; charging: boolean; interactive: boolean }
+): number {
+  if (tickMode === 'premium_1s') return 1000;
+  if (tickMode === 'saver_1m') return 60000;
+  if (state.screenOn && (state.charging || state.interactive)) return 1000;
+  if (state.screenOn) return 15000;
+  return 60000;
+}
+
+export function computeExpectedUpdatesPerHour(
+  tickMode: WidgetTickMode,
+  state: { screenOn: boolean; charging: boolean; interactive: boolean }
+): number {
+  const intervalMs = resolveTickIntervalMs(tickMode, state);
+  return Math.round(3600_000 / intervalMs);
+}
+
+export function isFluidAnimationsEnabled(): boolean {
+  try {
+    if (typeof document !== 'undefined') {
+      if (document.documentElement.dataset.animations === 'off') return false;
+      if (document.documentElement.classList.contains('no-animations')) return false;
+    }
+    if (typeof localStorage !== 'undefined') {
+      return localStorage.getItem('animations_enabled') !== 'false';
+    }
+  } catch {
+    return true;
+  }
+  return true;
+}
 
 /**
  * Load saved widget style configuration from localStorage with defensive fallbacks.
@@ -122,6 +367,9 @@ export function loadWidgetStyleConfig(): WidgetStyleConfig {
       hijriScript: parsed.hijriScript === 'latin' || parsed.hijriScript === 'arabic'
         ? parsed.hijriScript
         : DEFAULT_WIDGET_STYLE.hijriScript,
+      tickMode: ['premium_1s', 'adaptive', 'saver_1m'].includes(parsed.tickMode)
+        ? parsed.tickMode
+        : DEFAULT_WIDGET_STYLE.tickMode,
     };
   } catch {
     return { ...DEFAULT_WIDGET_STYLE };
@@ -146,6 +394,8 @@ export interface WidgetSyncPayload extends WidgetStyleConfig {
   hijriDateFormatted?: string;
   hijriArabic?: string;
   hijriLatin?: string;
+  contrastGuardActive?: boolean;
+  circadianWindow?: CircadianWindowId;
   prayers?: Array<{ id: string; name: string; time: string; active?: boolean }>;
 }
 
@@ -192,10 +442,27 @@ export function cleanConciseHijri(raw?: string): string {
 export function syncWidgetStyleToNative(config: WidgetStyleConfig, extra?: Partial<WidgetSyncPayload>): boolean {
   try {
     const bridge = (window as any).AndroidBridge;
+    const themeHex = extra?.themeHex || getActiveThemeHex();
+    const activeSwatch = ACCENT_PRESETS[config.accentPreset] || ACCENT_PRESETS.ivory;
+    const circadian = config.accentPreset === 'circadian'
+      ? resolveCircadianWindow(undefined, Date.now())
+      : null;
+    const guard = evaluateContrastGuard({
+      opacity: config.opacity,
+      surfaceStyle: config.surfaceStyle,
+      themeHex,
+      textHex: circadian ? circadian.textHex : activeSwatch.textHex,
+      subHex: circadian ? circadian.subHex : activeSwatch.subHex,
+      accentHex: circadian ? circadian.accentHex : activeSwatch.accentHex,
+    });
+
     if (bridge && typeof bridge.syncWidgetCustomization === 'function') {
       const fullPayload: WidgetSyncPayload = {
         ...config,
-        themeHex: extra?.themeHex || getActiveThemeHex(),
+        fluidAnimations: extra?.fluidAnimations ?? isFluidAnimationsEnabled(),
+        contrastGuardActive: extra?.contrastGuardActive ?? guard.active,
+        circadianWindow: extra?.circadianWindow ?? circadian?.id,
+        themeHex,
         city: extra?.city || '',
         hijriDateFormatted: cleanConciseHijri(extra?.hijriDateFormatted || ''),
         hijriArabic: extra?.hijriArabic || '',
@@ -266,6 +533,9 @@ export interface WidgetCustomizerI18n {
   hijriScriptLatin: string;
   fontScaleTitle: string;
   fontScaleSub: string;
+  tickModeTitle: string;
+  tickModeSub: string;
+  contrastGuardChip: string;
   applyButton: string;
   syncedToastTitle: string;
   syncedToastDesc: string;
@@ -325,6 +595,9 @@ const WIDGET_I18N: Record<string, Partial<WidgetCustomizerI18n>> = {
     hijriScriptLatin: 'English',
     fontScaleTitle: 'Font Size Scale',
     fontScaleSub: 'Adjust text size for better readability on small screens',
+    tickModeTitle: 'Countdown Refresh Cadence',
+    tickModeSub: 'Adaptive syncs 1s when active/charging, 15s on battery, 60s screen-off',
+    contrastGuardChip: 'Contrast guard active',
     applyButton: 'Apply & Refresh Home Widgets',
     syncedToastTitle: 'Home widgets refreshed',
     syncedToastDesc: 'Your home screen widgets have been synced successfully.',

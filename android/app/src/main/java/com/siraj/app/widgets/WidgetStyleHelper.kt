@@ -8,10 +8,15 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.os.Build
 import android.util.Log
+import androidx.core.content.ContextCompat
+import com.siraj.app.R
 import org.json.JSONObject
 
 object WidgetStyleHelper {
     private const val TAG = "WidgetStyleHelper"
+    private const val CONTRAST_GUARD_OPACITY_THRESHOLD = 40
+    private const val WCAG_AA_BODY_RATIO = 4.5
+    private const val CONTRAST_SCRIM_ALPHA = 219 // ~86% of 255
 
     data class ResolvedStyle(
         val surfaceStyle: String,
@@ -28,10 +33,19 @@ object WidgetStyleHelper {
         val hijriScript: String,
         val accentHex: String,
         val textHex: String,
-        val subHex: String
+        val subHex: String,
+        val tickMode: String = "adaptive",
+        val fluidAnimations: Boolean = true,
+        val circadianWindow: String = "dhuhr",
+        val contrastGuardActive: Boolean = false
     )
 
-    fun parseConfig(context: Context): ResolvedStyle {
+    @JvmOverloads
+    fun parseConfig(
+        context: Context,
+        payload: PrayerPayload? = null,
+        nowMs: Long = System.currentTimeMillis()
+    ): ResolvedStyle {
         val configJson = WidgetPrefs.getWidgetStyleConfig(context)
         var surfaceStyle = "theme"
         var opacity = 85
@@ -45,6 +59,8 @@ object WidgetStyleHelper {
         var city = ""
         var hijriDateFormatted = ""
         var hijriScript = "arabic"
+        var tickMode = WidgetPrefs.getTickMode(context)
+        var fluidAnimations = WidgetPrefs.isFluidAnimationsEnabled(context)
 
         if (!configJson.isNullOrEmpty()) {
             try {
@@ -61,16 +77,34 @@ object WidgetStyleHelper {
                 city = json.optString("city", "")
                 hijriDateFormatted = json.optString("hijriDateFormatted", "")
                 hijriScript = json.optString("hijriScript", "arabic").ifBlank { "arabic" }
+                tickMode = json.optString("tickMode", tickMode).ifBlank { "adaptive" }
+                if (json.has("fluidAnimations")) {
+                    fluidAnimations = json.optBoolean("fluidAnimations", fluidAnimations)
+                }
             } catch (t: Throwable) {
                 Log.w(TAG, "Error parsing widget style config", t)
             }
         }
 
-        val (accentHex, textHex, subHex) = resolveSwatchColors(accentPreset)
+        val clampedOpacity = opacity.coerceIn(0, 100)
+        val circadianWindow = resolveCircadianWindow(payload, nowMs)
+        val (accentHex, textHex, subHex) = if (accentPreset.equals("circadian", ignoreCase = true)) {
+            resolveCircadianColors(context, circadianWindow)
+        } else {
+            resolveSwatchColors(accentPreset)
+        }
+
+        val contrastGuardActive = evaluateContrastGuard(
+            surfaceStyle = surfaceStyle,
+            themeHex = themeHex,
+            opacityPercent = clampedOpacity,
+            textHex = textHex,
+            subHex = subHex
+        )
 
         return ResolvedStyle(
             surfaceStyle = surfaceStyle,
-            opacity = opacity.coerceIn(0, 100),
+            opacity = clampedOpacity,
             accentPreset = accentPreset,
             showCity = showCity,
             showCountdown = showCountdown,
@@ -83,8 +117,115 @@ object WidgetStyleHelper {
             hijriScript = hijriScript,
             accentHex = accentHex,
             textHex = textHex,
-            subHex = subHex
+            subHex = subHex,
+            tickMode = tickMode,
+            fluidAnimations = fluidAnimations,
+            circadianWindow = circadianWindow,
+            contrastGuardActive = contrastGuardActive
         )
+    }
+
+    @JvmStatic
+    fun resolveCircadianWindow(payload: PrayerPayload?, nowMs: Long = System.currentTimeMillis()): String {
+        val prayers = payload?.let { resolveTodaySchedule(it)?.prayers } ?: payload?.prayers
+        if (!prayers.isNullOrEmpty()) {
+            fun findMs(key: String): Long? = prayers.firstOrNull {
+                val n = it.name.lowercase()
+                if (key == "dhuhr") n.contains("dhuhr") || n.contains("jumu") || n.contains("juma")
+                else n.contains(key)
+            }?.time
+
+            val fajr = findMs("fajr")
+            val dhuhr = findMs("dhuhr")
+            val asr = findMs("asr")
+            val maghrib = findMs("maghrib")
+            val isha = findMs("isha")
+
+            if (fajr != null && dhuhr != null && asr != null && maghrib != null && isha != null) {
+                return when {
+                    nowMs >= isha || nowMs < fajr -> "isha"
+                    nowMs >= maghrib -> "maghrib"
+                    nowMs >= asr -> "asr"
+                    nowMs >= dhuhr -> "dhuhr"
+                    else -> "fajr"
+                }
+            }
+        }
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = nowMs }
+        val mins = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        return when {
+            mins >= 19 * 60 + 30 || mins < 4 * 60 + 30 -> "isha"
+            mins >= 18 * 60 -> "maghrib"
+            mins >= 15 * 60 + 45 -> "asr"
+            mins >= 12 * 60 -> "dhuhr"
+            else -> "fajr"
+        }
+    }
+
+    @JvmStatic
+    fun resolveCircadianColors(context: Context, window: String): Triple<String, String, String> {
+        val accentRes = when (window.lowercase()) {
+            "fajr" -> R.color.widget_circadian_fajr
+            "asr" -> R.color.widget_circadian_asr
+            "maghrib" -> R.color.widget_circadian_maghrib
+            "isha" -> R.color.widget_circadian_isha
+            else -> R.color.widget_circadian_dhuhr
+        }
+        val accentColor = ContextCompat.getColor(context, accentRes)
+        val textColor = ContextCompat.getColor(context, R.color.widget_circadian_text)
+        val subColor = ContextCompat.getColor(context, R.color.widget_circadian_sub)
+        fun toHex(c: Int): String = String.format("#%06X", 0xFFFFFF and c)
+        return Triple(toHex(accentColor), toHex(textColor), toHex(subColor))
+    }
+
+    @JvmStatic
+    fun evaluateContrastGuard(
+        surfaceStyle: String,
+        themeHex: String,
+        opacityPercent: Int,
+        textHex: String,
+        subHex: String
+    ): Boolean {
+        if (opacityPercent < CONTRAST_GUARD_OPACITY_THRESHOLD) return true
+        val baseColor = when (surfaceStyle.lowercase()) {
+            "oled" -> Color.BLACK
+            "frosted" -> try { Color.parseColor("#141B29") } catch (t: Throwable) { Color.BLACK }
+            else -> try { Color.parseColor(themeHex) } catch (t: Throwable) { Color.parseColor("#0B101B") }
+        }
+        val alpha = opacityPercent.coerceIn(0, 100) / 100.0
+        val blendedR = (Color.red(baseColor) * alpha + 255.0 * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        val blendedG = (Color.green(baseColor) * alpha + 255.0 * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        val blendedB = (Color.blue(baseColor) * alpha + 255.0 * (1.0 - alpha)).toInt().coerceIn(0, 255)
+        val unguardedBg = Color.rgb(blendedR, blendedG, blendedB)
+
+        val textCol = try { Color.parseColor(textHex) } catch (t: Throwable) { Color.WHITE }
+        val subCol = try { Color.parseColor(subHex) } catch (t: Throwable) { Color.LTGRAY }
+
+        val minCr = Math.min(
+            Math.min(contrastRatio(textCol, unguardedBg), contrastRatio(subCol, unguardedBg)),
+            Math.min(contrastRatio(textCol, baseColor), contrastRatio(subCol, baseColor))
+        )
+        return minCr < WCAG_AA_BODY_RATIO
+    }
+
+    @JvmStatic
+    fun contrastRatio(fgColor: Int, bgColor: Int): Double {
+        val l1 = relativeLuminance(fgColor)
+        val l2 = relativeLuminance(bgColor)
+        val lighter = Math.max(l1, l2)
+        val darker = Math.min(l1, l2)
+        return (lighter + 0.05) / (darker + 0.05)
+    }
+
+    private fun drawScrimBands(canvas: Canvas, bands: List<RectF>, radius: Float) {
+        val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.rgb(6, 10, 20)
+            alpha = CONTRAST_SCRIM_ALPHA
+        }
+        for (band in bands) {
+            canvas.drawRoundRect(band, radius, radius, scrimPaint)
+        }
     }
 
     fun resolveSwatchColors(preset: String): Triple<String, String, String> {
@@ -107,11 +248,13 @@ object WidgetStyleHelper {
     ): Bitmap = renderBackgroundBitmap(surfaceStyle, themeHex, opacityPercent, accentHex)
 
     @JvmStatic
+    @JvmOverloads
     fun renderBackgroundBitmap(
         surfaceStyle: String,
         themeHex: String,
         opacityPercent: Int,
-        accentHex: String
+        accentHex: String,
+        contrastGuardActive: Boolean = false
     ): Bitmap {
         val width = 320
         val height = 160
@@ -127,6 +270,7 @@ object WidgetStyleHelper {
             else -> try {
                 Color.parseColor(themeHex)
             } catch (t: Throwable) {
+                Log.w(TAG, "Invalid themeHex in renderBackgroundBitmap", t)
                 Color.parseColor("#0B101B")
             }
         }
@@ -142,6 +286,19 @@ object WidgetStyleHelper {
                 alpha = fillAlpha
             }
             canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        // 1b. Contrast Guard scrim bands behind text rows when opacity < 40% or AA fails
+        if (contrastGuardActive) {
+            drawScrimBands(
+                canvas,
+                listOf(
+                    RectF(10f, 10f, width - 10f, 40f),
+                    RectF(10f, 46f, width - 10f, 104f),
+                    RectF(10f, 110f, width - 10f, height - 10f)
+                ),
+                12f
+            )
         }
 
         // 2. Draw subtle 1.5f - 2f stroke border in accentHex (alpha = Math.max(60, fillAlpha))
@@ -167,11 +324,13 @@ object WidgetStyleHelper {
      * with subtle 1dp hairline accent border respecting surfaceStyle, opacity, and swatch.
      */
     @JvmStatic
+    @JvmOverloads
     fun renderStripBackgroundBitmap(
         surfaceStyle: String,
         themeHex: String,
         opacityPercent: Int,
-        accentHex: String
+        accentHex: String,
+        contrastGuardActive: Boolean = false
     ): Bitmap {
         val width = 640
         val height = 220
@@ -186,7 +345,8 @@ object WidgetStyleHelper {
             "frosted" -> Color.parseColor("#141B29")
             else -> try {
                 Color.parseColor(themeHex)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.w(TAG, "Invalid themeHex in renderStripBackgroundBitmap", t)
                 Color.parseColor("#0B101B")
             }
         }
@@ -201,6 +361,17 @@ object WidgetStyleHelper {
                 alpha = fillAlpha
             }
             canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        if (contrastGuardActive) {
+            drawScrimBands(
+                canvas,
+                listOf(
+                    RectF(14f, 12f, width - 14f, 64f),
+                    RectF(14f, 82f, width - 14f, height - 22f)
+                ),
+                18f
+            )
         }
 
         try {
@@ -352,10 +523,34 @@ object WidgetStyleHelper {
     }
 
     /**
-     * Returns the solid pill fill color for the Current Ongoing Prayer across all 6 swatches.
+     * Returns the solid pill fill color for the Current Ongoing Prayer across all swatches + Circadian.
      */
     @JvmStatic
-    fun resolveAccentPillFillColor(preset: String): Int {
+    @JvmOverloads
+    fun resolveAccentPillFillColor(
+        preset: String,
+        circadianWindow: String = "dhuhr",
+        context: Context? = null
+    ): Int {
+        if (preset.equals("circadian", ignoreCase = true)) {
+            if (context != null) {
+                val res = when (circadianWindow.lowercase()) {
+                    "fajr" -> R.color.widget_circadian_fajr
+                    "asr" -> R.color.widget_circadian_asr
+                    "maghrib" -> R.color.widget_circadian_maghrib
+                    "isha" -> R.color.widget_circadian_isha
+                    else -> R.color.widget_circadian_dhuhr
+                }
+                return ContextCompat.getColor(context, res)
+            }
+            return when (circadianWindow.lowercase()) {
+                "fajr" -> Color.parseColor("#FF34D399")
+                "asr" -> Color.parseColor("#FFFBBF24")
+                "maghrib" -> Color.parseColor("#FFFB7185")
+                "isha" -> Color.parseColor("#FF818CF8")
+                else -> Color.parseColor("#FFE6C255")
+            }
+        }
         return when (preset.lowercase()) {
             "white", "pure-white" -> Color.parseColor("#FFFFFFFF")
             "parchment", "warm-parchment" -> Color.parseColor("#FFE6C280")
@@ -370,7 +565,17 @@ object WidgetStyleHelper {
      * Returns the XML rounded pill drawable resource ID for the Current Ongoing Prayer.
      */
     @JvmStatic
-    fun resolveAccentPillDrawable(preset: String): Int {
+    @JvmOverloads
+    fun resolveAccentPillDrawable(preset: String, circadianWindow: String = "dhuhr"): Int {
+        if (preset.equals("circadian", ignoreCase = true)) {
+            return when (circadianWindow.lowercase()) {
+                "fajr" -> com.siraj.app.R.drawable.widget_strip_pill_accent_mint
+                "asr" -> com.siraj.app.R.drawable.widget_strip_pill_accent_amber
+                "maghrib" -> com.siraj.app.R.drawable.widget_strip_pill_accent_rose
+                "isha" -> com.siraj.app.R.drawable.widget_strip_pill_accent_indigo
+                else -> com.siraj.app.R.drawable.widget_strip_pill_accent_ivory
+            }
+        }
         return when (preset.lowercase()) {
             "white", "pure-white" -> com.siraj.app.R.drawable.widget_strip_pill_accent_white
             "parchment", "warm-parchment" -> com.siraj.app.R.drawable.widget_strip_pill_accent_parchment
@@ -385,11 +590,13 @@ object WidgetStyleHelper {
      * Editorial luxury card surface (20dp radius, 1dp subtle accent border, 3dp vertical manuscript accent bar on start edge).
      */
     @JvmStatic
+    @JvmOverloads
     fun renderEditorialBackgroundBitmap(
         surfaceStyle: String,
         themeHex: String,
         opacityPercent: Int,
-        accentHex: String
+        accentHex: String,
+        contrastGuardActive: Boolean = false
     ): Bitmap {
         val width = 480
         val height = 240
@@ -403,7 +610,8 @@ object WidgetStyleHelper {
             "frosted" -> Color.parseColor("#141B29")
             else -> try {
                 Color.parseColor(themeHex)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.w(TAG, "Invalid themeHex in renderEditorialBackgroundBitmap", t)
                 Color.parseColor("#0B101B")
             }
         }
@@ -418,6 +626,18 @@ object WidgetStyleHelper {
                 alpha = fillAlpha
             }
             canvas.drawRoundRect(rect, cornerRadius, cornerRadius, fillPaint)
+        }
+
+        if (contrastGuardActive) {
+            drawScrimBands(
+                canvas,
+                listOf(
+                    RectF(28f, 14f, width - 16f, 54f),
+                    RectF(28f, 62f, width - 16f, 152f),
+                    RectF(28f, 160f, width - 16f, height - 14f)
+                ),
+                16f
+            )
         }
 
         val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
@@ -443,12 +663,14 @@ object WidgetStyleHelper {
     }
 
     @JvmStatic
+    @JvmOverloads
     fun renderCircularDialBitmap(
         surfaceStyle: String,
         themeHex: String,
         opacityPercent: Int,
         accentHex: String,
-        progressPercent: Float
+        progressPercent: Float,
+        contrastGuardActive: Boolean = false
     ): Bitmap {
         val size = 540 // 3x high-DPI for 180dp dial
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -462,12 +684,13 @@ object WidgetStyleHelper {
             "frosted" -> Color.parseColor("#141B29")
             else -> try {
                 Color.parseColor(themeHex)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.w(TAG, "Invalid themeHex in renderCircularDialBitmap", t)
                 Color.parseColor("#0B101B")
             }
         }
 
-        val parsedAccent = try { Color.parseColor(accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+        val parsedAccent = try { Color.parseColor(accentHex) } catch (t: Throwable) { Color.parseColor("#D4AF37") }
         val cx = size / 2f
         val cy = size / 2f
         val outerRadius = (size / 2f) - 16f
@@ -489,6 +712,15 @@ object WidgetStyleHelper {
                 )
             }
             canvas.drawCircle(cx, cy, outerRadius, fillPaint)
+        }
+
+        if (contrastGuardActive) {
+            val scrimDiscPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.rgb(6, 10, 20)
+                alpha = CONTRAST_SCRIM_ALPHA
+            }
+            canvas.drawCircle(cx, cy, outerRadius - 36f, scrimDiscPaint)
         }
 
         // 2. Subtle metallic outer rim (1.5dp -> 4.5px) & inner hairline bezel

@@ -85,7 +85,13 @@ class NextPrayerWidget : AppWidgetProvider() {
             )
         }
 
-        fun updateWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
+        @JvmOverloads
+        fun updateWidget(
+            context: Context,
+            mgr: AppWidgetManager,
+            appWidgetId: Int,
+            partialOnly: Boolean = false
+        ) {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_next_prayer)
 
@@ -96,17 +102,20 @@ class NextPrayerWidget : AppWidgetProvider() {
                     rawPayload
                 }
 
-                val style = WidgetStyleHelper.parseConfig(context)
                 val now = System.currentTimeMillis()
+                val style = WidgetStyleHelper.parseConfig(context, payload, now)
 
                 // ─── 1. Luxury Rounded Surface Bitmap ───
-                val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
-                    surfaceStyle = style.surfaceStyle,
-                    themeHex = style.themeHex,
-                    opacityPercent = style.opacity,
-                    accentHex = style.accentHex
-                )
-                views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+                if (!partialOnly) {
+                    val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
+                        surfaceStyle = style.surfaceStyle,
+                        themeHex = style.themeHex,
+                        opacityPercent = style.opacity,
+                        accentHex = style.accentHex,
+                        contrastGuardActive = style.contrastGuardActive
+                    )
+                    views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+                }
 
                 // ─── 2. Resolve Today Schedule & Next Prayer ───
                 val allDayPrayers = mutableListOf<Pair<PrayerEntry, DayPrayerSchedule?>>()
@@ -252,7 +261,7 @@ class NextPrayerWidget : AppWidgetProvider() {
                 views.setTextViewTextSize(R.id.widget_prayer_time, TypedValue.COMPLEX_UNIT_SP, scaledTimeSp)
 
                 // ─── 6. Bottom 6-Prayer Mini Strip ───
-                updateSixPrayerMiniStrip(views, activeDay?.prayers ?: payload.prayers, payload.gregorianDate, now, style)
+                updateSixPrayerMiniStrip(context, views, activeDay?.prayers ?: payload.prayers, payload.gregorianDate, now, style)
                 views.setViewVisibility(R.id.widget_five_prayer_strip, if (style.showFivePrayerStrip) View.VISIBLE else View.GONE)
 
                 // ─── 7. Bottom Progress Bar Bitmap ───
@@ -278,13 +287,18 @@ class NextPrayerWidget : AppWidgetProvider() {
                 )
                 views.setOnClickPendingIntent(R.id.widget_root, WidgetDeeplink.toWidgetSettingsPendingIntent(context, 101))
 
-                mgr.updateAppWidget(appWidgetId, views)
+                if (partialOnly) {
+                    mgr.partiallyUpdateAppWidget(appWidgetId, views)
+                } else {
+                    mgr.updateAppWidget(appWidgetId, views)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Critical error updating NextPrayerWidget $appWidgetId", t)
             }
         }
 
         private fun updateSixPrayerMiniStrip(
+            context: Context,
             views: RemoteViews,
             prayerEntries: List<PrayerEntry>,
             gregorianDate: String,
@@ -321,8 +335,8 @@ class NextPrayerWidget : AppWidgetProvider() {
                     else -> nextSlotIdx - 1
                 }
 
-                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset)
-                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset)
+                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset, style.circadianWindow)
+                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
                 val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentPillFill)
                 val nextPillInk = Color.parseColor("#0B0E14")
 

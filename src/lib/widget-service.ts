@@ -18,7 +18,14 @@ import { evaluateMakruhState } from './makruh-times';
 import { getMadhab, get24HourTime } from './storage';
 import { isNativePlatform } from './capacitor-utils';
 import { getDailyHadith } from './daily-content';
-import { loadWidgetStyleConfig, ACCENT_PRESETS, getActiveThemeHex } from './widget-customizer';
+import {
+  loadWidgetStyleConfig,
+  ACCENT_PRESETS,
+  getActiveThemeHex,
+  resolveCircadianWindow,
+  isFluidAnimationsEnabled,
+} from './widget-customizer';
+import { getTodayCheckInMap } from './widget-checkin-sync';
 import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
 import { LOCATION_STORAGE_KEY } from './location-config';
 import i18n from './i18n-new';
@@ -393,13 +400,19 @@ export function buildPrayerPayload(
       // Visual styling sync
       surfaceStyle: styleConfig.surfaceStyle,
       opacity: styleConfig.opacity,
-      accentColorHex: activePreset.accentHex,
+      accentColorHex:
+        styleConfig.accentPreset === 'circadian' && typeof resolveCircadianWindow === 'function'
+          ? resolveCircadianWindow(entries, nowMs).accentHex
+          : activePreset.accentHex,
       bgColorHex: themeHex,
       fontScale: styleConfig.fontScale,
       showCity: styleConfig.showCity,
       showCountdown: styleConfig.showCountdown,
       showStrip: styleConfig.showFullStrip,
       hijriScript,
+      tickMode: styleConfig.tickMode ?? 'adaptive',
+      fluidAnimations: typeof isFluidAnimationsEnabled === 'function' ? isFluidAnimationsEnabled() : true,
+      todayCheckIns: typeof getTodayCheckInMap === 'function' ? getTodayCheckInMap() : undefined,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayload error:', err);
@@ -661,13 +674,19 @@ export async function buildPrayerPayloadChunked(
       upcomingDays,
       surfaceStyle: styleConfig.surfaceStyle,
       opacity: styleConfig.opacity,
-      accentColorHex: activePreset.accentHex,
+      accentColorHex:
+        styleConfig.accentPreset === 'circadian' && typeof resolveCircadianWindow === 'function'
+          ? resolveCircadianWindow(entries, nowMs).accentHex
+          : activePreset.accentHex,
       bgColorHex: themeHex,
       fontScale: styleConfig.fontScale,
       showCity: styleConfig.showCity,
       showCountdown: styleConfig.showCountdown,
       showStrip: styleConfig.showFullStrip,
       hijriScript,
+      tickMode: styleConfig.tickMode ?? 'adaptive',
+      fluidAnimations: typeof isFluidAnimationsEnabled === 'function' ? isFluidAnimationsEnabled() : true,
+      todayCheckIns: typeof getTodayCheckInMap === 'function' ? getTodayCheckInMap() : undefined,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayloadChunked error:', err);

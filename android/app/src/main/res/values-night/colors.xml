@@ -57,6 +57,16 @@
     <!-- Pattern overlay -->
     <color name="widget_pattern_overlay">#1210B981</color>
 
+    <!-- Circadian Auto-Accent Tokens & Contrast Guard Scrim -->
+    <color name="widget_circadian_fajr">#FF34D399</color>
+    <color name="widget_circadian_dhuhr">#FFE6C255</color>
+    <color name="widget_circadian_asr">#FFFBBF24</color>
+    <color name="widget_circadian_maghrib">#FFFB7185</color>
+    <color name="widget_circadian_isha">#FF818CF8</color>
+    <color name="widget_circadian_text">#FFF8FAFC</color>
+    <color name="widget_circadian_sub">#FFCBD5E1</color>
+    <color name="widget_contrast_scrim">#DB060A14</color>
+
     <!-- Splash retained (neutral deep obsidian base #070709) -->
     <color name="splash_background">#FF070709</color>
 </resources>

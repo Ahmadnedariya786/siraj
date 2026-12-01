@@ -45,13 +45,16 @@ class NoorCompactStripWidget : AppWidgetProvider() {
     companion object {
         private const val TAG = "NoorCompactStripWidget"
         const val ACTION_WIDGET_REFRESH = "com.siraj.app.WIDGET_REFRESH"
+        const val ACTION_TOGGLE_CHECKIN = "com.siraj.app.WIDGET_STRIP_TOGGLE_CHECKIN"
+        const val EXTRA_PRAYER_KEY = "prayer_key"
 
         private data class SlotViewIds(
             val slotId: String,
             val titleCase: String,
             val colId: Int,
             val nameId: Int,
-            val timeId: Int
+            val timeId: Int,
+            val checkId: Int?
         )
 
         private fun getDefaultPrayerPayload(): PrayerPayload {
@@ -101,7 +104,13 @@ class NoorCompactStripWidget : AppWidgetProvider() {
             )
         }
 
-        fun updateWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
+        @JvmOverloads
+        fun updateWidget(
+            context: Context,
+            mgr: AppWidgetManager,
+            appWidgetId: Int,
+            partialOnly: Boolean = false
+        ) {
             try {
                 val views = RemoteViews(context.packageName, R.layout.widget_compact_strip)
 
@@ -112,24 +121,28 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                     rawPayload
                 }
 
-                val style = WidgetStyleHelper.parseConfig(context)
                 val now = System.currentTimeMillis()
+                val style = WidgetStyleHelper.parseConfig(context, payload, now)
                 val options = try {
                     mgr.getAppWidgetOptions(appWidgetId)
-                } catch (_: Throwable) {
+                } catch (e: Throwable) {
+                    Log.w(TAG, "getAppWidgetOptions failed", e)
                     null
                 }
                 val minHeightDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
                 val isTallLayout = minHeightDp >= 130
 
-                // 1. Container Surface (18dp rounded with subtle 1dp hairline border)
-                val bgBitmap = WidgetStyleHelper.renderStripBackgroundBitmap(
-                    surfaceStyle = style.surfaceStyle,
-                    themeHex = style.themeHex,
-                    opacityPercent = style.opacity,
-                    accentHex = style.accentHex
-                )
-                views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+                // 1. Container Surface (18dp rounded with subtle 1dp hairline border + Contrast Guard scrim)
+                if (!partialOnly) {
+                    val bgBitmap = WidgetStyleHelper.renderStripBackgroundBitmap(
+                        surfaceStyle = style.surfaceStyle,
+                        themeHex = style.themeHex,
+                        opacityPercent = style.opacity,
+                        accentHex = style.accentHex,
+                        contrastGuardActive = style.contrastGuardActive
+                    )
+                    views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
+                }
 
                 // 2. Resolve Today's Schedule, Next Prayer & Current Ongoing Prayer
                 val allDayPrayers = mutableListOf<Pair<PrayerEntry, DayPrayerSchedule?>>()
@@ -218,13 +231,25 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val dhuhrTitle = if (isFriday) "Juma" else "Dhuhr"
 
                 val slots = listOf(
-                    SlotViewIds("fajr", "Fajr", R.id.widget_col_fajr, R.id.widget_name_fajr, R.id.widget_time_fajr),
-                    SlotViewIds("sunrise", "Sunrise", R.id.widget_col_sunrise, R.id.widget_name_sunrise, R.id.widget_time_sunrise),
-                    SlotViewIds("dhuhr", dhuhrTitle, R.id.widget_col_dhuhr, R.id.widget_name_dhuhr, R.id.widget_time_dhuhr),
-                    SlotViewIds("asr", "Asr", R.id.widget_col_asr, R.id.widget_name_asr, R.id.widget_time_asr),
-                    SlotViewIds("maghrib", "Maghrib", R.id.widget_col_maghrib, R.id.widget_name_maghrib, R.id.widget_time_maghrib),
-                    SlotViewIds("isha", "Isha", R.id.widget_col_isha, R.id.widget_name_isha, R.id.widget_time_isha)
+                    SlotViewIds("fajr", "Fajr", R.id.widget_col_fajr, R.id.widget_name_fajr, R.id.widget_time_fajr, R.id.widget_check_fajr),
+                    SlotViewIds("sunrise", "Sunrise", R.id.widget_col_sunrise, R.id.widget_name_sunrise, R.id.widget_time_sunrise, null),
+                    SlotViewIds("dhuhr", dhuhrTitle, R.id.widget_col_dhuhr, R.id.widget_name_dhuhr, R.id.widget_time_dhuhr, R.id.widget_check_dhuhr),
+                    SlotViewIds("asr", "Asr", R.id.widget_col_asr, R.id.widget_name_asr, R.id.widget_time_asr, R.id.widget_check_asr),
+                    SlotViewIds("maghrib", "Maghrib", R.id.widget_col_maghrib, R.id.widget_name_maghrib, R.id.widget_time_maghrib, R.id.widget_check_maghrib),
+                    SlotViewIds("isha", "Isha", R.id.widget_col_isha, R.id.widget_name_isha, R.id.widget_time_isha, R.id.widget_check_isha)
                 )
+
+                val todayDateKey = try {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(now))
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Date format fallback", e)
+                    ""
+                }
+                val todayCheckIns = if (todayDateKey.isNotEmpty()) {
+                    WidgetPrefs.getTodayCheckIns(context, todayDateKey)
+                } else {
+                    emptyMap()
+                }
 
                 // Determine today's next upcoming slot index (0..5) and current ongoing Fard slot index
                 val slotTimes = slots.map { findSlotEntry(it.slotId)?.time ?: Long.MAX_VALUE }
@@ -236,8 +261,8 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                     else -> nextSlotIdx - 1
                 }
 
-                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset)
-                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset)
+                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset, style.circadianWindow)
+                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
                 val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentPillFill)
                 val nextPillInk = Color.parseColor("#0B0E14")
 
@@ -246,6 +271,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val passedCol = Color.parseColor("#ADFFFFFF")
                 val upcomingNameCol = Color.parseColor("#F2FFFFFF")
                 val upcomingTimeCol = Color.WHITE
+                val checkedGreenInk = Color.parseColor("#34D399")
 
                 val scaledNameSp = (9.5f * style.fontScale / 100f).coerceIn(8.5f, if (isTallLayout) 11.5f else 10.5f)
                 val scaledTimeSp = (12.5f * style.fontScale / 100f).coerceIn(10.5f, if (isTallLayout) 14.5f else 13f)
@@ -271,7 +297,12 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                     val isSunrise = slot.slotId == "sunrise"
                     val isNextUpcoming = idx == nextSlotIdx && !isSunrise
                     val isCurrentOngoing = idx == ongoingSlotIdx && !isSunrise
+                    val isChecked = !isSunrise && (todayCheckIns[slot.slotId] == true || payload.todayCheckIns[slot.slotId] == true)
                     val isPassed = entry != null && entry.time <= now && !isCurrentOngoing && !isNextUpcoming
+
+                    if (slot.checkId != null) {
+                        views.setViewVisibility(slot.checkId, if (isChecked) View.VISIBLE else View.GONE)
+                    }
 
                     when {
                         isSunrise -> {
@@ -285,12 +316,21 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                             views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_next)
                             views.setTextColor(slot.nameId, nextPillInk)
                             views.setTextColor(slot.timeId, nextPillInk)
+                            if (slot.checkId != null) views.setTextColor(slot.checkId, Color.parseColor("#047857"))
                         }
                         isCurrentOngoing -> {
                             // Current Ongoing Prayer: Active Accent Swatch pill + WCAG luminance auto-contrast ink
                             views.setInt(slot.colId, "setBackgroundResource", accentDrawableRes)
                             views.setTextColor(slot.nameId, accentContrastInk)
                             views.setTextColor(slot.timeId, accentContrastInk)
+                            if (slot.checkId != null) views.setTextColor(slot.checkId, accentContrastInk)
+                        }
+                        isChecked -> {
+                            // Checked-in Fard prayer: Filled check pill state
+                            views.setInt(slot.colId, "setBackgroundResource", R.drawable.widget_strip_pill_checked)
+                            views.setTextColor(slot.nameId, Color.parseColor("#ECFDF5"))
+                            views.setTextColor(slot.timeId, Color.WHITE)
+                            if (slot.checkId != null) views.setTextColor(slot.checkId, checkedGreenInk)
                         }
                         isPassed -> {
                             views.setInt(slot.colId, "setBackgroundResource", 0)
@@ -301,6 +341,29 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                             views.setInt(slot.colId, "setBackgroundResource", 0)
                             views.setTextColor(slot.nameId, upcomingNameCol)
                             views.setTextColor(slot.timeId, upcomingTimeCol)
+                        }
+                    }
+
+                    // Interactive tap target for every cell in the 6-Prayer Strip
+                    if (!partialOnly) {
+                        if (isSunrise) {
+                            views.setOnClickPendingIntent(
+                                slot.colId,
+                                WidgetDeeplink.toHomePendingIntent(context, 108)
+                            )
+                        } else {
+                            val toggleIntent = Intent(context, NoorCompactStripWidget::class.java).apply {
+                                action = ACTION_TOGGLE_CHECKIN
+                                putExtra(EXTRA_PRAYER_KEY, slot.slotId)
+                                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+                            }
+                            val togglePi = PendingIntent.getBroadcast(
+                                context,
+                                2000 + appWidgetId * 10 + idx,
+                                toggleIntent,
+                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                            )
+                            views.setOnClickPendingIntent(slot.colId, togglePi)
                         }
                     }
                 }
@@ -333,7 +396,11 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 )
                 views.setOnClickPendingIntent(R.id.widget_btn_refresh, refreshPi)
 
-                mgr.updateAppWidget(appWidgetId, views)
+                if (partialOnly) {
+                    mgr.partiallyUpdateAppWidget(appWidgetId, views)
+                } else {
+                    mgr.updateAppWidget(appWidgetId, views)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Error updating NoorCompactStripWidget $appWidgetId", t)
             }
@@ -353,10 +420,32 @@ class NoorCompactStripWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         val action = intent.action ?: return
+        if (action == ACTION_TOGGLE_CHECKIN) {
+            val prayerKey = intent.getStringExtra(EXTRA_PRAYER_KEY)?.lowercase()?.trim()
+            if (prayerKey in listOf("fajr", "dhuhr", "asr", "maghrib", "isha")) {
+                com.siraj.app.widgets.WidgetPrefs.markInteractiveNow(context)
+                val todayKey = try {
+                    SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Date format error in ACTION_TOGGLE_CHECKIN", e)
+                    ""
+                }
+                if (todayKey.isNotEmpty() && prayerKey != null) {
+                    WidgetPrefs.togglePrayerCheckInFromStrip(context, todayKey, prayerKey)
+                    val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
+                    val componentName = android.content.ComponentName(context, NoorCompactStripWidget::class.java)
+                    val ids = appWidgetManager.getAppWidgetIds(componentName)
+                    ids.forEach { updateWidget(context, appWidgetManager, it) }
+                    com.siraj.app.widgets.WidgetTickCoordinator.scheduleNextTick(context)
+                }
+            }
+            return
+        }
         if (action == ACTION_WIDGET_REFRESH ||
             action == Intent.ACTION_TIME_CHANGED ||
             action == Intent.ACTION_TIMEZONE_CHANGED ||
             action == Intent.ACTION_DATE_CHANGED) {
+            com.siraj.app.widgets.WidgetPrefs.markInteractiveNow(context)
             val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
             val appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -369,6 +458,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
             WidgetPrefs.getPrayerPayload(context)?.let {
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, it)
             }
+            com.siraj.app.widgets.WidgetTickCoordinator.scheduleNextTick(context)
         }
     }
 

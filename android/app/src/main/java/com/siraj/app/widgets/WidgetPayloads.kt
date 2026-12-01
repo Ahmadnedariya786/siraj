@@ -139,7 +139,10 @@ data class PrayerPayload(
     val showCity: Boolean = true,
     val showCountdown: Boolean = true,
     val showStrip: Boolean = true,
-    val hijriScript: String = "arabic"
+    val hijriScript: String = "arabic",
+    val tickMode: String = "adaptive",
+    val fluidAnimations: Boolean = true,
+    val todayCheckIns: Map<String, Boolean> = emptyMap()
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("prayers", JSONArray().also { arr ->
@@ -181,6 +184,13 @@ data class PrayerPayload(
         put("showCountdown", showCountdown)
         put("showStrip", showStrip)
         put("hijriScript", hijriScript)
+        put("tickMode", tickMode)
+        put("fluidAnimations", fluidAnimations)
+        if (todayCheckIns.isNotEmpty()) {
+            put("todayCheckIns", JSONObject().apply {
+                todayCheckIns.forEach { (k, v) -> put(k, v) }
+            })
+        }
     }
 
     companion object {
@@ -271,7 +281,14 @@ data class PrayerPayload(
                     showCity = o.optBoolean("showCity", true),
                     showCountdown = o.optBoolean("showCountdown", true),
                     showStrip = o.optBoolean("showStrip", true),
-                    hijriScript = o.optString("hijriScript", "arabic")
+                    hijriScript = o.optString("hijriScript", "arabic"),
+                    tickMode = o.optString("tickMode", "adaptive"),
+                    fluidAnimations = o.optBoolean("fluidAnimations", true),
+                    todayCheckIns = o.optJSONObject("todayCheckIns")?.let { obj ->
+                        val map = mutableMapOf<String, Boolean>()
+                        obj.keys().forEach { k -> map[k] = obj.optBoolean(k, false) }
+                        map
+                    } ?: emptyMap()
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse PrayerPayload", e)

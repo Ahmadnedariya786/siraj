@@ -74,8 +74,17 @@ class WidgetBridge : Plugin() {
 
             val context = getContext()
             WidgetPrefs.savePrayerPayload(context, payload)
+            WidgetPrefs.saveTickMode(context, payload.tickMode)
+            if (payload.todayCheckIns.isNotEmpty()) {
+                val todayKey = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+                val obj = JSONObject().apply {
+                    payload.todayCheckIns.forEach { (k, v) -> put(k, v) }
+                }
+                WidgetPrefs.savePrayerCheckIns(context, todayKey, obj.toString())
+            }
             WidgetAlarmScheduler.scheduleNextPrayerAlarm(context, payload)
             WidgetSyncScheduler.scheduleNextTransition(context)
+            WidgetTickCoordinator.scheduleNextTick(context)
             if (WidgetSyncScheduler.hasAnyActiveWidgets(context)) {
                 WidgetWatchdogWorker.enqueuePeriodic(context)
             }
@@ -201,6 +210,66 @@ class WidgetBridge : Plugin() {
             })
         } catch (e: Exception) {
             Log.e(TAG, "getTasbeehState error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 6) syncPrayerCheckIns (two-way strip check-in sync)
+    // ─────────────────────────────────────────────────────────
+    @PluginMethod
+    fun syncPrayerCheckIns(call: PluginCall) {
+        try {
+            val dateKey = call.getString("dateKey")
+            val checkInsJson = call.getString("checkInsJson")
+            if (dateKey.isNullOrBlank() || checkInsJson.isNullOrBlank()) {
+                call.reject("dateKey and checkInsJson are required")
+                return
+            }
+            val context = getContext()
+            WidgetPrefs.savePrayerCheckIns(context, dateKey, checkInsJson)
+            Handler(Looper.getMainLooper()).post {
+                WidgetRefreshWorker.refreshAllWidgetsNow(context)
+            }
+            call.resolve(JSObject().put("status", "ok"))
+        } catch (e: Exception) {
+            Log.e(TAG, "syncPrayerCheckIns error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 7) consumePendingWidgetCheckIns (drain native taps for 5s undo toast)
+    // ─────────────────────────────────────────────────────────
+    @PluginMethod
+    fun consumePendingWidgetCheckIns(call: PluginCall) {
+        try {
+            val itemsJson = WidgetPrefs.consumePendingWidgetCheckInsJson(getContext())
+            call.resolve(JSObject().put("itemsJson", itemsJson))
+        } catch (e: Exception) {
+            Log.e(TAG, "consumePendingWidgetCheckIns error", e)
+            call.reject("Failed: ${e.message}")
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────
+    // 8) getWidgetTickStats (Adaptive Tick X-Ray telemetry)
+    // ─────────────────────────────────────────────────────────
+    @PluginMethod
+    fun getWidgetTickStats(call: PluginCall) {
+        try {
+            val json = JSONObject(WidgetTickCoordinator.getStatsJson(getContext()))
+            call.resolve(JSObject().apply {
+                put("tickMode", json.optString("tickMode", "adaptive"))
+                put("intervalMs", json.optLong("intervalMs", 60000L))
+                put("screenOn", json.optBoolean("screenOn", true))
+                put("charging", json.optBoolean("charging", false))
+                put("interactive", json.optBoolean("interactive", false))
+                put("updatesLastHour", json.optInt("updatesLastHour", 0))
+                put("screenOffUpdatesLastHour", json.optInt("screenOffUpdatesLastHour", 0))
+            })
+        } catch (e: Exception) {
+            Log.e(TAG, "getWidgetTickStats error", e)
             call.reject("Failed: ${e.message}")
         }
     }

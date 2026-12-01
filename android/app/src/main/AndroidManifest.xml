@@ -201,6 +201,7 @@
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.siraj.app.WIDGET_REFRESH" />
+                <action android:name="com.siraj.app.WIDGET_STRIP_TOGGLE_CHECKIN" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.DATE_CHANGED" />

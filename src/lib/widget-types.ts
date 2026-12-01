@@ -89,6 +89,9 @@ export interface PrayerPayload {
   showCountdown?: boolean;
   showStrip?: boolean;
   hijriScript?: 'arabic' | 'latin';
+  tickMode?: 'premium_1s' | 'adaptive' | 'saver_1m';
+  fluidAnimations?: boolean;
+  todayCheckIns?: Record<string, boolean>;
 }
 
 export interface AyahContent {

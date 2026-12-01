@@ -39,6 +39,21 @@ object WidgetDeeplink {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+    fun toHomePendingIntent(context: Context, requestCode: Int): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            requestCode,
+            Intent(Intent.ACTION_VIEW).apply {
+                data = buildPrayers()
+                setClassName(context.packageName, "com.siraj.app.MainActivity")
+                putExtra(EXTRA_TARGET_ROUTE, "/")
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
     fun buildPrayers(focus: String = "next"): Uri =
         Uri.Builder()
             .scheme(SCHEME)

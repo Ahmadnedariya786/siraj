@@ -29,6 +29,16 @@ object WidgetPrefs {
     private const val KEY_LAST_CONTENT_SYNC = "last_content_sync_ms"
     private const val KEY_LAST_PROGRESS_SYNC = "last_progress_sync_ms"
 
+    // Strip Check-In Sync (Bidirectional with 'salah-tracker')
+    private const val KEY_PRAYER_CHECKINS_BY_DATE = "prayer_checkins_by_date"
+    private const val KEY_PENDING_WIDGET_CHECKINS = "pending_widget_checkins"
+
+    // Adaptive Tick & Motion Metadata
+    private const val KEY_TICK_MODE = "widget_tick_mode"
+    private const val KEY_FLUID_ANIMATIONS = "widget_fluid_animations"
+    private const val KEY_UPDATE_TIMESTAMPS = "widget_update_timestamps_json"
+    private const val KEY_LAST_INTERACTIVE_MS = "widget_last_interactive_ms"
+
     fun privatePrefs(context: Context): SharedPreferences {
         val targetContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && !context.isDeviceProtectedStorage) {
             context.createDeviceProtectedStorageContext()
@@ -60,11 +70,202 @@ object WidgetPrefs {
     fun saveWidgetStyleConfig(context: Context, jsonConfig: String) {
         privatePrefs(context).edit(commit = true) {
             putString(KEY_WIDGET_STYLE_CONFIG, jsonConfig)
+            try {
+                val o = org.json.JSONObject(jsonConfig)
+                val tm = o.optString("tickMode", "adaptive")
+                if (tm in listOf("premium_1s", "adaptive", "saver_1m")) {
+                    putString(KEY_TICK_MODE, tm)
+                }
+                if (o.has("fluidAnimations")) {
+                    putBoolean(KEY_FLUID_ANIMATIONS, o.optBoolean("fluidAnimations", true))
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "Failed extracting tickMode/fluidAnimations", e)
+            }
         }
     }
 
     fun getWidgetStyleConfig(context: Context): String? =
         privatePrefs(context).getString(KEY_WIDGET_STYLE_CONFIG, null)
+
+    fun getTickMode(context: Context): String =
+        privatePrefs(context).getString(KEY_TICK_MODE, "adaptive") ?: "adaptive"
+
+    fun saveTickMode(context: Context, tickMode: String) {
+        val valid = if (tickMode in listOf("premium_1s", "adaptive", "saver_1m")) tickMode else "adaptive"
+        privatePrefs(context).edit(commit = true) {
+            putString(KEY_TICK_MODE, valid)
+        }
+    }
+
+    fun isFluidAnimationsEnabled(context: Context): Boolean =
+        privatePrefs(context).getBoolean(KEY_FLUID_ANIMATIONS, true)
+
+    fun markInteractiveNow(context: Context) {
+        privatePrefs(context).edit {
+            putLong(KEY_LAST_INTERACTIVE_MS, System.currentTimeMillis())
+        }
+    }
+
+    fun lastInteractiveMs(context: Context): Long =
+        privatePrefs(context).getLong(KEY_LAST_INTERACTIVE_MS, 0L)
+
+    // ─────────── Bidirectional Strip Check-Ins ───────────
+
+    fun savePrayerCheckIns(context: Context, dateKey: String, checkInsJson: String) {
+        synchronized(CheckInLock) {
+            try {
+                val prefs = privatePrefs(context)
+                val rootStr = prefs.getString(KEY_PRAYER_CHECKINS_BY_DATE, null)
+                val root = if (!rootStr.isNullOrBlank()) org.json.JSONObject(rootStr) else org.json.JSONObject()
+                val dayObj = org.json.JSONObject(checkInsJson)
+                root.put(dateKey, dayObj)
+                // Keep only most recent 7 days to avoid unbounded growth
+                val keys = root.keys().asSequence().toList().sorted()
+                if (keys.size > 7) {
+                    keys.take(keys.size - 7).forEach { root.remove(it) }
+                }
+                prefs.edit(commit = true) {
+                    putString(KEY_PRAYER_CHECKINS_BY_DATE, root.toString())
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "savePrayerCheckIns failed", e)
+            }
+        }
+    }
+
+    fun getTodayCheckIns(context: Context, dateKey: String): Map<String, Boolean> {
+        synchronized(CheckInLock) {
+            val result = mutableMapOf(
+                "fajr" to false,
+                "dhuhr" to false,
+                "asr" to false,
+                "maghrib" to false,
+                "isha" to false
+            )
+            try {
+                val rootStr = privatePrefs(context).getString(KEY_PRAYER_CHECKINS_BY_DATE, null) ?: return result
+                val root = org.json.JSONObject(rootStr)
+                val day = root.optJSONObject(dateKey) ?: return result
+                for (k in result.keys.toList()) {
+                    result[k] = day.optBoolean(k, false)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "getTodayCheckIns failed", e)
+            }
+            return result
+        }
+    }
+
+    fun togglePrayerCheckInFromStrip(
+        context: Context,
+        dateKey: String,
+        prayer: String
+    ): Pair<Boolean, Boolean> {
+        synchronized(CheckInLock) {
+            val current = getTodayCheckIns(context, dateKey).toMutableMap()
+            val key = prayer.lowercase()
+            val prev = current[key] ?: false
+            val next = !prev
+            current[key] = next
+
+            val dayObj = org.json.JSONObject().apply {
+                current.forEach { (k, v) -> put(k, v) }
+            }
+            savePrayerCheckIns(context, dateKey, dayObj.toString())
+
+            // Enqueue pending event for app-open 5s undo toast + journal sync
+            try {
+                val prefs = privatePrefs(context)
+                val arrStr = prefs.getString(KEY_PENDING_WIDGET_CHECKINS, null)
+                val arr = if (!arrStr.isNullOrBlank()) org.json.JSONArray(arrStr) else org.json.JSONArray()
+                val now = System.currentTimeMillis()
+                val ev = org.json.JSONObject().apply {
+                    put("id", "$dateKey-$key-$now")
+                    put("dateKey", dateKey)
+                    put("prayer", key)
+                    put("previousCompleted", prev)
+                    put("newCompleted", next)
+                    put("timestamp", now)
+                }
+                arr.put(ev)
+                prefs.edit(commit = true) {
+                    putString(KEY_PENDING_WIDGET_CHECKINS, arr.toString())
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "Failed enqueueing pending widget check-in", e)
+            }
+
+            return Pair(prev, next)
+        }
+    }
+
+    fun consumePendingWidgetCheckInsJson(context: Context): String {
+        synchronized(CheckInLock) {
+            val prefs = privatePrefs(context)
+            val arrStr = prefs.getString(KEY_PENDING_WIDGET_CHECKINS, null) ?: "[]"
+            prefs.edit(commit = true) {
+                putString(KEY_PENDING_WIDGET_CHECKINS, "[]")
+            }
+            return arrStr
+        }
+    }
+
+    // ─────────── Update Telemetry (Adaptive Tick Rate Audit) ───────────
+
+    fun recordWidgetUpdateTimestamp(context: Context, screenOn: Boolean) {
+        synchronized(TickStatsLock) {
+            try {
+                val prefs = privatePrefs(context)
+                val raw = prefs.getString(KEY_UPDATE_TIMESTAMPS, null)
+                val arr = if (!raw.isNullOrBlank()) org.json.JSONArray(raw) else org.json.JSONArray()
+                val now = System.currentTimeMillis()
+                val cutoff = now - 3_600_000L
+                val pruned = org.json.JSONArray()
+                val startIdx = Math.max(0, arr.length() - 3600)
+                for (i in startIdx until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optLong("t", 0L) >= cutoff) {
+                        pruned.put(obj)
+                    }
+                }
+                pruned.put(org.json.JSONObject().apply {
+                    put("t", now)
+                    put("s", screenOn)
+                })
+                prefs.edit {
+                    putString(KEY_UPDATE_TIMESTAMPS, pruned.toString())
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "recordWidgetUpdateTimestamp failed", e)
+            }
+        }
+    }
+
+    fun getMeasuredUpdatesLastHour(context: Context): Pair<Int, Int> {
+        synchronized(TickStatsLock) {
+            try {
+                val raw = privatePrefs(context).getString(KEY_UPDATE_TIMESTAMPS, null) ?: return Pair(0, 0)
+                val arr = org.json.JSONArray(raw)
+                val cutoff = System.currentTimeMillis() - 3_600_000L
+                var total = 0
+                var screenOff = 0
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    if (obj.optLong("t", 0L) >= cutoff) {
+                        total++
+                        if (!obj.optBoolean("s", true)) {
+                            screenOff++
+                        }
+                    }
+                }
+                return Pair(total, screenOff)
+            } catch (e: Exception) {
+                android.util.Log.w("WidgetPrefs", "getMeasuredUpdatesLastHour failed", e)
+                return Pair(0, 0)
+            }
+        }
+    }
 
     // ─────────── Daily Content ───────────
 
@@ -195,3 +396,5 @@ object WidgetPrefs {
 }
 
 private object TasbeehLock
+private object CheckInLock
+private object TickStatsLock

@@ -109,7 +109,8 @@
     .living-logo-crest,
     .ambient-drift,
     .dock-morph-indicator,
-    .widget-preview-pulse {
+    .widget-preview-pulse,
+    .widget-crossfade-enter {
       animation: none !important;
       transition: none !important;
       transform: none !important;
@@ -122,12 +123,14 @@
   html[data-animations="off"] .ambient-drift,
   html[data-animations="off"] .dock-morph-indicator,
   html[data-animations="off"] .widget-preview-pulse,
+  html[data-animations="off"] .widget-crossfade-enter,
   .no-animations .tasbeeh-bead-anim,
   .no-animations .clip-crossfade-layer,
   .no-animations .living-logo-crest,
   .no-animations .ambient-drift,
   .no-animations .dock-morph-indicator,
-  .no-animations .widget-preview-pulse {
+  .no-animations .widget-preview-pulse,
+  .no-animations .widget-crossfade-enter {
     animation: none !important;
     transition: none !important;
     transform: none !important;
@@ -171,6 +174,15 @@
     --success: #6FD69A;
     --warning: #FCA311;
     --danger: #E07A7A;
+
+    /* Circadian Widget Accent Tokens (Fajr, Dhuhr, Asr, Maghrib, Isha) */
+    --widget-circadian-fajr: #34D399;
+    --widget-circadian-dhuhr: #E6C255;
+    --widget-circadian-asr: #FBBF24;
+    --widget-circadian-maghrib: #FB7185;
+    --widget-circadian-isha: #818CF8;
+    --widget-circadian-text: #F8FAFC;
+    --widget-circadian-sub: #CBD5E1;
 
     /* Default Theme Signature Fallbacks */
     --sig-radius: 18px;
@@ -3337,10 +3349,30 @@ html[lang="ur"] [data-quran-arabic="true"],
   .siraj-upd-wave-b,
   .siraj-upd-braid-slide,
   .siraj-upd-pulse-soft,
-  .siraj-upd-block-wave {
+  .siraj-upd-block-wave,
+  .widget-crossfade-enter {
     animation: none !important;
     will-change: auto;
   }
+}
+
+/* Widget Refresh Motion Rebuild: single 220ms cross-fade + 4% scale-in (zero cube-roll / mirrored frames) */
+@keyframes sirajWidgetCrossfadeIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.widget-crossfade-enter {
+  animation: sirajWidgetCrossfadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center center;
+  backface-visibility: visible;
+  will-change: opacity, transform;
 }
 
 

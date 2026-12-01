@@ -46,12 +46,14 @@ class TasbeehWidget : AppWidgetProvider() {
                 val views = RemoteViews(context.packageName, R.layout.widget_tasbeeh)
 
                 // ─── 1. Customizer Styles (Background & High-DPI Ring) ───
-                val style = WidgetStyleHelper.parseConfig(context)
+                val prayerPayload = WidgetPrefs.getPrayerPayload(context)
+                val style = WidgetStyleHelper.parseConfig(context, prayerPayload)
                 val bgBitmap = WidgetStyleHelper.renderBackgroundBitmap(
                     surfaceStyle = style.surfaceStyle,
                     themeHex = style.themeHex,
                     opacityPercent = style.opacity,
-                    accentHex = style.accentHex
+                    accentHex = style.accentHex,
+                    contrastGuardActive = style.contrastGuardActive
                 )
                 views.setImageViewBitmap(R.id.widget_bg_image, bgBitmap)
 

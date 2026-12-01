@@ -498,6 +498,8 @@ public class MainActivity extends BridgeActivity {
                                     return;
                                 }
                                 com.siraj.app.widgets.WidgetPrefs.INSTANCE.saveWidgetStyleConfig(MainActivity.this, jsonConfig);
+                                com.siraj.app.widgets.WidgetPrefs.INSTANCE.markInteractiveNow(MainActivity.this);
+                                com.siraj.app.widgets.WidgetTickCoordinator.INSTANCE.scheduleNextTick(MainActivity.this);
 
                                 AppWidgetManager appWidgetManager = AppWidgetManager.getInstance(MainActivity.this);
                                 if (appWidgetManager == null) return;
@@ -599,6 +601,16 @@ public class MainActivity extends BridgeActivity {
                                 Log.e(TAG, "Error syncing widget customization", t);
                             }
                         });
+                    }
+
+                    @android.webkit.JavascriptInterface
+                    public String getWidgetTickStatsJson() {
+                        try {
+                            return com.siraj.app.widgets.WidgetTickCoordinator.INSTANCE.getStatsJson(MainActivity.this);
+                        } catch (Throwable t) {
+                            Log.w(TAG, "getWidgetTickStatsJson failed", t);
+                            return "{}";
+                        }
                     }
 
                     @android.webkit.JavascriptInterface
