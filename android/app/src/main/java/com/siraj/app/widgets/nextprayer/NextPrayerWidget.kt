@@ -179,7 +179,8 @@ class NextPrayerWidget : AppWidgetProvider() {
                     }
                 }
 
-                // ─── 4. Top Row: Brand + City | Hijri + Gregorian ───
+                // ─── 4. Top Row: Brand Seal + Wordmark + City | Hijri + Gregorian ───
+                views.setImageViewResource(R.id.widget_brand_seal, com.siraj.app.SirajIconHelper.getWidgetSealIconRes(context))
                 views.setTextViewText(R.id.widget_header_title, "سِراج")
                 val cityShort = WidgetStyleHelper.resolveSyncedCity(payload, style)
                 views.setTextViewText(R.id.widget_location, cityShort)

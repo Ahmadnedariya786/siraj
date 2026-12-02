@@ -42,6 +42,7 @@ object WidgetPrefs {
     // Widget Pass W2: Per-Instance Config & Qibla Compass Sensor Snapshot
     private const val KEY_INSTANCE_CONFIGS = "widget_instance_configs_v1"
     private const val KEY_LAST_COMPASS_HEADING = "widget_last_compass_heading_deg"
+    private const val KEY_LOGO_EDITION = "siraj_widget_logo_edition"
 
     fun privatePrefs(context: Context): SharedPreferences {
         val targetContext = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && !context.isDeviceProtectedStorage) {
@@ -474,6 +475,16 @@ object WidgetPrefs {
 
     fun getLastCompassHeading(context: Context): Float =
         privatePrefs(context).getFloat(KEY_LAST_COMPASS_HEADING, 0f)
+
+    fun saveLogoEdition(context: Context, edition: Int) {
+        val safe = edition.coerceIn(0, 4)
+        privatePrefs(context).edit(commit = true) {
+            putInt(KEY_LOGO_EDITION, safe)
+        }
+    }
+
+    fun getLogoEdition(context: Context): Int =
+        privatePrefs(context).getInt(KEY_LOGO_EDITION, 0).coerceIn(0, 4)
 }
 
 private object TasbeehLock

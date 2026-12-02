@@ -7,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FileDown, TrendingUp, CalendarDays, Activity, Heart } from "lucide-react";
 import { getRegularityInfo, calculateOvulationDay, type HaidhTrackerData, type CycleEntry, type DailyLog } from "@/lib/haidh-tracker";
+import { getSelectedLogoEdition } from "@/components/NoorDynamicLogo";
+import { getSavedPdfPrintMode } from "@/lib/zakat-pdf-generator";
+import { buildPdfEditionVectorOps } from "@/lib/pdf-vector-logo";
 
 interface Props {
   data: HaidhTrackerData;
@@ -36,10 +39,37 @@ async function generatePDFReport(data: HaidhTrackerData) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF();
   const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const ptPerMm = 72 / 25.4;
+  const activeEdition = getSelectedLogoEdition();
+  const printMode = getSavedPdfPrintMode();
+  const writeRawOps = (ops: string) => {
+    (doc as unknown as { internal: { write: (line: string) => void } }).internal.write(ops);
+  };
+
+  // Embed resolution-independent PDF Print Vector header crest & footer watermark
+  writeRawOps(
+    buildPdfEditionVectorOps(activeEdition, {
+      centerXPt: (pageW - 22) * ptPerMm,
+      centerYPt: (pageH - 20) * ptPerMm,
+      sizePt: 14 * ptPerMm,
+      variant: "print",
+      printMode,
+    })
+  );
+  writeRawOps(
+    buildPdfEditionVectorOps(activeEdition, {
+      centerXPt: (pageW / 2) * ptPerMm,
+      centerYPt: 14 * ptPerMm,
+      sizePt: 11 * ptPerMm,
+      variant: "watermark",
+      printMode,
+    })
+  );
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
-  doc.text("Noor Cycle - Health Report", pageW / 2, 20, { align: "center" });
+  doc.text("Siraj Cycle - Health Report", pageW / 2, 20, { align: "center" });
 
   doc.setFontSize(10);
   doc.setFont("helvetica", "normal");

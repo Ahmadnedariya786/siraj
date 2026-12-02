@@ -204,7 +204,7 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
                 + "📿 Rak'aat: " + rakah + "\n"
                 + hadith;
 
-        Bitmap largeIconBitmap = AdhanPlaybackService.createPrayerEmblemBitmap(normalizedName);
+        Bitmap largeIconBitmap = SirajIconHelper.getNotificationLargeIconBitmap(context);
 
         int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(context);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_ID)

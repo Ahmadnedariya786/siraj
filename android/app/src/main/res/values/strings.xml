@@ -4,6 +4,14 @@
     <string name="app_name">Siraj</string>
     <string name="title_activity_main">Siraj</string>
 
+    <!-- Dynamic App Shortcuts -->
+    <string name="shortcut_qibla_short">Qibla</string>
+    <string name="shortcut_qibla_long">Qibla Compass</string>
+    <string name="shortcut_tasbeeh_short">Tasbeeh</string>
+    <string name="shortcut_tasbeeh_long">Digital Tasbeeh</string>
+    <string name="shortcut_prayers_short">Prayers</string>
+    <string name="shortcut_prayers_long">Today\'s Prayers</string>
+
     <!-- Widget labels (shown in widget picker) -->
     <string name="widget_next_prayer_label">Siraj • Next Prayer</string>
     <string name="widget_circular_clock_label">Siraj • Circular Clock</string>

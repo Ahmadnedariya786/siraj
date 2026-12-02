@@ -307,7 +307,8 @@ class WidgetForegroundService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_noor_mosque)
+            .setSmallIcon(com.siraj.app.SirajIconHelper.getNotificationSmallIconRes(this))
+            .setLargeIcon(com.siraj.app.SirajIconHelper.getNotificationLargeIconBitmap(this))
             .setColor(0xFFD4AF37.toInt())
             .setContentTitle(getString(R.string.widget_monitor_notif_title))
             .setContentText(getString(R.string.widget_monitor_notif_text))

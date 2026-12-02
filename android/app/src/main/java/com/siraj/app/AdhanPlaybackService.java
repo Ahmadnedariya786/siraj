@@ -544,7 +544,7 @@ public class AdhanPlaybackService extends Service {
                 + "📿 Rak'aat: " + rakahGuide + "\n"
                 + hadith;
 
-        Bitmap largeIconBitmap = createPrayerEmblemBitmap(prayerName);
+        Bitmap largeIconBitmap = SirajIconHelper.getNotificationLargeIconBitmap(this);
 
         int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)

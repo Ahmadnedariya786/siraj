@@ -107,6 +107,7 @@ class QuranProgressWidget : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_pages, subCol)
                     views.setTextColor(R.id.widget_goal_label, subCol)
                 } catch (_: Throwable) {}
+                views.setImageViewResource(R.id.widget_brand_seal, com.siraj.app.SirajIconHelper.getWidgetSealIconRes(context))
 
                 // ─── 4. Font Scaling (Auto-fit so Last read never clips at 4x2) ───
                 val scaledTitle = (13f * style.fontScale / 100f).coerceIn(10f, 16f)

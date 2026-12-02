@@ -23,6 +23,49 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { OFFLINE_AUDIO_CACHE_NAME } from '@/lib/offline-audio';
+import { getSelectedLogoEdition, LOGO_EDITION_CHANGED_EVENT } from '@/components/NoorDynamicLogo';
+import { getClipStudioSealSpec } from '@/lib/logo-spec';
+
+const clipSealImageCache = new Map<number, HTMLImageElement>();
+
+export function preloadClipStudioSeal(edition?: number): Promise<HTMLImageElement | null> {
+  if (typeof window === 'undefined' || typeof Image === 'undefined') return Promise.resolve(null);
+  const spec = getClipStudioSealSpec(edition ?? getSelectedLogoEdition());
+  const cached = clipSealImageCache.get(spec.edition);
+  if (cached && cached.complete && cached.naturalWidth > 0) return Promise.resolve(cached);
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.onload = () => {
+        clipSealImageCache.set(spec.edition, img);
+        resolve(img);
+      };
+      img.onerror = () => resolve(null);
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(spec.svgCompact)}`;
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function getClipStudioSealState() {
+  const ed = getSelectedLogoEdition();
+  const spec = getClipStudioSealSpec(ed);
+  return {
+    edition: spec.edition,
+    name: spec.name,
+    ringColor: spec.ringColor,
+    backdropColor: spec.backdropColor,
+    cached: clipSealImageCache.has(spec.edition),
+  };
+}
+
+if (typeof window !== 'undefined') {
+  void preloadClipStudioSeal(getSelectedLogoEdition());
+  window.addEventListener(LOGO_EDITION_CHANGED_EVENT, () => {
+    void preloadClipStudioSeal(getSelectedLogoEdition());
+  });
+}
 
 export interface NoorMediaBridgePlugin {
   saveToGallery(options: {
@@ -2548,11 +2591,45 @@ export function drawClipOverlay(
   ctx.fillStyle = fillGrad;
   ctx.fillRect(barX, barY, barW * Math.min(1, Math.max(0, progress)), barH);
 
-  // 3. Siraj Watermark (Bottom)
+  // 3. Edition-Synced Corner Seal (Compact Emblem + Edition Accent Ring)
+  const activeEdition = getSelectedLogoEdition();
+  const sealSpec = getClipStudioSealSpec(activeEdition);
+  const sealSize = Math.max(30, Math.round(width * 0.056));
+  const sealRadius = sealSize * 0.5;
+  const sealCx = width - pad - 12 - sealRadius;
+  const sealCy = pad + 14 + sealRadius;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(sealCx, sealCy, sealRadius + 3, 0, Math.PI * 2);
+  ctx.fillStyle = sealSpec.backdropColor;
+  ctx.globalAlpha = 0.88;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = sealSpec.ringColor;
+  ctx.stroke();
+
+  const sealImg = clipSealImageCache.get(sealSpec.edition);
+  if (sealImg && sealImg.complete && sealImg.naturalWidth > 0) {
+    const inner = sealSize * 0.82;
+    ctx.drawImage(sealImg, sealCx - inner * 0.5, sealCy - inner * 0.5, inner, inner);
+  } else {
+    void preloadClipStudioSeal(sealSpec.edition);
+    ctx.beginPath();
+    ctx.arc(sealCx, sealCy, sealRadius * 0.48, 0, Math.PI * 2);
+    ctx.strokeStyle = sealSpec.ringColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. Siraj Watermark (Bottom)
   const wmY = height - pad - 12;
   ctx.textAlign = 'center';
   ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-  ctx.fillStyle = 'rgba(220, 163, 73, 0.80)';
+  ctx.fillStyle = sealSpec.ringColor;
+  ctx.globalAlpha = 0.86;
   ctx.shadowColor = 'rgba(0, 0, 0, 0.9)';
   ctx.shadowBlur = 6;
   ctx.fillText('SIRAJ • CLIP STUDIO', width * 0.5, wmY);
@@ -2676,7 +2753,7 @@ export async function renderAyahImageCard(params: {
   withTashkeel: boolean;
   subtitleLang: string;
 }): Promise<{ blob: Blob; dataUrl: string; width: number; height: number }> {
-  await ensureFontsReady();
+  await Promise.all([ensureFontsReady(), preloadClipStudioSeal()]);
 
   const dims = ASPECT_RATIO_PRESETS[params.aspectRatio].image;
   const canvas = document.createElement('canvas');
@@ -2961,7 +3038,7 @@ export async function renderRecitationVideoClip(params: {
 
   // 1. SAFEGUARD 1 — Font Readiness Gate
   onProgress?.({ stage: 'fonts', percent: 5, statusText: 'Verifying Calligraphy Fonts...' });
-  await ensureFontsReady();
+  await Promise.all([ensureFontsReady(), preloadClipStudioSeal()]);
 
   // 2. Setup AudioContext & Offscreen Canvas
   const AudioCtxClass = window.AudioContext || (window as any).webkitAudioContext;

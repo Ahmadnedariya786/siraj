@@ -166,6 +166,11 @@ export function setSelectedLogoEdition(edition: NoorLogoEditionId): void {
     localStorage.setItem(STORAGE_MANUAL_KEY, String(safeId));
     localStorage.setItem(STORAGE_LAUNCH_KEY, String(safeId));
 
+    (window as unknown as { __NOOR_LOGO_EDITION?: number }).__NOOR_LOGO_EDITION = safeId;
+    if (typeof document !== 'undefined') {
+      document.getElementById('initial-splash-emblem')?.setAttribute('data-edition', String(safeId));
+    }
+
     window.dispatchEvent(new CustomEvent(LOGO_EDITION_CHANGE_EVENT, { detail: { edition: safeId } }));
     window.dispatchEvent(new CustomEvent(LOGO_EDITION_CHANGED_EVENT, { detail: safeId }));
     window.dispatchEvent(new CustomEvent('noor-logo-edition-change', { detail: { edition: safeId } }));

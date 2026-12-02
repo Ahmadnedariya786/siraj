@@ -34,6 +34,22 @@ import {
   computeTotalPendingCount,
   loadSajdahState,
 } from '@/lib/sajdah-tracker';
+import {
+  getFollowThemedIcons,
+  getSelectedLogoEdition,
+  NOOR_LOGO_EDITIONS,
+} from '@/components/NoorDynamicLogo';
+import {
+  getClipStudioSealSpec,
+  getNotificationSmallIconName,
+  getPdfBrandVectorMeta,
+  getQsTileIconName,
+  getShortcutIconName,
+  getWidgetWordmarkSealSpec,
+} from '@/lib/logo-spec';
+import { ALIAS_MAP, getNativeIconPropagationStatus } from '@/lib/launcher-icon';
+import { getClipStudioSealState } from '@/lib/quran-clip-renderer';
+import { getSavedPdfPrintMode } from '@/lib/zakat-pdf-generator';
 
 export type DiagnosticCategory =
   | 'REACT_CRASH'
@@ -1009,10 +1025,10 @@ export function initDiagnosticsEngine(): void {
 }
 
 // -------------------------------------------------------------
-// Active Deep Health Scanner (13 Subsystem Checks)
+// Active Deep Health Scanner (14 Subsystem Checks)
 // -------------------------------------------------------------
 
-export const TOTAL_HEALTH_CHECKS = 13;
+export const TOTAL_HEALTH_CHECKS = 14;
 
 export const REQUIRED_THEME_TOKENS = [
   '--bg-base',
@@ -1902,6 +1918,160 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       name: 'Startup',
       status: 'WARN',
       summary: 'Unable to audit Startup boot trace',
+      details: String(err),
+    });
+  }
+
+  // 14. Icon Propagation Matrix (10-Surface Single-Source Audit)
+  try {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const activeEdition = getSelectedLogoEdition();
+    const themedEnabled = getFollowThemedIcons();
+    const editionName = NOOR_LOGO_EDITIONS[activeEdition]?.shortName || `Edition ${activeEdition}`;
+    const staleSurfaces: string[] = [];
+
+    const expectedAliasStd = [
+      'com.siraj.app.LauncherAliasRoyalMihrab',
+      'com.siraj.app.LauncherAliasKaabaOrbit',
+      'com.siraj.app.LauncherAliasHaramainCrest',
+      'com.siraj.app.LauncherAliasMamlukStar',
+      'com.siraj.app.LauncherAliasSirajStar',
+    ][activeEdition];
+    const expectedAliasThemed = `${expectedAliasStd}Themed`;
+    const expectedAlias = themedEnabled ? expectedAliasThemed : expectedAliasStd;
+    const expectedStatIcon = getNotificationSmallIconName(activeEdition);
+    const expectedQsIcon = getQsTileIconName(activeEdition);
+    const expectedShortcutIcon = getShortcutIconName(activeEdition);
+    const widgetSpec = getWidgetWordmarkSealSpec(activeEdition);
+    const pdfMeta = getPdfBrandVectorMeta(activeEdition, getSavedPdfPrintMode());
+    const clipSpec = getClipStudioSealSpec(activeEdition);
+    const clipState = getClipStudioSealState();
+
+    const isNative = Capacitor.isNativePlatform();
+    const nativeStatus = isNative ? await getNativeIconPropagationStatus() : null;
+
+    // 1) Launcher alias enabled state
+    if (isNative) {
+      if (!nativeStatus || nativeStatus.activeAlias !== expectedAlias) {
+        staleSurfaces.push(`launcherAlias(got=${nativeStatus?.activeAlias ?? 'null'}, expected=${expectedAlias})`);
+      }
+    } else if (!ALIAS_MAP[activeEdition]) {
+      staleSurfaces.push('launcherAlias(missing web map)');
+    }
+
+    // 2) Splash asset id
+    const splashGlobal = typeof window !== 'undefined'
+      ? (window as unknown as { __NOOR_LOGO_EDITION?: number }).__NOOR_LOGO_EDITION
+      : activeEdition;
+    const splashDomAttr = typeof document !== 'undefined'
+      ? document.getElementById('initial-splash-emblem')?.getAttribute('data-edition')
+      : null;
+    if (splashGlobal !== undefined && splashGlobal !== activeEdition) {
+      staleSurfaces.push(`splashAsset(global=${splashGlobal}, expected=${activeEdition})`);
+    } else if (splashDomAttr != null && Number(splashDomAttr) !== activeEdition) {
+      staleSurfaces.push(`splashAsset(dom=${splashDomAttr}, expected=${activeEdition})`);
+    }
+
+    // 3) Settings chip & persisted edition key
+    const storedEd = typeof localStorage !== 'undefined'
+      ? localStorage.getItem('siraj_selected_logo_edition')
+      : String(activeEdition);
+    if (storedEd !== null && Number(storedEd) !== activeEdition) {
+      staleSurfaces.push(`settingsChip(storage=${storedEd}, expected=${activeEdition})`);
+    }
+    if (typeof document !== 'undefined') {
+      const compactChips = Array.from(document.querySelectorAll('[data-logo-variant="compact"][data-logo-edition]'));
+      for (const chip of compactChips) {
+        if (chip.closest('#about-logo-edition-grid') || chip.closest('[role="dialog"]')) continue;
+        const val = Number(chip.getAttribute('data-logo-edition'));
+        if (val !== activeEdition) {
+          staleSurfaces.push(`settingsChip(dom=${val}, expected=${activeEdition})`);
+          break;
+        }
+      }
+    }
+
+    // 4) About grid check
+    if (typeof document !== 'undefined') {
+      const aboutGrid = document.getElementById('about-logo-edition-grid');
+      if (aboutGrid) {
+        const aboutVal = Number(aboutGrid.getAttribute('data-about-active-edition'));
+        if (aboutVal !== activeEdition) {
+          staleSurfaces.push(`aboutGrid(dom=${aboutVal}, expected=${activeEdition})`);
+        }
+      }
+    } else if (NOOR_LOGO_EDITIONS[activeEdition]?.id !== activeEdition) {
+      staleSurfaces.push('aboutGrid(edition metadata mismatch)');
+    }
+
+    // 5) Shortcut icons
+    if (isNative) {
+      if (!nativeStatus || nativeStatus.shortcutEdition !== activeEdition || nativeStatus.shortcutCount < 3) {
+        staleSurfaces.push(`shortcutIcons(ed=${nativeStatus?.shortcutEdition ?? -1}, count=${nativeStatus?.shortcutCount ?? 0}, expected=${expectedShortcutIcon})`);
+      }
+    } else if (expectedShortcutIcon !== `ic_shortcut_siraj_ed${activeEdition}`) {
+      staleSurfaces.push('shortcutIcons(web descriptor mismatch)');
+    }
+
+    // 6) Notification small icon
+    if (isNative) {
+      if (!nativeStatus || nativeStatus.notifSmallIcon !== expectedStatIcon) {
+        staleSurfaces.push(`notificationSmallIcon(got=${nativeStatus?.notifSmallIcon ?? 'null'}, expected=${expectedStatIcon})`);
+      }
+    } else if (expectedStatIcon !== `ic_stat_siraj_ed${activeEdition}`) {
+      staleSurfaces.push('notificationSmallIcon(web descriptor mismatch)');
+    }
+
+    // 7) Quick Settings tile
+    if (isNative) {
+      if (!nativeStatus || nativeStatus.qsTileIcon !== expectedQsIcon) {
+        staleSurfaces.push(`qsTile(got=${nativeStatus?.qsTileIcon ?? 'null'}, expected=${expectedQsIcon})`);
+      }
+    } else if (expectedQsIcon !== `ic_qs_siraj_ed${activeEdition}`) {
+      staleSurfaces.push('qsTile(web descriptor mismatch)');
+    }
+
+    // 8) PDF header vector id
+    if (!pdfMeta.isVector || pdfMeta.edition !== activeEdition) {
+      staleSurfaces.push(`pdfHeaderVector(ed=${pdfMeta.edition}, vector=${pdfMeta.isVector})`);
+    }
+
+    // 9) Clip Studio seal
+    if (clipState.edition !== activeEdition || clipSpec.edition !== activeEdition) {
+      staleSurfaces.push(`clipStudioSeal(state=${clipState.edition}, spec=${clipSpec.edition}, expected=${activeEdition})`);
+    }
+
+    // 10) Widget seal
+    if (isNative) {
+      if (!nativeStatus || nativeStatus.widgetEdition !== activeEdition || nativeStatus.widgetSealIcon !== widgetSpec.iconName) {
+        staleSurfaces.push(`widgetSeal(ed=${nativeStatus?.widgetEdition ?? -1}, icon=${nativeStatus?.widgetSealIcon ?? 'null'}, expected=${widgetSpec.iconName})`);
+      }
+    } else if (widgetSpec.edition !== activeEdition) {
+      staleSurfaces.push('widgetSeal(web descriptor mismatch)');
+    }
+
+    const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+    const syncedCount = 10 - staleSurfaces.length;
+
+    checks.push({
+      id: 'icon-propagation-matrix',
+      name: 'Icon Propagation Matrix',
+      status: staleSurfaces.length === 0 ? 'PASS' : 'FAIL',
+      summary:
+        staleSurfaces.length === 0
+          ? `10/10 surfaces synced (${elapsedMs}ms) • Ed ${activeEdition} (${editionName})`
+          : `${syncedCount}/10 surfaces synced • ${staleSurfaces.length} stale`,
+      details:
+        staleSurfaces.length === 0
+          ? `edition=${activeEdition} (${editionName}), themed=${themedEnabled}, launcherAlias=${nativeStatus?.activeAlias ?? ALIAS_MAP[activeEdition]}, splash=${activeEdition}, settingsChip=${activeEdition}, aboutGrid=${activeEdition}, shortcuts=${expectedShortcutIcon}, notifSmall=${expectedStatIcon}, qsTile=${expectedQsIcon}, pdfVector=${pdfMeta.vectorId}, clipSeal=${clipState.ringColor}, widgetSeal=${widgetSpec.iconName}, staleSurfaces=none`
+          : `edition=${activeEdition}, staleSurfaces=[${staleSurfaces.join('; ')}]`,
+    });
+  } catch (err) {
+    checks.push({
+      id: 'icon-propagation-matrix',
+      name: 'Icon Propagation Matrix',
+      status: 'WARN',
+      summary: 'Unable to audit Icon Propagation Matrix',
       details: String(err),
     });
   }

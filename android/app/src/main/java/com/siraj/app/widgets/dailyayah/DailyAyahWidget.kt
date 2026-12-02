@@ -190,6 +190,7 @@ class DailyAyahWidget : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_quran_translation, subCol)
                     views.setTextColor(R.id.widget_btn_refresh, accentCol)
                 } catch (_: Throwable) {}
+                views.setImageViewResource(R.id.widget_brand_seal, com.siraj.app.SirajIconHelper.getWidgetSealIconRes(context))
 
                 // ─── 4. Font Scaling ───
                 val scaledArabic = (21f * style.fontScale / 100f).coerceIn(16f, 28f)

@@ -23,6 +23,7 @@ const ROOT = path.resolve(__dirname, '..');
 const RES_DIR = path.join(ROOT, 'android', 'app', 'src', 'main', 'res');
 const DRAWABLE_DIR = path.join(RES_DIR, 'drawable');
 const ANYDPI_DIR = path.join(RES_DIR, 'mipmap-anydpi-v26');
+const XML_DIR = path.join(RES_DIR, 'xml');
 
 function loadLogoSpec() {
   const result = esbuild.buildSync({
@@ -293,6 +294,80 @@ function buildSmallMonochrome24dpXml(spec, purposeLabel) {
 `;
 }
 
+function buildShortcutIcon48dpXml(spec) {
+  // 48dp Android App Shortcut icon: edition jewel badge + monochrome-layer silhouette
+  const scale = 30 / 66;
+  const scaledMono = scalePathData(spec.monochromePath, scale, 54, 24);
+  const { palette } = spec;
+  return `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Monochrome-layer shortcut silhouette on edition jewel disc (${palette.name}) -->
+    <path android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="21"
+                android:gradientRadius="23">
+                <item android:offset="0.0" android:color="${palette.bgCenter}" />
+                <item android:offset="0.65" android:color="${palette.bgMid}" />
+                <item android:offset="1.0" android:color="${palette.bgEdge}" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M24,2.8 A21.2,21.2 0 1,1 23.99,2.8 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="${palette.goldStart}"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2" />
+    <path
+        android:fillColor="${palette.goldStart}"
+        android:fillType="evenOdd"
+        android:pathData="${scaledMono}" />
+</vector>
+`;
+}
+
+function buildWidgetSeal24dpXml(spec) {
+  // 24dp compact emblem seal (displayed at 16dp beside سِراج widget wordmark)
+  const scale = 14.5 / 66;
+  const scaledMono = scalePathData(spec.monochromePath, scale, 54, 12);
+  const { palette } = spec;
+  return `<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Widget Compact Emblem Seal: ${palette.name} -->
+    <path
+        android:pathData="M12,1.5 A10.5,10.5 0 1,1 11.99,1.5 Z"
+        android:fillColor="${palette.bgMid}"
+        android:strokeColor="${palette.goldStart}"
+        android:strokeWidth="1.4" />
+    <path
+        android:fillColor="${palette.goldStart}"
+        android:fillType="evenOdd"
+        android:pathData="${scaledMono}" />
+</vector>
+`;
+}
+
+function buildStaticShortcutsXml() {
+  // Static shortcuts are immutable in Android's ShortcutManager and cannot be updated dynamically
+  // when logoEdition changes. Keep this manifest resource empty so SirajIconHelper.syncAppShortcuts()
+  // manages shortcut_qibla, shortcut_tasbeeh, and shortcut_prayers dynamically with active edition monochrome icons.
+  return `<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android" />
+`;
+}
+
 function buildAdaptiveIconXml({ background, foreground, monochrome }) {
   const monoLine = monochrome
     ? `\n    <monochrome android:drawable="${monochrome}"/>`
@@ -311,6 +386,7 @@ async function generate() {
 
   fs.mkdirSync(DRAWABLE_DIR, { recursive: true });
   fs.mkdirSync(ANYDPI_DIR, { recursive: true });
+  fs.mkdirSync(XML_DIR, { recursive: true });
 
   console.log('Generating layered adaptive icons from src/lib/logo-spec.ts...');
 
@@ -338,7 +414,7 @@ async function generate() {
       buildForegroundDrawableXml(spec)
     );
 
-    // 24dp Notification Small Icons & QS Tile Icons
+    // 24dp Notification Small Icons, QS Tile Icons, 48dp App Shortcuts & 24dp Widget Seals
     fs.writeFileSync(
       path.join(DRAWABLE_DIR, `ic_stat_siraj_ed${ed}.xml`),
       buildSmallMonochrome24dpXml(spec, 'Notification Small Icon')
@@ -346,6 +422,14 @@ async function generate() {
     fs.writeFileSync(
       path.join(DRAWABLE_DIR, `ic_qs_siraj_ed${ed}.xml`),
       buildSmallMonochrome24dpXml(spec, 'Quick Settings Tile Icon')
+    );
+    fs.writeFileSync(
+      path.join(DRAWABLE_DIR, `ic_shortcut_siraj_ed${ed}.xml`),
+      buildShortcutIcon48dpXml(spec)
+    );
+    fs.writeFileSync(
+      path.join(DRAWABLE_DIR, `ic_widget_seal_ed${ed}.xml`),
+      buildWidgetSeal24dpXml(spec)
     );
 
     // Adaptive Icon XMLs: Standard (toggle OFF) & Themed (toggle ON -> includes <monochrome>)
@@ -393,6 +477,18 @@ async function generate() {
   fs.writeFileSync(
     path.join(DRAWABLE_DIR, 'ic_qs_siraj.xml'),
     buildSmallMonochrome24dpXml(ed0, 'Quick Settings Tile Icon')
+  );
+  fs.writeFileSync(
+    path.join(DRAWABLE_DIR, 'ic_shortcut_siraj.xml'),
+    buildShortcutIcon48dpXml(ed0)
+  );
+  fs.writeFileSync(
+    path.join(DRAWABLE_DIR, 'ic_widget_seal.xml'),
+    buildWidgetSeal24dpXml(ed0)
+  );
+  fs.writeFileSync(
+    path.join(XML_DIR, 'shortcuts.xml'),
+    buildStaticShortcutsXml()
   );
 
   // Application-level fallback adaptive icon (Edition 0)

@@ -26,6 +26,18 @@ export interface LauncherAliasPluginInterface {
     edition: number;
   }>;
   getThemedIconsEnabled(): Promise<{ enabled: boolean }>;
+  getPropagationStatus(): Promise<{
+    edition: number;
+    themed: boolean;
+    activeAlias: string;
+    shortcutEdition: number;
+    shortcutCount: number;
+    notifSmallIcon: string;
+    notifLargeIconRes: string;
+    qsTileIcon: string;
+    widgetSealIcon: string;
+    widgetEdition: number;
+  }>;
 }
 
 export const LauncherAlias = registerPlugin<LauncherAliasPluginInterface>('LauncherAlias');
@@ -109,4 +121,15 @@ export async function setNativeThemedIconsEnabled(enabled: boolean): Promise<voi
   } catch {
     // Non-fatal in browser context
   }
+}
+
+export async function getNativeIconPropagationStatus() {
+  try {
+    if (LauncherAlias && typeof LauncherAlias.getPropagationStatus === 'function') {
+      return await LauncherAlias.getPropagationStatus();
+    }
+  } catch {
+    // Non-fatal in web context
+  }
+  return null;
 }

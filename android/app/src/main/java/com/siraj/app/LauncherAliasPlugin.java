@@ -129,4 +129,49 @@ public class LauncherAliasPlugin extends Plugin {
             call.reject("Failed to read themed icons preference: " + t.getMessage());
         }
     }
+
+    @PluginMethod
+    public void getPropagationStatus(PluginCall call) {
+        try {
+            Context context = getContext();
+            if (context == null) {
+                call.reject("Context is null");
+                return;
+            }
+            int edition = SirajIconHelper.getPersistedEdition(context);
+            boolean themed = SirajIconHelper.isThemedIconsEnabled(context);
+            String liveAlias = SirajIconHelper.queryActiveLauncherAlias(context);
+            int shortcutEdition = SirajIconHelper.getActiveShortcutEdition(context);
+            int shortcutCount = SirajIconHelper.getActiveShortcutCount(context);
+            int widgetEdition = com.siraj.app.widgets.WidgetPrefs.INSTANCE.getLogoEdition(context);
+
+            String notifSmallIcon = context.getResources().getResourceEntryName(
+                SirajIconHelper.getNotificationSmallIconRes(context)
+            );
+            String notifLargeIconRes = context.getResources().getResourceEntryName(
+                SirajIconHelper.getNotificationForegroundRes(context)
+            );
+            String qsTileIcon = context.getResources().getResourceEntryName(
+                SirajIconHelper.getQsTileIconRes(context)
+            );
+            String widgetSealIcon = context.getResources().getResourceEntryName(
+                SirajIconHelper.getWidgetSealIconRes(context)
+            );
+
+            JSObject ret = new JSObject();
+            ret.put("edition", edition);
+            ret.put("themed", themed);
+            ret.put("activeAlias", liveAlias);
+            ret.put("shortcutEdition", shortcutEdition);
+            ret.put("shortcutCount", shortcutCount);
+            ret.put("notifSmallIcon", notifSmallIcon);
+            ret.put("notifLargeIconRes", notifLargeIconRes);
+            ret.put("qsTileIcon", qsTileIcon);
+            ret.put("widgetSealIcon", widgetSealIcon);
+            ret.put("widgetEdition", widgetEdition);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("Failed to query icon propagation status: " + t.getMessage());
+        }
+    }
 }

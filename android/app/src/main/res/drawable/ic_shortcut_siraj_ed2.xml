@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Monochrome-layer shortcut silhouette on edition jewel disc (Haramain Crest) -->
+    <path android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="21"
+                android:gradientRadius="23">
+                <item android:offset="0.0" android:color="#0E355C" />
+                <item android:offset="0.65" android:color="#071D36" />
+                <item android:offset="1.0" android:color="#030B17" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M24,2.8 A21.2,21.2 0 1,1 23.99,2.8 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF4B8"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 12.18 16.27 C 12.18 15.45 12.82 14.82 13.55 14.82 C 14.27 14.82 14.91 15.45 14.91 16.27 L 14.91 27.18 L 12.18 27.18 Z M 33.09 16.27 C 33.09 15.45 33.73 14.82 34.45 14.82 C 35.18 14.82 35.82 15.45 35.82 16.27 L 35.82 27.18 L 33.09 27.18 Z M 24 10.45 A 1.27 1.27 0 1 1 24 10.45 Z M 24 14.23 C 20.82 16.27 17.64 19.45 17.64 23.09 L 17.64 27.64 L 30.36 27.64 L 30.36 23.09 C 30.36 19.45 27.18 16.27 24 14.23 Z M 20.45 26.27 L 20.45 23.32 C 20.45 20.91 22.45 18.77 24 17.64 C 25.55 18.77 27.55 20.91 27.55 23.32 L 27.55 26.27 Z M 11.64 29.23 C 15.14 37.09 32.86 37.09 36.36 29.23 L 33.82 28.09 C 31.05 33.73 16.95 33.73 14.18 28.09 Z" />
+</vector>

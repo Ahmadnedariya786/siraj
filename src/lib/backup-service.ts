@@ -65,6 +65,8 @@ export interface BackupData {
   version: string;
   appVersion?: string;
   exportedAt: string;
+  logoEdition?: number;
+  followSystemThemedIcons?: boolean;
   storage: Record<string, string | null>;
   preferences?: Record<string, string>;
   downloadedBooks?: DownloadedBook[];
@@ -295,10 +297,20 @@ export const buildBackup = async (
       prefs = await capturePreferences();
     }
 
+    const rawEdition =
+      storage['siraj_selected_logo_edition'] ??
+      storage['noor_selected_logo_edition'] ??
+      prefs['siraj_selected_logo_edition'];
+    const parsedEdition = Math.max(0, Math.min(4, parseInt(String(rawEdition ?? '0'), 10) || 0));
+    const parsedThemed =
+      String(storage['siraj_follow_themed_icons'] ?? prefs['siraj_follow_themed_icons'] ?? 'false') === 'true';
+
     const payload: BackupData = {
       version: BACKUP_VERSION,
       appVersion: typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.3.0',
       exportedAt: new Date().toISOString(),
+      logoEdition: parsedEdition,
+      followSystemThemedIcons: parsedThemed,
       storage,
       preferences: prefs,
       downloadedBooks,
@@ -638,19 +650,31 @@ async function applyBackupPayload(payload: BackupData): Promise<RestoreSummary> 
       window.dispatchEvent(new Event('siraj-sajdah-updated'));
       window.dispatchEvent(new Event('siraj-themed-icons-restored'));
       const restoredEditionRaw =
+        payload.logoEdition ??
         payload.storage?.['siraj_selected_logo_edition'] ??
         payload.storage?.['noor_selected_logo_edition'] ??
         payload.preferences?.['siraj_selected_logo_edition'];
       const restoredThemedRaw =
+        payload.followSystemThemedIcons ??
         payload.storage?.['siraj_follow_themed_icons'] ??
         payload.preferences?.['siraj_follow_themed_icons'];
       if (restoredEditionRaw !== undefined || restoredThemedRaw !== undefined) {
         const ed = Math.max(0, Math.min(4, parseInt(String(restoredEditionRaw ?? '0'), 10) || 0));
-        const themed = String(restoredThemedRaw) === 'true';
+        const themed = restoredThemedRaw === true || String(restoredThemedRaw) === 'true';
+        try {
+          localStorage.setItem('siraj_selected_logo_edition', String(ed));
+          localStorage.setItem('noor_selected_logo_edition', String(ed));
+          localStorage.setItem('siraj_logo_manual_edition', String(ed));
+          localStorage.setItem('siraj_logo_launch_edition_v1', String(ed));
+          localStorage.setItem('siraj_follow_themed_icons', String(themed));
+        } catch {
+          // non-fatal
+        }
         import('./launcher-icon')
           .then(({ setNativeLauncherIcon }) => setNativeLauncherIcon(ed, undefined, themed))
           .catch(() => {});
         window.dispatchEvent(new CustomEvent('siraj-logo-edition-changed', { detail: ed }));
+        window.dispatchEvent(new CustomEvent('siraj-logo-edition-change', { detail: { edition: ed } }));
       }
     } catch (err) {
       console.warn('[backup-service] failed to notify restore listeners:', err);

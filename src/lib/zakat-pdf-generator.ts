@@ -18,11 +18,39 @@ import {
   getLogoEditionStaticSvgString,
   type NoorLogoEditionId,
 } from '@/components/NoorDynamicLogo';
+import type { PdfPrintMode } from './logo-spec';
+import { buildA4CertificatePdfVectorStream } from './pdf-vector-logo';
+
+const PDF_PRINT_MODE_KEY = 'siraj_pdf_print_mode';
+
+export function getSavedPdfPrintMode(): PdfPrintMode {
+  if (typeof window === 'undefined') return 'color';
+  try {
+    const saved = localStorage.getItem(PDF_PRINT_MODE_KEY);
+    if (saved === 'grayscale' || saved === 'color') return saved;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(monochrome)').matches) {
+      return 'grayscale';
+    }
+  } catch {
+    // non-fatal
+  }
+  return 'color';
+}
+
+export function setSavedPdfPrintMode(mode: PdfPrintMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(PDF_PRINT_MODE_KEY, mode);
+  } catch {
+    // non-fatal
+  }
+}
 
 export interface ZakatPdfData {
   lang: ContentLang;
   currency: string;
   edition?: NoorLogoEditionId;
+  printMode?: PdfPrintMode;
   // Rates
   goldPerGram: number;
   silverPerGram: number;
@@ -101,7 +129,8 @@ export function blobToBase64(blob: Blob): Promise<string> {
 export function jpegBytesToA4PdfBlob(
   jpegBytes: Uint8Array,
   imagePixelWidth: number,
-  imagePixelHeight: number
+  imagePixelHeight: number,
+  vectorOverlayOps = ''
 ): Blob {
   const a4Width = 595.28;
   const a4Height = 841.89;
@@ -120,15 +149,16 @@ export function jpegBytesToA4PdfBlob(
   // Object 2: Pages
   const obj2Str = '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n';
 
-  // Object 3: Page
+  // Object 3: Page (supports both raster background XObject AND resolution-independent vector paths)
   const obj3Str = `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${a4Width} ${a4Height}] /Resources << /XObject << /Im1 4 0 R >> /ProcSet [/PDF /ImageC] >> /Contents 5 0 R >>\nendobj\n`;
 
   // Object 4: Image XObject (with DCTDecode raw JPEG stream)
   const obj4HeadStr = `4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imagePixelWidth} /Height ${imagePixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpegBytes.length} >>\nstream\n`;
   const obj4TailStr = '\nendstream\nendobj\n';
 
-  // Object 5: Contents (scales image to cover full A4 page: q 595.28 0 0 841.89 0 0 cm /Im1 Do Q)
-  const contentStream = `q\n${a4Width} 0 0 ${a4Height} 0 0 cm\n/Im1 Do\nQ\n`;
+  // Object 5: Contents (draws A4 backdrop + resolution-independent print vector header/footer logos)
+  const cleanOverlay = vectorOverlayOps ? `${vectorOverlayOps}\n` : '';
+  const contentStream = `q\n${a4Width} 0 0 ${a4Height} 0 0 cm\n/Im1 Do\nQ\n${cleanOverlay}`;
   const contentBytes = encoder.encode(contentStream);
   const obj5Str = `5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n${contentStream}endstream\nendobj\n`;
 
@@ -215,82 +245,6 @@ function roundRect(
   ctx.lineTo(x, y + radius);
   ctx.quadraticCurveTo(x, y, x + radius, y);
   ctx.closePath();
-}
-
-/**
- * Draws the Royal Noor Living Emblem (Rub el Hizb + Blooming Quran + Mihrab Dome + Crescent)
- */
-function drawRoyalNoorEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number, radius: number) {
-  ctx.save();
-  ctx.translate(cx, cy);
-
-  // Outer Rub el Hizb octagram (two rotated squares)
-  ctx.strokeStyle = '#F59E0B';
-  ctx.lineWidth = 1.4;
-  const sq = radius * 0.72;
-  ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
-
-  ctx.save();
-  ctx.rotate(Math.PI / 4);
-  ctx.strokeStyle = '#FDE68A';
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(-sq, -sq, sq * 2, sq * 2);
-  ctx.restore();
-
-  // Dotted outer halo circle
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.95, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(253, 230, 138, 0.45)';
-  ctx.setLineDash([2, 3]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  // Base Blooming Quran Leaves
-  ctx.fillStyle = '#F59E0B';
-  ctx.beginPath();
-  ctx.moveTo(0, radius * 0.55);
-  ctx.bezierCurveTo(-radius * 0.45, radius * 0.45, -radius * 0.55, radius * 0.2, -radius * 0.35, radius * 0.05);
-  ctx.bezierCurveTo(-radius * 0.15, radius * 0.2, -radius * 0.05, radius * 0.4, 0, radius * 0.55);
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(0, radius * 0.55);
-  ctx.bezierCurveTo(radius * 0.45, radius * 0.45, radius * 0.55, radius * 0.2, radius * 0.35, radius * 0.05);
-  ctx.bezierCurveTo(radius * 0.15, radius * 0.2, radius * 0.05, radius * 0.4, 0, radius * 0.55);
-  ctx.fill();
-
-  // Center Mihrab Arch & Dome
-  ctx.fillStyle = '#064E3B';
-  ctx.strokeStyle = '#FDE68A';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(-radius * 0.25, radius * 0.45);
-  ctx.lineTo(-radius * 0.25, -radius * 0.15);
-  ctx.quadraticCurveTo(-radius * 0.25, -radius * 0.55, 0, -radius * 0.65);
-  ctx.quadraticCurveTo(radius * 0.25, -radius * 0.55, radius * 0.25, -radius * 0.15);
-  ctx.lineTo(radius * 0.25, radius * 0.45);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Crescent Moon at Apex
-  ctx.fillStyle = '#FFFDF0';
-  ctx.beginPath();
-  ctx.arc(0, -radius * 0.72, radius * 0.12, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#064E3B';
-  ctx.beginPath();
-  ctx.arc(radius * 0.04, -radius * 0.74, radius * 0.10, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Arabic Calligraphy 'نُور' in center
-  ctx.fillStyle = '#FFFDF0';
-  ctx.font = `bold ${Math.round(radius * 0.32)}px "Amiri", "Traditional Arabic", serif, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('نُور', 0, radius * 0.05);
-
-  ctx.restore();
 }
 
 /**
@@ -717,18 +671,22 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   const ui = getZakatUIStrings(data.lang);
   const pdfUi = PDF_STRINGS[data.lang] || PDF_STRINGS.en;
 
-  // Retrieve active selected logo edition (0..4) and load print (512pt) + compact (48dp) optical sizes
+  // Retrieve active selected logo edition (0..4) & print mode (color vs monochrome-gold grayscale)
   const activeEdition: NoorLogoEditionId = data.edition !== undefined ? data.edition : getSelectedLogoEdition();
-  const [logoImg, compactLogoImg] = await Promise.all([
-    getLogoEditionImage(activeEdition, 'print'),
-    getLogoEditionImage(activeEdition, 'compact'),
-  ]);
+  const printMode: PdfPrintMode = data.printMode ?? getSavedPdfPrintMode();
+  const isGrayscalePrint = printMode === 'grayscale';
 
-  // 1. Royal Warm Parchment 3-Stop Background
+  // 1. Royal Warm Parchment (or Crisp Monochrome-Gold Ink Paper in Grayscale Print Mode)
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-  bgGrad.addColorStop(0, '#FDFBF7');
-  bgGrad.addColorStop(0.5, '#F7F1E3');
-  bgGrad.addColorStop(1, '#EFE6D2');
+  if (isGrayscalePrint) {
+    bgGrad.addColorStop(0, '#FFFFFF');
+    bgGrad.addColorStop(0.5, '#F8FAFC');
+    bgGrad.addColorStop(1, '#F1F5F9');
+  } else {
+    bgGrad.addColorStop(0, '#FDFBF7');
+    bgGrad.addColorStop(0.5, '#F7F1E3');
+    bgGrad.addColorStop(1, '#EFE6D2');
+  }
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
@@ -736,13 +694,13 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   drawWatermarkMandala(ctx, 620, 880, 340);
 
   // 3. Double Ornate Border Frame with 8-Pointed Islamic Corner Rosettes
-  // Outer Deep Emerald/Gold Border (margin = 28px)
-  ctx.strokeStyle = '#0B3B2D';
+  // Outer Deep Emerald/Charcoal Border (margin = 28px)
+  ctx.strokeStyle = isGrayscalePrint ? '#1E293B' : '#0B3B2D';
   ctx.lineWidth = 3;
   ctx.strokeRect(28, 28, width - 56, height - 56);
 
-  // Inner 24K Burnished Gold Border (margin = 38px)
-  ctx.strokeStyle = '#C59B27';
+  // Inner Burnished Gold Border (margin = 38px)
+  ctx.strokeStyle = isGrayscalePrint ? '#B8860B' : '#C59B27';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(38, 38, width - 76, height - 76);
 
@@ -758,11 +716,17 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   const headerW = 1128; // width - 112
   const headerH = 216;
 
-  // 3-Stop Luxury Emerald Gradient Fill
+  // 3-Stop Luxury Emerald / Monochrome-Gold Header Gradient Fill
   const headerGrad = ctx.createLinearGradient(headerX, headerY, headerX, headerY + headerH);
-  headerGrad.addColorStop(0, '#041E16');
-  headerGrad.addColorStop(0.5, '#093829');
-  headerGrad.addColorStop(1, '#05261C');
+  if (isGrayscalePrint) {
+    headerGrad.addColorStop(0, '#0F172A');
+    headerGrad.addColorStop(0.5, '#1E293B');
+    headerGrad.addColorStop(1, '#0F172A');
+  } else {
+    headerGrad.addColorStop(0, '#041E16');
+    headerGrad.addColorStop(0.5, '#093829');
+    headerGrad.addColorStop(1, '#05261C');
+  }
   ctx.fillStyle = headerGrad;
   roundRect(ctx, headerX, headerY, headerW, headerH, 22);
   ctx.fill();
@@ -795,7 +759,7 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   const rightLogoCx = 1104;
   const rightLogoCy = 156;
 
-  // Golden Circular Rings for Logo Framing
+  // Golden Circular Rings for Vector Logo Framing (Header flanks rendered as true PDF vectors below)
   ctx.beginPath();
   ctx.arc(leftLogoCx, leftLogoCy, 56, 0, Math.PI * 2);
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
@@ -807,15 +771,6 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-
-  if (logoImg) {
-    ctx.drawImage(logoImg, leftLogoCx - logoSize / 2, leftLogoCy - logoSize / 2, logoSize, logoSize);
-    ctx.drawImage(logoImg, rightLogoCx - logoSize / 2, rightLogoCy - logoSize / 2, logoSize, logoSize);
-  } else {
-    // Graceful canvas fallback
-    drawRoyalNoorEmblem(ctx, leftLogoCx, leftLogoCy, 42);
-    drawRoyalNoorEmblem(ctx, rightLogoCx, rightLogoCy, 42);
-  }
 
   // Header Center Typography (strictly bounded within x = 210..1030)
   // y = 92: Golden Arabic Bismillah
@@ -1214,28 +1169,36 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   ctx.font = getPdfFont(data.lang, 9.5, false);
   ctx.fillText(pdfUi.securityNote2, 620, footerY + 148);
 
-  // Compact optical emblem (core only) centered in the PDF footer seal
+  // Compact optical emblem & watermark centered in footer as pure PDF print vector (zero rasterization)
   const footerSealCx = 620;
   const footerSealCy = footerY + 216;
   ctx.beginPath();
-  ctx.arc(footerSealCx, footerSealCy, 26, 0, Math.PI * 2);
-  ctx.fillStyle = '#072A1E';
+  ctx.arc(footerSealCx, footerSealCy, 28, 0, Math.PI * 2);
+  ctx.fillStyle = isGrayscalePrint ? '#181E29' : '#072A1E';
   ctx.fill();
-  ctx.strokeStyle = '#C59B27';
+  ctx.strokeStyle = isGrayscalePrint ? '#B8860B' : '#C59B27';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  if (compactLogoImg) {
-    ctx.drawImage(compactLogoImg, footerSealCx - 18, footerSealCy - 18, 36, 36);
-  } else {
-    drawRoyalNoorEmblem(ctx, footerSealCx, footerSealCy, 16);
-  }
+
+  const vectorOverlayOps = buildA4CertificatePdfVectorStream({
+    edition: activeEdition,
+    canvasWidthPx: width,
+    canvasHeightPx: height,
+    headerPositions: [
+      { cxPx: leftLogoCx, cyPx: leftLogoCy, sizePx: logoSize },
+      { cxPx: rightLogoCx, cyPx: rightLogoCy, sizePx: logoSize },
+    ],
+    footerWatermark: { cxPx: footerSealCx, cyPx: footerSealCy, sizePx: 76 },
+    footerCompact: { cxPx: footerSealCx, cyPx: footerSealCy, sizePx: 42 },
+    printMode,
+  });
 
   // 8. Convert Canvas to High-Quality JPEG Data URL
   const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.93);
   const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
 
-  // 9. Wrap in Spec-Compliant %PDF-1.4 Single-Page Binary
-  return jpegBytesToA4PdfBlob(jpegBytes, width, height);
+  // 9. Wrap in Spec-Compliant %PDF-1.4 Single-Page Binary with Embedded Vector Logos
+  return jpegBytesToA4PdfBlob(jpegBytes, width, height, vectorOverlayOps);
 }
 
 /**

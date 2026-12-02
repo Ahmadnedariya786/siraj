@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Widget Compact Emblem Seal: Mamluk Star -->
+    <path
+        android:pathData="M12,1.5 A10.5,10.5 0 1,1 11.99,1.5 Z"
+        android:fillColor="#110B24"
+        android:strokeColor="#FFF4B8"
+        android:strokeWidth="1.4" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 12 5.01 L 13.78 6.79 L 16.28 6.79 L 16.28 9.3 L 18.99 12 L 16.28 14.7 L 16.28 17.21 L 13.78 17.21 L 12 18.99 L 10.22 17.21 L 7.72 17.21 L 7.72 14.7 L 5.01 12 L 7.72 9.3 L 7.72 6.79 L 10.22 6.79 Z M 12 7.96 L 10.33 8.75 L 8.75 10.33 L 7.96 12 L 8.75 13.67 L 10.33 15.25 L 12 16.04 L 13.67 15.25 L 15.25 13.67 L 16.04 12 L 15.25 10.33 L 13.67 8.75 Z M 12 9.91 L 13.87 12 L 12 14.09 L 10.13 12 Z" />
+</vector>

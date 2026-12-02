@@ -15,6 +15,7 @@
 
 export type LogoEditionIndex = 0 | 1 | 2 | 3 | 4;
 export type LogoOpticalVariant = 'launcher' | 'compact' | 'print' | 'monochrome';
+export type PdfPrintMode = 'color' | 'grayscale';
 
 export interface EditionJewelPalette {
   id: LogoEditionIndex;
@@ -479,10 +480,17 @@ export function buildEditionSvgString(
     variant?: LogoOpticalVariant;
     idPrefix?: string;
     themeTokens?: boolean;
+    printMode?: PdfPrintMode;
   } = {}
 ): string {
   const spec = getEditionGeometry(edition);
-  const { size = 108, variant = 'launcher', idPrefix = `siraj-icon-${spec.id}-${variant}`, themeTokens = false } = options;
+  const {
+    size = 108,
+    variant = 'launcher',
+    idPrefix = `siraj-icon-${spec.id}-${variant}`,
+    themeTokens = false,
+    printMode = 'color',
+  } = options;
 
   if (variant === 'monochrome') {
     return (
@@ -492,28 +500,55 @@ export function buildEditionSvgString(
     );
   }
 
+  const isGrayscalePrint = printMode === 'grayscale';
   const isCompact = variant === 'compact';
   // Compact 24-48dp crops tightly to the 66dp safe zone (18..90 -> 72x72) and removes outer rings/particles
   const viewBox = isCompact ? '18 18 72 72' : '0 0 108 108';
 
-  const goldStart = themeTokens ? `var(--accent-secondary, ${spec.palette.goldStart})` : spec.palette.goldStart;
-  const goldEnd = themeTokens ? `var(--accent-primary, ${spec.palette.goldEnd})` : spec.palette.goldEnd;
-  const gemColor = spec.palette.gemColor;
+  const bgCenter = isGrayscalePrint ? '#272E3B' : spec.palette.bgCenter;
+  const bgMid = isGrayscalePrint ? '#181E29' : spec.palette.bgMid;
+  const bgEdge = isGrayscalePrint ? '#0B0F17' : spec.palette.bgEdge;
+  const depthColor = isGrayscalePrint ? '#05070B' : spec.palette.depthColor;
+  const goldStart = isGrayscalePrint
+    ? '#E2C96B'
+    : themeTokens
+      ? `var(--accent-secondary, ${spec.palette.goldStart})`
+      : spec.palette.goldStart;
+  const goldEnd = isGrayscalePrint
+    ? '#A37E1B'
+    : themeTokens
+      ? `var(--accent-primary, ${spec.palette.goldEnd})`
+      : spec.palette.goldEnd;
+  const gemColor = isGrayscalePrint ? '#F3F4F6' : spec.palette.gemColor;
+
+  if (isGrayscalePrint && variant === 'print') {
+    // Auto monochrome-gold variant for B&W / grayscale print mode
+    return (
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="${size}" height="${size}" fill="none">` +
+      `<defs><linearGradient id="${idPrefix}-mono-gold" gradientUnits="userSpaceOnUse" x1="22" y1="22" x2="86" y2="86">` +
+      `<stop offset="0%" stop-color="#E2C96B"/><stop offset="100%" stop-color="#9A7818"/></linearGradient></defs>` +
+      `<circle cx="54" cy="54" r="52" fill="#181E29" stroke="url(#${idPrefix}-mono-gold)" stroke-width="2.2"/>` +
+      `<circle cx="54" cy="54" r="46" fill="none" stroke="#9A7818" stroke-width="0.75" opacity="0.45"/>` +
+      `<path d="${spec.monochromePath}" fill="url(#${idPrefix}-mono-gold)" fill-rule="evenodd" clip-rule="evenodd"/>` +
+      `<circle cx="${spec.gemDot.cx}" cy="${spec.gemDot.cy}" r="${spec.gemDot.r}" fill="#F8FAFC"/>` +
+      `</svg>`
+    );
+  }
 
   const defs =
     `<defs>` +
     `<radialGradient id="${idPrefix}-bg" cx="50%" cy="46%" r="64%">` +
-    `<stop offset="0%" stop-color="${spec.palette.bgCenter}"/>` +
-    `<stop offset="55%" stop-color="${spec.palette.bgMid}"/>` +
-    `<stop offset="100%" stop-color="${spec.palette.bgEdge}"/>` +
+    `<stop offset="0%" stop-color="${bgCenter}"/>` +
+    `<stop offset="55%" stop-color="${bgMid}"/>` +
+    `<stop offset="100%" stop-color="${bgEdge}"/>` +
     `</radialGradient>` +
     `<linearGradient id="${idPrefix}-gold" gradientUnits="userSpaceOnUse" x1="22" y1="22" x2="86" y2="86">` +
     `<stop offset="0%" stop-color="${goldStart}"/>` +
     `<stop offset="100%" stop-color="${goldEnd}"/>` +
     `</linearGradient>` +
     `<linearGradient id="${idPrefix}-glass" x1="0%" y1="0%" x2="0%" y2="100%">` +
-    `<stop offset="0%" stop-color="${spec.palette.bgCenter}" stop-opacity="0.72"/>` +
-    `<stop offset="100%" stop-color="${spec.palette.bgEdge}" stop-opacity="0.92"/>` +
+    `<stop offset="0%" stop-color="${bgCenter}" stop-opacity="0.72"/>` +
+    `<stop offset="100%" stop-color="${bgEdge}" stop-opacity="0.92"/>` +
     `</linearGradient>` +
     `</defs>`;
 
@@ -530,16 +565,16 @@ export function buildEditionSvgString(
   const depthLayer =
     `<g transform="translate(${spec.depthOffset.dx} ${spec.depthOffset.dy})" opacity="${spec.depthOffset.opacity}">` +
     spec.backingFills
-      .map((f) => `<path d="${f.d}" fill="${spec.palette.depthColor}"/>`)
+      .map((f) => `<path d="${f.d}" fill="${depthColor}"/>`)
       .join('') +
     spec.primaryStrokes
       .map(
         (s) =>
-          `<path d="${s.d}" stroke="${spec.palette.depthColor}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="${s.fill ? spec.palette.depthColor : 'none'}"${s.transform ? ` transform="${s.transform}"` : ''}/>`
+          `<path d="${s.d}" stroke="${depthColor}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="${s.fill ? depthColor : 'none'}"${s.transform ? ` transform="${s.transform}"` : ''}/>`
       )
       .join('') +
     spec.accentFills
-      .map((f) => `<path d="${f.d}" fill="${spec.palette.depthColor}"/>`)
+      .map((f) => `<path d="${f.d}" fill="${depthColor}"/>`)
       .join('') +
     `</g>`;
 
@@ -595,3 +630,68 @@ export function buildEditionSvgString(
     `</svg>`
   );
 }
+
+// ─── CANONICAL SURFACE DESCRIPTORS (I2 PROPAGATION MATRIX) ───
+
+export function getNotificationSmallIconName(edition: number): string {
+  const spec = getEditionGeometry(edition);
+  return `ic_stat_siraj_ed${spec.id}`;
+}
+
+export function getNotificationLargeIconName(edition: number): string {
+  const spec = getEditionGeometry(edition);
+  return `ic_launcher_logo_${spec.id + 1}_foreground`;
+}
+
+export function getQsTileIconName(edition: number): string {
+  const spec = getEditionGeometry(edition);
+  return `ic_qs_siraj_ed${spec.id}`;
+}
+
+export function getShortcutIconName(edition: number): string {
+  const spec = getEditionGeometry(edition);
+  return `ic_shortcut_siraj_ed${spec.id}`;
+}
+
+export function getWidgetSealIconName(edition: number): string {
+  const spec = getEditionGeometry(edition);
+  return `ic_widget_seal_ed${spec.id}`;
+}
+
+export function getClipStudioSealSpec(edition: number) {
+  const spec = getEditionGeometry(edition);
+  return {
+    edition: spec.id,
+    name: spec.palette.name,
+    ringColor: spec.palette.goldStart,
+    secondaryColor: spec.palette.goldEnd,
+    backdropColor: spec.palette.bgMid,
+    svgCompact: buildEditionSvgString(spec.id, { size: 64, variant: 'compact', idPrefix: `clip-seal-ed${spec.id}` }),
+  };
+}
+
+export function getWidgetWordmarkSealSpec(edition: number) {
+  const spec = getEditionGeometry(edition);
+  return {
+    edition: spec.id,
+    name: spec.palette.name,
+    accentColor: spec.palette.goldStart,
+    backdropColor: spec.palette.bgMid,
+    iconName: getWidgetSealIconName(spec.id),
+    svgCompact: buildEditionSvgString(spec.id, { size: 32, variant: 'compact', idPrefix: `widget-seal-ed${spec.id}` }),
+  };
+}
+
+export function getPdfBrandVectorMeta(edition: number, printMode: PdfPrintMode = 'color') {
+  const spec = getEditionGeometry(edition);
+  return {
+    edition: spec.id,
+    name: spec.palette.name,
+    variant: 'print' as const,
+    printMode,
+    isVector: true,
+    vectorId: `siraj-pdf-vector-ed${spec.id}-${printMode}`,
+    palette: spec.palette,
+  };
+}
+

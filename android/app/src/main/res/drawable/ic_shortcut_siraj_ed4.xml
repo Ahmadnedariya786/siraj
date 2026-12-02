@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Monochrome-layer shortcut silhouette on edition jewel disc (Siraj Star) -->
+    <path android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="21"
+                android:gradientRadius="23">
+                <item android:offset="0.0" android:color="#0B4B52" />
+                <item android:offset="0.65" android:color="#06292E" />
+                <item android:offset="1.0" android:color="#021316" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M24,2.8 A21.2,21.2 0 1,1 23.99,2.8 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF4B8"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 24 9.82 L 27.59 13.41 L 32.73 13.41 L 32.73 18.55 L 38.18 24 L 32.73 29.45 L 32.73 34.59 L 27.59 34.59 L 24 38.18 L 20.41 34.59 L 15.27 34.59 L 15.27 29.45 L 9.82 24 L 15.27 18.55 L 15.27 13.41 L 20.41 13.41 Z M 24 15.91 L 20.73 17.45 L 17.45 20.73 L 15.91 24 L 17.45 27.27 L 20.73 30.55 L 24 32.09 L 27.27 30.55 L 30.55 27.27 L 32.09 24 L 30.55 20.73 L 27.27 17.45 Z M 21.05 20.36 C 21.05 17.86 26.95 17.86 26.95 20.36 L 27.86 20.36 L 26.27 29 L 21.73 29 L 20.14 20.36 Z M 24 21.27 C 22.55 23.45 22.55 25.59 24 26.95 C 25.45 25.59 25.45 23.45 24 21.27 Z" />
+</vector>

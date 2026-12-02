@@ -124,6 +124,7 @@ class DailyHadithWidget : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_hadith_translation, subCol)
                     views.setTextColor(R.id.widget_hadith_narrator, subCol)
                 } catch (_: Throwable) {}
+                views.setImageViewResource(R.id.widget_brand_seal, com.siraj.app.SirajIconHelper.getWidgetSealIconRes(context))
 
                 // Stale badge permanently gone
                 views.setViewVisibility(R.id.widget_stale_badge, View.GONE)

@@ -8,6 +8,8 @@ import {
   SAJDAH_UPDATED_EVENT,
   setSajdahReminderPreference,
 } from '@/lib/sajdah-tracker';
+import { getSelectedLogoEdition } from '@/components/NoorDynamicLogo';
+import { getNotificationLargeIconName, getNotificationSmallIconName } from '@/lib/logo-spec';
 
 export const SAJDAH_REMINDER_NOTIFICATION_ID = 1099;
 export const SAJDAH_REMINDER_CHANNEL_ID = 'siraj_reminders_v3';
@@ -75,7 +77,8 @@ const defaultAdapter: SajdahReminderAdapter = {
             allowWhileIdle: true,
           },
           extra: opts.extra,
-          smallIcon: 'ic_stat_icon_config_sample',
+          smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+          largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
         },
       ],
     });

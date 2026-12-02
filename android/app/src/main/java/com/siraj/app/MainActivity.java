@@ -868,7 +868,7 @@ public class MainActivity extends BridgeActivity {
                                         + "📿 Rak'aat: " + rakah + "\n"
                                         + hadith;
 
-                                android.graphics.Bitmap largeIconBitmap = AdhanPlaybackService.createPrayerEmblemBitmap(pName);
+                                android.graphics.Bitmap largeIconBitmap = SirajIconHelper.getNotificationLargeIconBitmap(MainActivity.this);
 
                                 int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(MainActivity.this);
                                 NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, channelId)

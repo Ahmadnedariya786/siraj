@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Widget Compact Emblem Seal: Haramain Crest -->
+    <path
+        android:pathData="M12,1.5 A10.5,10.5 0 1,1 11.99,1.5 Z"
+        android:fillColor="#071D36"
+        android:strokeColor="#FFF4B8"
+        android:strokeWidth="1.4" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 6.29 8.27 C 6.29 7.87 6.6 7.56 6.95 7.56 C 7.3 7.56 7.61 7.87 7.61 8.27 L 7.61 13.54 L 6.29 13.54 Z M 16.39 8.27 C 16.39 7.87 16.7 7.56 17.05 7.56 C 17.4 7.56 17.71 7.87 17.71 8.27 L 17.71 13.54 L 16.39 13.54 Z M 12 5.45 A 0.62 0.62 0 1 1 12 5.45 Z M 12 7.28 C 10.46 8.27 8.92 9.8 8.92 11.56 L 8.92 13.76 L 15.08 13.76 L 15.08 11.56 C 15.08 9.8 13.54 8.27 12 7.28 Z M 10.29 13.1 L 10.29 11.67 C 10.29 10.51 11.25 9.47 12 8.92 C 12.75 9.47 13.71 10.51 13.71 11.67 L 13.71 13.1 Z M 6.02 14.53 C 7.72 18.33 16.28 18.33 17.98 14.53 L 16.75 13.98 C 15.41 16.7 8.59 16.7 7.25 13.98 Z" />
+</vector>

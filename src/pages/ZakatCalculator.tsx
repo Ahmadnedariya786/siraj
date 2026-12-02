@@ -35,7 +35,13 @@ import { ContentLanguageBar } from "@/components/ContentLanguageBar";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
 import { useContentLanguage } from "@/lib/content-translator";
 import { getZakatUIStrings } from "@/lib/zakat-i18n";
-import { shareZakatPdfReport, ZakatPdfData } from "@/lib/zakat-pdf-generator";
+import {
+  shareZakatPdfReport,
+  getSavedPdfPrintMode,
+  setSavedPdfPrintMode,
+  ZakatPdfData,
+} from "@/lib/zakat-pdf-generator";
+import type { PdfPrintMode } from "@/lib/logo-spec";
 import { getSelectedLogoEdition } from "@/components/NoorDynamicLogo";
 import {
   SUPPORTED_CURRENCIES,
@@ -138,6 +144,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
   const [showPuritySheet, setShowPuritySheet] = useState<boolean>(false);
   const [currencySearch, setCurrencySearch] = useState<string>('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfPrintMode, setPdfPrintMode] = useState<PdfPrintMode>(() => getSavedPdfPrintMode());
 
   // Override Form State
   const [overrideGoldGram, setOverrideGoldGram] = useState<string>('');
@@ -554,6 +561,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
         lang: contentLang,
         currency: activeCurrency,
         edition: getSelectedLogoEdition(),
+        printMode: pdfPrintMode,
         goldPerGram: effectiveGoldPerGram,
         silverPerGram: effectiveSilverPerGram,
         goldPerTola: rates?.goldPerTola || effectiveGoldPerGram * TOLA_IN_GRAMS,
@@ -1999,8 +2007,44 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
                 )}
               </div>
 
-              {/* Action Buttons: 1-Tap PDF Share/Download, Save to History & Copy Text */}
+              {/* Action Buttons: Print Color Mode Pill, 1-Tap PDF Share/Download, Save to History & Copy Text */}
               <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+                    PDF Vector Style
+                  </span>
+                  <div className="inline-flex rounded-lg p-0.5 bg-[var(--surface-2)] border border-[var(--border)]">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPdfPrintMode('color');
+                        setSavedPdfPrintMode('color');
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors ${
+                        pdfPrintMode === 'color'
+                          ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      Royal Color
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPdfPrintMode('grayscale');
+                        setSavedPdfPrintMode('grayscale');
+                      }}
+                      className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold transition-colors ${
+                        pdfPrintMode === 'grayscale'
+                          ? 'bg-[var(--accent)] text-[var(--on-accent)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      B&amp;W Mono-Gold
+                    </button>
+                  </div>
+                </div>
+
                 {/* Primary Full-Width Gold/Accent Button: Share / Download PDF Report */}
                 <button
                   type="button"

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Widget Compact Emblem Seal: Siraj Star -->
+    <path
+        android:pathData="M12,1.5 A10.5,10.5 0 1,1 11.99,1.5 Z"
+        android:fillColor="#06292E"
+        android:strokeColor="#FFF4B8"
+        android:strokeWidth="1.4" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 12 5.15 L 13.74 6.88 L 16.22 6.88 L 16.22 9.36 L 18.85 12 L 16.22 14.64 L 16.22 17.12 L 13.74 17.12 L 12 18.85 L 10.26 17.12 L 7.78 17.12 L 7.78 14.64 L 5.15 12 L 7.78 9.36 L 7.78 6.88 L 10.26 6.88 Z M 12 8.09 L 10.42 8.84 L 8.84 10.42 L 8.09 12 L 8.84 13.58 L 10.42 15.16 L 12 15.91 L 13.58 15.16 L 15.16 13.58 L 15.91 12 L 15.16 10.42 L 13.58 8.84 Z M 10.57 10.24 C 10.57 9.03 13.43 9.03 13.43 10.24 L 13.87 10.24 L 13.1 14.42 L 10.9 14.42 L 10.13 10.24 Z M 12 10.68 C 11.3 11.74 11.3 12.77 12 13.43 C 12.7 12.77 12.7 11.74 12 10.68 Z" />
+</vector>

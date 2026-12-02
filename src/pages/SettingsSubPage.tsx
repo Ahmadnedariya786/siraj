@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
@@ -114,6 +114,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { nativeAdhan, type AlarmKernelDiagnostics } from '@/lib/native-adhan';
 import BatteryOptimization, { type OemGuidance } from '@/lib/battery-optimization';
 import { NoorDynamicLogo, NoorLogoVisualPicker, cycleLogoEdition, getSelectedLogoEdition, setSelectedLogoEdition, NOOR_LOGO_EDITIONS, LOGO_EDITION_CHANGE_EVENT, LOGO_EDITION_CHANGED_EVENT } from '@/components/NoorDynamicLogo';
+import { EDITION_PALETTES, type LogoEditionIndex } from '@/lib/logo-spec';
 import { OwnerSecurityModal } from '@/components/OwnerSecurityModal';
 import { OwnerSecurityVaultCard } from '@/components/OwnerSecurityVaultCard';
 import { isOwnerSessionUnlocked, isUpgradationLockEnabled, subscribeOwnerSecurity, lockOwnerSession } from '@/lib/owner-security';
@@ -371,7 +372,17 @@ const OtaThemeSimulatorCard: React.FC<OtaThemeSimulatorCardProps> = ({ initialTh
 
 const SettingsSubPage: React.FC = () => {
   const { sectionId: rawSectionId = 'appearance' } = useParams<{ sectionId: string }>();
+  const [searchParams] = useSearchParams();
   const sectionId = normalizeSection(rawSectionId);
+
+  useEffect(() => {
+    if (sectionId === 'about' && searchParams.get('focus') === 'logo-picker') {
+      const timer = setTimeout(() => {
+        document.getElementById('about-logo-edition-grid')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 160);
+      return () => clearTimeout(timer);
+    }
+  }, [sectionId, searchParams]);
   const navigate = useNavigate();
   const { toast } = useToast();
   const { language, setLanguage, t, ui, isRTL } = useLanguage();
@@ -1668,6 +1679,129 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 />
               </div>
             </Card>
+
+            {/* Icon Identity Preview Card (6 real optical & surface sizes + deep-link to About grid) */}
+            {(() => {
+              const activeId = (Math.max(0, Math.min(4, logoEdition)) || 0) as LogoEditionIndex;
+              const edInfo = NOOR_LOGO_EDITIONS[activeId] || NOOR_LOGO_EDITIONS[0];
+              const edPalette = EDITION_PALETTES[activeId] || EDITION_PALETTES[0];
+              return (
+                <Card
+                  id="appearance-icon-identity"
+                  data-icon-identity-edition={activeId}
+                  className="p-4 space-y-3 rounded-2xl w-full max-w-full box-border overflow-hidden"
+                >
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <Label className="text-sm font-bold truncate">Icon Identity</Label>
+                        {followSystemThemedIcons && (
+                          <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--border)] shrink-0">
+                            Themed
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                        {edInfo.shortName} • {edPalette.bgLabel}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => navigate('/settings/about?focus=logo-picker')}
+                      className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-[var(--border)] bg-[var(--surface-2)] text-[var(--accent-text)] hover:bg-[var(--accent-soft)] shrink-0"
+                    >
+                      Switch Logo
+                    </Button>
+                  </div>
+
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 w-full min-w-0">
+                    {/* 1. Launcher 48dp */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 flex items-center justify-center">
+                        <NoorDynamicLogo edition={activeId} customSize={48} variant="launcher" animated={false} />
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        Launcher 48dp
+                      </span>
+                    </div>
+
+                    {/* 2. UI Chip 24dp */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 flex items-center justify-center">
+                        <div
+                          className="w-8 h-8 rounded-xl flex items-center justify-center border"
+                          style={{ background: edPalette.bgMid, borderColor: edPalette.goldEnd }}
+                        >
+                          <NoorDynamicLogo edition={activeId} customSize={24} variant="compact" animated={false} />
+                        </div>
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        Chip 24dp
+                      </span>
+                    </div>
+
+                    {/* 3. Splash Thumb */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-[#040914] flex items-center justify-center border border-[var(--border)]/60">
+                        <NoorDynamicLogo
+                          edition={activeId}
+                          customSize={38}
+                          variant="launcher"
+                          splash={animationEnabled}
+                          animated={animationEnabled}
+                        />
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        Splash Thumb
+                      </span>
+                    </div>
+
+                    {/* 4. Notification 24dp Mono */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 flex items-center justify-center">
+                        <div className="w-7 h-7 rounded-full bg-slate-800 border border-slate-600/60 flex items-center justify-center text-white">
+                          <NoorDynamicLogo edition={activeId} customSize={20} variant="monochrome" animated={false} />
+                        </div>
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        Notif 24dp Mono
+                      </span>
+                    </div>
+
+                    {/* 5. Shortcut 48dp */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 flex items-center justify-center">
+                        <div
+                          className="w-11 h-11 rounded-full flex items-center justify-center border"
+                          style={{
+                            background: `radial-gradient(circle at 50% 42%, ${edPalette.bgCenter}, ${edPalette.bgEdge})`,
+                            borderColor: edPalette.goldStart,
+                            color: edPalette.goldStart,
+                          }}
+                        >
+                          <NoorDynamicLogo edition={activeId} customSize={28} variant="monochrome" animated={false} />
+                        </div>
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        Shortcut 48dp
+                      </span>
+                    </div>
+
+                    {/* 6. PDF Vector Thumb */}
+                    <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
+                      <div className="w-12 h-12 rounded-xl bg-[#FDFBF7] border border-[#C59B27]/60 flex items-center justify-center">
+                        <NoorDynamicLogo edition={activeId} customSize={34} variant="print" animated={false} />
+                      </div>
+                      <span className="text-[9.5px] font-medium text-[var(--text-secondary)] truncate w-full text-center">
+                        PDF Thumb
+                      </span>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })()}
           </div>
         )}
 
@@ -2915,7 +3049,11 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               </div>
 
               {/* 5-Logo Visual Selector Grid */}
-              <div className="pt-2 pb-1 w-full max-w-sm mx-auto">
+              <div
+                id="about-logo-edition-grid"
+                data-about-active-edition={logoEdition}
+                className="pt-2 pb-1 w-full max-w-sm mx-auto"
+              >
                 <NoorLogoVisualPicker
                   onSelect={(ed) => {
                     toast({

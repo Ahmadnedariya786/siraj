@@ -81,6 +81,14 @@ import {
 import type { PrayerName } from '@/lib/salah-tracker';
 import { useSettings } from '@/contexts/SettingsContext';
 import { getLocalizedPrayerName } from '@/lib/home-prayer-i18n';
+import {
+  NoorDynamicLogo,
+  getSelectedLogoEdition,
+  LOGO_EDITION_CHANGE_EVENT,
+  LOGO_EDITION_CHANGED_EVENT,
+  type NoorLogoEditionId,
+} from '@/components/NoorDynamicLogo';
+import { getWidgetWordmarkSealSpec } from '@/lib/logo-spec';
 
 const ONGOING_ACCENT_SWATCH_MAP: Record<
   string,
@@ -119,6 +127,19 @@ export const WidgetSettings: React.FC = () => {
   const { toast } = useToast();
   const { language } = useLanguage();
   const { animationEnabled } = useSettings();
+  const [logoEdition, setLogoEdition] = useState<NoorLogoEditionId>(() => getSelectedLogoEdition());
+  useEffect(() => {
+    const syncLogo = () => setLogoEdition(getSelectedLogoEdition());
+    window.addEventListener(LOGO_EDITION_CHANGE_EVENT, syncLogo);
+    window.addEventListener(LOGO_EDITION_CHANGED_EVENT, syncLogo);
+    window.addEventListener('storage', syncLogo);
+    return () => {
+      window.removeEventListener(LOGO_EDITION_CHANGE_EVENT, syncLogo);
+      window.removeEventListener(LOGO_EDITION_CHANGED_EVENT, syncLogo);
+      window.removeEventListener('storage', syncLogo);
+    };
+  }, []);
+  const widgetSeal = useMemo(() => getWidgetWordmarkSealSpec(logoEdition), [logoEdition]);
   const strings = useMemo(() => getWidgetCustomizerI18n(language), [language]);
   useIslamicCalendar();
   const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
@@ -973,6 +994,13 @@ export const WidgetSettings: React.FC = () => {
                 <div className="flex items-center justify-between gap-2" style={scrimRowStyle}>
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
+                      className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 border"
+                      style={{ backgroundColor: widgetSeal.backdropColor, borderColor: widgetSeal.accentColor }}
+                      data-widget-seal-edition={logoEdition}
+                    >
+                      <NoorDynamicLogo edition={logoEdition} customSize={12} variant="compact" animated={false} />
+                    </span>
+                    <span
                       className="font-arabic font-bold text-sm leading-none shrink-0"
                       style={{ color: activePreset.accentHex }}
                     >
@@ -1427,6 +1455,13 @@ export const WidgetSettings: React.FC = () => {
                 />
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
+                    <span
+                      className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 border"
+                      style={{ backgroundColor: widgetSeal.backdropColor, borderColor: widgetSeal.accentColor }}
+                      data-widget-seal-edition={logoEdition}
+                    >
+                      <NoorDynamicLogo edition={logoEdition} customSize={12} variant="compact" animated={false} />
+                    </span>
                     <span className="font-arabic font-bold text-sm" style={{ color: activePreset.accentHex }}>
                       سِراج
                     </span>
@@ -1476,9 +1511,18 @@ export const WidgetSettings: React.FC = () => {
                   style={{ backgroundColor: activePreset.accentHex }}
                 />
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[10px] font-bold tracking-widest uppercase" style={{ color: activePreset.accentHex }}>
-                    سِراج • {language === 'ur' ? 'حدیثِ روز' : 'DAILY HADITH'}
-                  </span>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 border"
+                      style={{ backgroundColor: widgetSeal.backdropColor, borderColor: widgetSeal.accentColor }}
+                      data-widget-seal-edition={logoEdition}
+                    >
+                      <NoorDynamicLogo edition={logoEdition} customSize={12} variant="compact" animated={false} />
+                    </span>
+                    <span className="text-[10px] font-bold tracking-widest uppercase truncate" style={{ color: activePreset.accentHex }}>
+                      سِراج • {language === 'ur' ? 'حدیثِ روز' : 'DAILY HADITH'}
+                    </span>
+                  </div>
                   <span
                     className="text-[10px] font-bold px-2.5 py-0.5 rounded-full border"
                     style={{
@@ -1540,10 +1584,19 @@ export const WidgetSettings: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex-1 min-w-0 space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: activePreset.subHex }}>
-                      {language === 'ur' ? 'قرآن پیشرفت' : 'QURAN TRACKER'}
-                    </span>
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-4 h-4 rounded-full inline-flex items-center justify-center shrink-0 border"
+                        style={{ backgroundColor: widgetSeal.backdropColor, borderColor: widgetSeal.accentColor }}
+                        data-widget-seal-edition={logoEdition}
+                      >
+                        <NoorDynamicLogo edition={logoEdition} customSize={12} variant="compact" animated={false} />
+                      </span>
+                      <span className="text-[10px] font-bold uppercase tracking-wider truncate" style={{ color: activePreset.subHex }}>
+                        سِراج · {language === 'ur' ? 'قرآن پیشرفت' : 'QURAN TRACKER'}
+                      </span>
+                    </div>
                     <span
                       className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
                       style={{ borderColor: activePreset.borderHex, color: activePreset.accentHex }}

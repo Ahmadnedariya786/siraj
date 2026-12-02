@@ -18,6 +18,8 @@ import { getPrayerHadith, stripTrailingHadithRef } from './prayer-hadith-i18n';
 import { getFallbackLocationByTimezone } from './location-config';
 import { getPrayerMinuteOffsets, applyOffsetsToTimings } from './prayer-offsets';
 import { getMaghribIhtiyatMin } from './prayer-times';
+import { getSelectedLogoEdition } from '@/components/NoorDynamicLogo';
+import { getNotificationLargeIconName, getNotificationSmallIconName } from './logo-spec';
 
 // Task 2: Use SW registration for more robust "Native" notifications
 let swRegistration: ServiceWorkerRegistration | null = null;
@@ -455,8 +457,8 @@ export class LocalNotificationManager {
                 repeats: false,
               },
               sound: 'default',
-              smallIcon: 'ic_stat_siraj',
-              largeIcon: 'ic_launcher',
+              smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+              largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
               iconColor: '#D4AF37',
               extra: {
                 prayerName,
@@ -594,8 +596,8 @@ export class LocalNotificationManager {
                 repeats: false,
               },
               sound: 'default',
-              smallIcon: 'ic_stat_siraj',
-              largeIcon: 'ic_launcher',
+              smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+              largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
               iconColor: '#D4AF37',
               extra: {
                 prayerName: displayName,
@@ -712,8 +714,8 @@ export class LocalNotificationManager {
             repeats: false,
           },
           sound: 'default',
-          smallIcon: 'ic_stat_siraj',
-          largeIcon: 'ic_launcher',
+          smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+          largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
           iconColor: '#D4AF37',
           extra: {
             prayerName: displayName,
@@ -959,8 +961,8 @@ export class LocalNotificationManager {
             repeats: false,
           },
           sound: 'default',
-          smallIcon: 'ic_stat_siraj',
-          largeIcon: 'ic_launcher',
+          smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+          largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
           iconColor: '#D4AF37',
           extra: {
             type: 'islamic_event',

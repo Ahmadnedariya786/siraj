@@ -7,6 +7,8 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { PRAYER_QUOTES } from './prayer-quotes';
 import { getPrayerDisplayName } from './prayer-utils';
 import { getPrayerNotificationMessage } from './local-notifications';
+import { getSelectedLogoEdition } from '@/components/NoorDynamicLogo';
+import { getNotificationLargeIconName, getNotificationSmallIconName } from './logo-spec';
 
 export interface NotificationOptions {
   title: string;
@@ -156,8 +158,8 @@ class UnifiedNotificationService {
             schedule: { at: scheduleTime },
             channelId: channelId,
             sound: 'default',
-            smallIcon: 'ic_stat_siraj',
-            largeIcon: 'ic_launcher',
+            smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+            largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
             iconColor: '#D4AF37',
             extra: options.data || {}
           }]
@@ -348,7 +350,8 @@ class UnifiedNotificationService {
               allowWhileIdle: true
             },
             sound: 'default',
-            smallIcon: 'ic_stat_siraj',
+            smallIcon: getNotificationSmallIconName(getSelectedLogoEdition()),
+            largeIcon: getNotificationLargeIconName(getSelectedLogoEdition()),
             iconColor: '#D4AF37',
             extra: notificationOptions.data
           }]

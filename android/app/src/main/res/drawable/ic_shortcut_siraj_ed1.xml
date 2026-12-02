@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Monochrome-layer shortcut silhouette on edition jewel disc (Kaaba Orbit) -->
+    <path android:pathData="M24,2 A22,22 0 1,1 23.99,2 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="24"
+                android:centerY="21"
+                android:gradientRadius="23">
+                <item android:offset="0.0" android:color="#1D1A4A" />
+                <item android:offset="0.65" android:color="#100E2B" />
+                <item android:offset="1.0" android:color="#060612" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:pathData="M24,2.8 A21.2,21.2 0 1,1 23.99,2.8 Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFF4B8"
+        android:strokeAlpha="0.55"
+        android:strokeWidth="1.2" />
+    <path
+        android:fillColor="#FFF4B8"
+        android:fillType="evenOdd"
+        android:pathData="M 24 12.18 L 33.09 17.27 L 33.09 28 L 24 33.09 L 14.91 28 L 14.91 17.27 Z M 16.5 21.36 L 24 25.55 L 31.5 21.36 L 31.5 23.45 L 24 27.64 L 16.5 23.45 Z M 10.45 28.18 C 9.68 25.55 14.82 21.64 22.45 19.18 C 30.09 16.73 36.82 16.91 37.55 19.55 C 38.27 22.09 33.18 26.09 25.55 28.55 C 17.91 31 11.18 30.82 10.45 28.18 Z M 12.82 27.45 C 13.36 29.09 18.73 28.91 25 26.91 C 31.27 24.91 35.73 21.91 35.18 20.27 C 34.64 18.64 29.27 18.82 23 20.82 C 16.73 22.82 12.27 25.82 12.82 27.45 Z" />
+</vector>
