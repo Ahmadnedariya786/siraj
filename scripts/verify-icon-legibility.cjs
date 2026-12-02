@@ -14,9 +14,11 @@
  */
 
 const assert = require('assert');
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const http = require('http');
+const net = require('net');
 const os = require('os');
 const { spawn, spawnSync } = require('child_process');
 const esbuild = require('esbuild');
@@ -479,6 +481,134 @@ function buildHarnessHtml(specMod, mode) {
 </html>`;
 }
 
+function connectFallbackWs(wsUrl, onMessage, onClose) {
+  const u = new URL(wsUrl);
+  const port = Number(u.port || 80);
+  const host = u.hostname;
+  const reqPath = `${u.pathname}${u.search}`;
+  const key = crypto.randomBytes(16).toString('base64');
+
+  return new Promise((resolve, reject) => {
+    const socket = net.createConnection({ host, port });
+    let upgraded = false;
+    let buf = Buffer.alloc(0);
+    let fragChunks = [];
+
+    socket.once('error', (err) => {
+      if (!upgraded) reject(err);
+      else onClose();
+    });
+    socket.once('close', onClose);
+
+    socket.once('connect', () => {
+      socket.write(
+        `GET ${reqPath} HTTP/1.1\r\n` +
+        `Host: ${host}:${port}\r\n` +
+        `Upgrade: websocket\r\n` +
+        `Connection: Upgrade\r\n` +
+        `Sec-WebSocket-Key: ${key}\r\n` +
+        `Sec-WebSocket-Version: 13\r\n\r\n`
+      );
+    });
+
+    const parseFrames = () => {
+      while (buf.length >= 2) {
+        const b0 = buf[0];
+        const b1 = buf[1];
+        const fin = (b0 & 0x80) !== 0;
+        const opcode = b0 & 0x0f;
+        let payloadLen = b1 & 0x7f;
+        let offset = 2;
+        if (payloadLen === 126) {
+          if (buf.length < 4) return;
+          payloadLen = buf.readUInt16BE(2);
+          offset = 4;
+        } else if (payloadLen === 127) {
+          if (buf.length < 10) return;
+          payloadLen = buf.readUInt32BE(2) * 4294967296 + buf.readUInt32BE(6);
+          offset = 10;
+        }
+        if (buf.length < offset + payloadLen) return;
+        const payload = buf.subarray(offset, offset + payloadLen);
+        buf = buf.subarray(offset + payloadLen);
+
+        if (opcode === 0x8) {
+          socket.end();
+          return;
+        }
+        if (opcode === 0x9) {
+          // Pong frame
+          const mask = crypto.randomBytes(4);
+          const hdr = Buffer.alloc(2 + mask.length);
+          hdr[0] = 0x8a;
+          hdr[1] = 0x80 | payload.length;
+          mask.copy(hdr, 2);
+          const masked = Buffer.alloc(payload.length);
+          for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i % 4];
+          socket.write(Buffer.concat([hdr, masked]));
+          continue;
+        }
+        if (opcode === 0x1 || opcode === 0x0) {
+          fragChunks.push(payload);
+          if (fin) {
+            const fullText = Buffer.concat(fragChunks).toString('utf8');
+            fragChunks = [];
+            onMessage(fullText);
+          }
+        }
+      }
+    };
+
+    socket.on('data', (chunk) => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!upgraded) {
+        const idx = buf.indexOf('\r\n\r\n');
+        if (idx === -1) return;
+        const hdr = buf.subarray(0, idx).toString('utf8');
+        if (!hdr.includes('101')) {
+          reject(new Error(`WebSocket upgrade failed: ${hdr.split('\r\n')[0]}`));
+          socket.destroy();
+          return;
+        }
+        upgraded = true;
+        buf = buf.subarray(idx + 4);
+        resolve({
+          sendText(text) {
+            const data = Buffer.from(text, 'utf8');
+            const mask = crypto.randomBytes(4);
+            let hdrBuf;
+            if (data.length < 126) {
+              hdrBuf = Buffer.alloc(2);
+              hdrBuf[0] = 0x81;
+              hdrBuf[1] = 0x80 | data.length;
+            } else if (data.length < 65536) {
+              hdrBuf = Buffer.alloc(4);
+              hdrBuf[0] = 0x81;
+              hdrBuf[1] = 0x80 | 126;
+              hdrBuf.writeUInt16BE(data.length, 2);
+            } else {
+              hdrBuf = Buffer.alloc(10);
+              hdrBuf[0] = 0x81;
+              hdrBuf[1] = 0x80 | 127;
+              hdrBuf.writeUInt32BE(Math.floor(data.length / 4294967296), 2);
+              hdrBuf.writeUInt32BE(data.length >>> 0, 6);
+            }
+            const masked = Buffer.alloc(data.length);
+            for (let i = 0; i < data.length; i++) masked[i] = data[i] ^ mask[i % 4];
+            socket.write(Buffer.concat([hdrBuf, mask, masked]));
+          },
+          close() {
+            try { socket.end(); } catch {}
+          },
+        });
+        if (buf.length > 0) parseFrames();
+      } else {
+        parseFrames();
+      }
+    });
+  });
+}
+
 class CdpClient {
   constructor(wsUrl) {
     this.wsUrl = wsUrl;
@@ -486,13 +616,8 @@ class CdpClient {
     this.callbacks = new Map();
   }
   async connect() {
-    this.ws = new WebSocket(this.wsUrl);
-    await new Promise((resolve, reject) => {
-      this.ws.onopen = resolve;
-      this.ws.onerror = reject;
-    });
-    this.ws.onmessage = (ev) => {
-      const msg = JSON.parse(ev.data);
+    const handleMessage = (raw) => {
+      const msg = JSON.parse(raw);
       if (msg.id && this.callbacks.has(msg.id)) {
         const cb = this.callbacks.get(msg.id);
         this.callbacks.delete(msg.id);
@@ -500,12 +625,31 @@ class CdpClient {
         else cb.resolve(msg.result);
       }
     };
+    const handleClose = () => {
+      for (const [, cb] of this.callbacks) cb.reject(new Error('CDP socket closed'));
+      this.callbacks.clear();
+    };
+
+    if (typeof WebSocket !== 'undefined') {
+      this.ws = new WebSocket(this.wsUrl);
+      await new Promise((resolve, reject) => {
+        this.ws.onopen = resolve;
+        this.ws.onerror = reject;
+      });
+      this.ws.onmessage = (ev) => handleMessage(ev.data);
+      this.ws.onclose = handleClose;
+      this.sendRaw = (txt) => this.ws.send(txt);
+    } else {
+      const sock = await connectFallbackWs(this.wsUrl, handleMessage, handleClose);
+      this.ws = sock;
+      this.sendRaw = (txt) => sock.sendText(txt);
+    }
   }
   send(method, params = {}) {
     return new Promise((resolve, reject) => {
       const id = this.id++;
       this.callbacks.set(id, { resolve, reject });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      this.sendRaw(JSON.stringify({ id, method, params }));
     });
   }
   async eval(expr) {
