@@ -51,6 +51,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Set up Chrome for Icon Legibility Guard (Optional)
+        uses: browser-actions/setup-chrome@v1
+        continue-on-error: true
+
       - name: Build web application
         env:
           VITE_BUILD_COMMIT: ${{ github.sha }}
