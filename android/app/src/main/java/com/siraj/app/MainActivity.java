@@ -812,23 +812,19 @@ public class MainActivity extends BridgeActivity {
                     @android.webkit.JavascriptInterface
                     public void setLauncherIconEdition(final int editionIndex) {
                         try {
-                            final int target = (editionIndex >= 0 && editionIndex <= 4) ? editionIndex : 0;
-                            android.content.SharedPreferences prefs = getSharedPreferences("noor_connect_prefs", MODE_PRIVATE);
-                            prefs.edit().putInt("selected_logo_edition", target).apply();
-
-                            android.content.pm.PackageManager pm = getPackageManager();
-                            String pkg = getPackageName();
-                            String[] aliasNames = LauncherAliasPlugin.ALIAS_NAMES;
-                            for (int i = 0; i < aliasNames.length; i++) {
-                                android.content.ComponentName cn = new android.content.ComponentName(pkg, aliasNames[i]);
-                                int newState = (i == target)
-                                    ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                                    : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                                pm.setComponentEnabledSetting(cn, newState, android.content.pm.PackageManager.DONT_KILL_APP);
-                            }
-                            Log.i(TAG, "Switched launcher icon to edition: " + target);
+                            boolean themed = SirajIconHelper.isThemedIconsEnabled(MainActivity.this);
+                            SirajIconHelper.applyLauncherIcon(MainActivity.this, editionIndex, themed);
                         } catch (Throwable t) {
                             Log.w(TAG, "Failed to switch launcher icon edition", t);
+                        }
+                    }
+
+                    @android.webkit.JavascriptInterface
+                    public void setThemedIconsEnabled(final boolean enabled) {
+                        try {
+                            SirajIconHelper.setThemedIconsEnabled(MainActivity.this, enabled);
+                        } catch (Throwable t) {
+                            Log.w(TAG, "Failed to toggle themed icons", t);
                         }
                     }
 
@@ -874,8 +870,9 @@ public class MainActivity extends BridgeActivity {
 
                                 android.graphics.Bitmap largeIconBitmap = AdhanPlaybackService.createPrayerEmblemBitmap(pName);
 
+                                int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(MainActivity.this);
                                 NotificationCompat.Builder builder = new NotificationCompat.Builder(MainActivity.this, channelId)
-                                        .setSmallIcon(R.drawable.ic_stat_siraj)
+                                        .setSmallIcon(smallStatIcon)
                                         .setLargeIcon(largeIconBitmap)
                                         .setColor(0xFFD4AF37)
                                         .setColorized(true)
@@ -886,7 +883,7 @@ public class MainActivity extends BridgeActivity {
                                         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                                         .setAutoCancel(true)
                                         .setContentIntent(contentPi)
-                                        .addAction(R.drawable.ic_stat_siraj, "✓ Log Prayer", contentPi);
+                                        .addAction(smallStatIcon, "✓ Log Prayer", contentPi);
 
                                 nm.notify(9901, builder.build());
                                 Log.i(TAG, "Triggered test prayer notification for: " + pName + " (ID 9901)");
@@ -1070,26 +1067,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private void applyPersistedLauncherIcon() {
-        try {
-            android.content.SharedPreferences prefs = getSharedPreferences("noor_connect_prefs", MODE_PRIVATE);
-            int target = prefs.getInt("selected_logo_edition", -1);
-            if (target < 0 || target > 4) return;
-
-            android.content.pm.PackageManager pm = getPackageManager();
-            String pkg = getPackageName();
-            String[] aliasNames = LauncherAliasPlugin.ALIAS_NAMES;
-            for (int i = 0; i < aliasNames.length; i++) {
-                android.content.ComponentName cn = new android.content.ComponentName(pkg, aliasNames[i]);
-                int desired = (i == target)
-                    ? android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    : android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                if (pm.getComponentEnabledSetting(cn) != desired) {
-                    pm.setComponentEnabledSetting(cn, desired, android.content.pm.PackageManager.DONT_KILL_APP);
-                }
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "Failed to apply persisted launcher icon", t);
-        }
+        SirajIconHelper.applyPersistedLauncherIcon(this);
     }
 
     /**

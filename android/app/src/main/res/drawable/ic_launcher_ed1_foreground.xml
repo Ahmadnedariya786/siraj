@@ -1,63 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer Radiant Ring -->
-    <path
-        android:pathData="M54,54m-33,0a33,33 0 1,1 66,0a33,33 0 1,1 -66,0"
-        android:strokeColor="#80D4AF37"
-        android:strokeWidth="0.8" />
-
-    <!-- Tilted Tawaf Orbital Ellipse -->
+    <!-- Depth Layer: Baked Darker Offset Path (Zero Filters) -->
     <group
-        android:pivotX="54"
-        android:pivotY="57"
-        android:rotation="-15">
-        <path
-            android:pathData="M54,57m-31,0a31,13 0 1,0 62,0a31,13 0 1,0 -62,0"
-            android:strokeColor="#D4AF37"
-            android:strokeWidth="1.6" />
+        android:translateX="1.8"
+        android:translateY="2.5">
+        <path android:pathData="M 54 31 L 71 40.5 L 54 50 L 37 40.5 Z" android:fillColor="#A304040C" />
+        <path android:pathData="M 37 40.5 L 54 50 L 54 71 L 37 61.5 Z" android:fillColor="#A304040C" />
+        <path android:pathData="M 54 50 L 71 40.5 L 71 61.5 L 54 71 Z" android:fillColor="#A304040C" />
+        <path android:pathData="M 37 47.5 L 54 57 L 71 47.5 L 71 53 L 54 62.5 L 37 53 Z" android:fillColor="#A304040C" />
+        <group android:pivotX="54" android:pivotY="56" android:rotation="-18">
+        <path android:pathData="M 25 56 A 29 11 0 0 1 83 56" android:strokeColor="#A304040C" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        </group>
+        <path android:pathData="M 54 31 L 71 40.5 L 71 61.5 L 54 71 L 37 61.5 L 37 40.5 Z" android:strokeColor="#A304040C" android:strokeWidth="6.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        <group android:pivotX="54" android:pivotY="56" android:rotation="-18">
+        <path android:pathData="M 83 56 A 29 11 0 0 1 25 56" android:strokeColor="#A304040C" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        </group>
+
     </group>
 
-    <!-- Isometric Kaaba Cube -->
-    <!-- Top Face -->
-    <path
-        android:pathData="M54,42L66,48L54,54L42,48Z"
-        android:fillColor="#2D3748"
-        android:strokeColor="#D4AF37"
-        android:strokeWidth="0.8" />
-    <!-- Left Face -->
-    <path
-        android:pathData="M42,48L54,54L54,70L42,64Z"
-        android:fillColor="#1A202C"
-        android:strokeColor="#D4AF37"
-        android:strokeWidth="0.8" />
-    <!-- Right Face -->
-    <path
-        android:pathData="M54,54L66,48L66,64L54,70Z"
-        android:fillColor="#111827"
-        android:strokeColor="#D4AF37"
-        android:strokeWidth="0.8" />
+    <!-- Foreground Layer: >=6dp Two-Stop Gold Gradient + Gem Highlight Dot -->
+    <group>
+        <group android:pivotX="54" android:pivotY="56" android:rotation="-18">
+        <path android:pathData="M 25 56 A 29 11 0 0 1 83 56" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        </group>
+        <path android:pathData="M 54 31 L 71 40.5 L 54 50 L 37 40.5 Z" android:fillColor="#273043" />
+        <path android:pathData="M 37 40.5 L 54 50 L 54 71 L 37 61.5 Z" android:fillColor="#151B29" />
+        <path android:pathData="M 54 50 L 71 40.5 L 71 61.5 L 54 71 Z" android:fillColor="#0B0F18" />
+        <path android:pathData="M 37 47.5 L 54 57 L 71 47.5 L 71 53 L 54 62.5 L 37 53 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <path android:pathData="M 54 31 L 71 40.5 L 71 61.5 L 54 71 L 37 61.5 L 37 40.5 Z" android:strokeWidth="6.2" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <group android:pivotX="54" android:pivotY="56" android:rotation="-18">
+        <path android:pathData="M 83 56 A 29 11 0 0 1 25 56" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        </group>
 
-    <!-- Golden Kiswah Belt -->
-    <path
-        android:pathData="M42,51L54,57L54,59L42,53Z"
-        android:fillColor="#D4AF37" />
-    <path
-        android:pathData="M54,57L66,51L66,53L54,59Z"
-        android:fillColor="#D4AF37" />
-
-    <!-- 3 Tawaf Light Orbs -->
-    <path
-        android:pathData="M27,61m-2.5,0a2.5,2.5 0 1,1 5,0a2.5,2.5 0 1,1 -5,0"
-        android:fillColor="#FFFDF0" />
-    <path
-        android:pathData="M81,53m-2.5,0a2.5,2.5 0 1,1 5,0a2.5,2.5 0 1,1 -5,0"
-        android:fillColor="#FFFDF0" />
-    <path
-        android:pathData="M58,72m-2,0a2,2 0 1,1 4,0a2,2 0 1,1 -4,0"
-        android:fillColor="#FFFDF0" />
+        <path android:pathData="M79,45 A3,3 0 1,1 78.99,45 Z" android:fillColor="#FFFDF2" />
+    </group>
 </vector>

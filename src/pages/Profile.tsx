@@ -464,7 +464,7 @@ const Profile: React.FC = () => {
           </div>
 
           <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] border border-[var(--border)] flex items-center justify-center text-[var(--accent-text)] shadow-sm overflow-hidden p-0.5">
-            <NoorDynamicLogo size="sm" />
+            <NoorDynamicLogo size="sm" variant="compact" animated={false} />
           </div>
         </div>
       </header>

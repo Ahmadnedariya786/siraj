@@ -1,9 +1,6 @@
 package com.siraj.app;
 
-import android.content.ComponentName;
 import android.content.Context;
-import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.util.Log;
 
 import com.getcapacitor.JSObject;
@@ -16,13 +13,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 public class LauncherAliasPlugin extends Plugin {
     private static final String TAG = "LauncherAliasPlugin";
 
-    public static final String[] ALIAS_NAMES = {
-        "com.siraj.app.LauncherAliasRoyalMihrab",
-        "com.siraj.app.LauncherAliasKaabaOrbit",
-        "com.siraj.app.LauncherAliasHaramainCrest",
-        "com.siraj.app.LauncherAliasMamlukStar",
-        "com.siraj.app.LauncherAliasSirajStar"
-    };
+    public static final String[] ALIAS_NAMES = SirajIconHelper.STANDARD_ALIASES;
 
     public static final String[] ALIAS_KEYS = {
         "royal-mihrab",
@@ -54,28 +45,18 @@ public class LauncherAliasPlugin extends Plugin {
                 }
             }
 
-            final int safeIndex = (targetIndex >= 0 && targetIndex < ALIAS_NAMES.length) ? targetIndex : 0;
-            PackageManager pm = context.getPackageManager();
-            String pkg = context.getPackageName();
+            final int safeIndex = SirajIconHelper.clampEdition(targetIndex);
+            boolean themed = call.hasOption("themed")
+                ? Boolean.TRUE.equals(call.getBoolean("themed", false))
+                : SirajIconHelper.isThemedIconsEnabled(context);
 
-            for (int i = 0; i < ALIAS_NAMES.length; i++) {
-                ComponentName cn = new ComponentName(pkg, ALIAS_NAMES[i]);
-                int newState = (i == safeIndex)
-                    ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;
-                pm.setComponentEnabledSetting(cn, newState, PackageManager.DONT_KILL_APP);
-            }
-
-            // Persist to SharedPreferences
-            SharedPreferences prefs = context.getSharedPreferences("noor_connect_prefs", Context.MODE_PRIVATE);
-            prefs.edit().putInt("selected_logo_edition", safeIndex).apply();
-
-            Log.i(TAG, "Switched launcher icon to alias: " + ALIAS_NAMES[safeIndex] + " (Edition " + safeIndex + ")");
+            String activeAlias = SirajIconHelper.applyLauncherIcon(context, safeIndex, themed);
 
             JSObject ret = new JSObject();
             ret.put("success", true);
-            ret.put("activeAlias", ALIAS_NAMES[safeIndex]);
+            ret.put("activeAlias", activeAlias);
             ret.put("edition", safeIndex);
+            ret.put("themed", themed);
             call.resolve(ret);
         } catch (Throwable t) {
             Log.e(TAG, "Failed to switch launcher icon alias", t);
@@ -92,17 +73,60 @@ public class LauncherAliasPlugin extends Plugin {
                 return;
             }
 
-            SharedPreferences prefs = context.getSharedPreferences("noor_connect_prefs", Context.MODE_PRIVATE);
-            int current = prefs.getInt("selected_logo_edition", 0);
-            if (current < 0 || current >= ALIAS_NAMES.length) current = 0;
+            int current = SirajIconHelper.getPersistedEdition(context);
+            boolean themed = SirajIconHelper.isThemedIconsEnabled(context);
+            String activeAlias = themed
+                ? SirajIconHelper.THEMED_ALIASES[current]
+                : SirajIconHelper.STANDARD_ALIASES[current];
 
             JSObject ret = new JSObject();
-            ret.put("activeAlias", ALIAS_NAMES[current]);
+            ret.put("activeAlias", activeAlias);
             ret.put("aliasKey", ALIAS_KEYS[current]);
             ret.put("edition", current);
+            ret.put("themed", themed);
             call.resolve(ret);
         } catch (Throwable t) {
             call.reject("Failed to get active launcher icon: " + t.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void setThemedIconsEnabled(PluginCall call) {
+        try {
+            Context context = getContext();
+            if (context == null) {
+                call.reject("Context is null");
+                return;
+            }
+            boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", false));
+            int current = SirajIconHelper.getPersistedEdition(context);
+            String activeAlias = SirajIconHelper.applyLauncherIcon(context, current, enabled);
+
+            JSObject ret = new JSObject();
+            ret.put("success", true);
+            ret.put("enabled", enabled);
+            ret.put("activeAlias", activeAlias);
+            ret.put("edition", current);
+            call.resolve(ret);
+        } catch (Throwable t) {
+            Log.e(TAG, "Failed to toggle themed icons", t);
+            call.reject("Failed to toggle themed icons: " + t.getMessage());
+        }
+    }
+
+    @PluginMethod
+    public void getThemedIconsEnabled(PluginCall call) {
+        try {
+            Context context = getContext();
+            if (context == null) {
+                call.reject("Context is null");
+                return;
+            }
+            JSObject ret = new JSObject();
+            ret.put("enabled", SirajIconHelper.isThemedIconsEnabled(context));
+            call.resolve(ret);
+        } catch (Throwable t) {
+            call.reject("Failed to read themed icons preference: " + t.getMessage());
         }
     }
 }

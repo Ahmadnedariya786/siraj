@@ -206,8 +206,9 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
 
         Bitmap largeIconBitmap = AdhanPlaybackService.createPrayerEmblemBitmap(normalizedName);
 
+        int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(context);
         Notification notification = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_siraj)
+                .setSmallIcon(smallStatIcon)
                 .setLargeIcon(largeIconBitmap)
                 .setColor(0xFFD4AF37)
                 .setColorized(true)
@@ -223,7 +224,7 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setAutoCancel(true)
-                .addAction(R.drawable.ic_stat_siraj, "✓ Log Prayer", contentIntent)
+                .addAction(smallStatIcon, "✓ Log Prayer", contentIntent)
                 .build();
 
         nm.notify(notifId, notification);

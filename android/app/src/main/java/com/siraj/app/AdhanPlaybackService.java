@@ -546,6 +546,7 @@ public class AdhanPlaybackService extends Service {
 
         Bitmap largeIconBitmap = createPrayerEmblemBitmap(prayerName);
 
+        int smallStatIcon = SirajIconHelper.getNotificationSmallIconRes(this);
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setContentTitle(title)
                 .setSubText(subText)
@@ -554,7 +555,7 @@ public class AdhanPlaybackService extends Service {
                         .setBigContentTitle(title)
                         .setSummaryText(subText)
                         .bigText(bigText))
-                .setSmallIcon(R.drawable.ic_stat_siraj)
+                .setSmallIcon(smallStatIcon)
                 .setLargeIcon(largeIconBitmap)
                 .setColor(0xFFD4AF37) // Royal Burnished Gold
                 .setColorized(true)
@@ -565,8 +566,8 @@ public class AdhanPlaybackService extends Service {
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .addAction(R.drawable.ic_stat_siraj, "✓ Log Prayer", contentIntent)
-                .addAction(R.drawable.ic_stat_siraj, "🔇 Silence", stopPendingIntent)
+                .addAction(smallStatIcon, "✓ Log Prayer", contentIntent)
+                .addAction(smallStatIcon, "🔇 Silence", stopPendingIntent)
                 .build();
     }
 

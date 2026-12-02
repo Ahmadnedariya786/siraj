@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Single-Path Silhouette for Haramain Crest (Android 13+ Themed Icons) -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M28,37 C28,35.2 29.4,33.8 31,33.8 C32.6,33.8 34,35.2 34,37 L34,61 L28,61 Z M74,37 C74,35.2 75.4,33.8 77,33.8 C78.6,33.8 80,35.2 80,37 L80,61 L74,61 Z M54,24.2 A2.8,2.8 0 1,1 53.99,24.2 Z M54,32.5 C47,37 40,44 40,52 L40,62 L68,62 L68,52 C68,44 61,37 54,32.5 Z M46.2,59 L46.2,52.5 C46.2,47.2 50.6,42.5 54,40 C57.4,42.5 61.8,47.2 61.8,52.5 L61.8,59 Z M26.8,65.5 C34.5,82.8 73.5,82.8 81.2,65.5 L75.6,63 C69.5,75.4 38.5,75.4 32.4,63 Z" />
+</vector>

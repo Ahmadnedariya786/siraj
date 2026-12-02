@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Notification Small Icon: Siraj Star single-path monochrome silhouette -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 12 2.55 L 14.39 4.94 L 17.82 4.94 L 17.82 8.36 L 21.45 12 L 17.82 15.64 L 17.82 19.06 L 14.39 19.06 L 12 21.45 L 9.61 19.06 L 6.18 19.06 L 6.18 15.64 L 2.55 12 L 6.18 8.36 L 6.18 4.94 L 9.61 4.94 Z M 12 6.61 L 9.82 7.64 L 7.64 9.82 L 6.61 12 L 7.64 14.18 L 9.82 16.36 L 12 17.39 L 14.18 16.36 L 16.36 14.18 L 17.39 12 L 16.36 9.82 L 14.18 7.64 Z M 10.03 9.58 C 10.03 7.91 13.97 7.91 13.97 9.58 L 14.58 9.58 L 13.52 15.33 L 10.48 15.33 L 9.42 9.58 Z M 12 10.18 C 11.03 11.64 11.03 13.06 12 13.97 C 12.97 13.06 12.97 11.64 12 10.18 Z" />
+</vector>

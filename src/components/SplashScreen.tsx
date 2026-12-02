@@ -229,8 +229,8 @@ export function SplashScreen({ animationsEnabled, showGreeting, onComplete }: Sp
                     transition: 'opacity 120ms ease-out',
                 }}
             >
-                {/* 1. 5-Edition Living Islamic Emblem */}
-                <NoorDynamicLogo size="xl" animated={shouldAnimate} />
+                {/* 1. 5-Edition Layered Emblem with 600ms Splash Motion Identity */}
+                <NoorDynamicLogo size="xl" variant="launcher" splash={true} animated={shouldAnimate} />
 
                 {/* 2. Brand Title: SIRAJ */}
                 <h1

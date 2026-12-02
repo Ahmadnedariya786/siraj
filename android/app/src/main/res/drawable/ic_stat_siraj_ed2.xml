@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Notification Small Icon: Haramain Crest single-path monochrome silhouette -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 4.12 6.85 C 4.12 6.3 4.55 5.88 5.03 5.88 C 5.52 5.88 5.94 6.3 5.94 6.85 L 5.94 14.12 L 4.12 14.12 Z M 18.06 6.85 C 18.06 6.3 18.48 5.88 18.97 5.88 C 19.45 5.88 19.88 6.3 19.88 6.85 L 19.88 14.12 L 18.06 14.12 Z M 12 2.97 A 0.85 0.85 0 1 1 12 2.97 Z M 12 5.48 C 9.88 6.85 7.76 8.97 7.76 11.39 L 7.76 14.42 L 16.24 14.42 L 16.24 11.39 C 16.24 8.97 14.12 6.85 12 5.48 Z M 9.64 13.52 L 9.64 11.55 C 9.64 9.94 10.97 8.52 12 7.76 C 13.03 8.52 14.36 9.94 14.36 11.55 L 14.36 13.52 Z M 3.76 15.48 C 6.09 20.73 17.91 20.73 20.24 15.48 L 18.55 14.73 C 16.7 18.48 7.3 18.48 5.45 14.73 Z" />
+</vector>

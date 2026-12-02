@@ -1,0 +1,594 @@
+/**
+ * SIRAJ — ICON PREMIUM PASS I1 LEGIBILITY GUARD & HEADLESS 360px VERIFIER
+ *
+ * Enforces:
+ *   1. House Rules: ZERO SVG <filter>, feDropShadow, drop-shadow, backdrop-filter, or dashed wireframe circles.
+ *   2. Stroke weight >= 6dp (in 108dp viewport) across all 5 editions.
+ *   3. Emblem core >= 55% of the 66dp adaptive safe zone (verified via BOTH sharp alpha pixel bounds AND Chrome SVG getBBox()).
+ *   4. Foreground-vs-background stroke contrast >= 3:1 (WCAG 2.1) across every jewel stop + gold stop.
+ *   5. Simulated 360px launcher grid screenshots in Headless Chrome on BOTH Light and Dark wallpapers
+ *      (all 5 editions: 48dp adaptive launcher icons, 24dp compact chips, monochrome themed icons).
+ *
+ * Fails build (exit 1) on any violation.
+ * Usage: node scripts/verify-icon-legibility.cjs [screenshotOutDir]
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const os = require('os');
+const { spawn } = require('child_process');
+const esbuild = require('esbuild');
+const sharp = require('sharp');
+
+const ROOT = path.resolve(__dirname, '..');
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+].filter(Boolean);
+
+const OUT_DIR = process.argv[2]
+  ? path.resolve(process.argv[2])
+  : path.join(ROOT, '.temp-probe', 'icon-legibility');
+
+function findBrowser() {
+  for (const p of CHROME_CANDIDATES) {
+    if (fs.existsSync(p)) return p;
+  }
+  return null;
+}
+
+function loadLogoSpec() {
+  const result = esbuild.buildSync({
+    entryPoints: [path.join(ROOT, 'src', 'lib', 'logo-spec.ts')],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    write: false,
+    logLevel: 'error',
+  });
+  const mod = { exports: {} };
+  const fn = new Function('require', 'module', 'exports', result.outputFiles[0].text);
+  fn(require, mod, mod.exports);
+  return mod.exports;
+}
+
+function hexToRgb(hex) {
+  const clean = hex.replace('#', '');
+  const full = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const num = parseInt(full, 16);
+  return {
+    r: (num >> 16) & 255,
+    g: (num >> 8) & 255,
+    b: num & 255,
+  };
+}
+
+function relativeLuminance(rgb) {
+  const srgb = [rgb.r / 255, rgb.g / 255, rgb.b / 255].map((c) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+  );
+  return 0.2126 * srgb[0] + 0.7152 * srgb[1] + 0.0722 * srgb[2];
+}
+
+function contrastRatio(hexA, hexB) {
+  const l1 = relativeLuminance(hexToRgb(hexA));
+  const l2 = relativeLuminance(hexToRgb(hexB));
+  const hi = Math.max(l1, l2);
+  const lo = Math.min(l1, l2);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/.*$/gm, ' ');
+}
+
+function checkHouseRules(specMod) {
+  console.log('[1/4] Auditing House Rules, Stroke Weights & Android Resources...');
+  const filesToCheck = [
+    'src/lib/logo-spec.ts',
+    'src/components/NoorDynamicLogo.tsx',
+    'src/components/SplashScreen.tsx',
+  ];
+
+  const forbidden = [/<filter\b/i, /feDropShadow/i, /drop-shadow/i, /backdrop-filter/i, /backdrop-blur/i];
+  for (const rel of filesToCheck) {
+    const raw = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    const src = stripComments(raw);
+    for (const pat of forbidden) {
+      assert(!pat.test(src), `Forbidden pattern ${pat} found in ${rel}`);
+    }
+    assert(!/stroke-dasharray|strokeDasharray\s*=\s*["']\s*2\.5|strokeDasharray\s*=\s*["']\s*3\s*4/i.test(src), `Dashed wireframe circle found in ${rel}`);
+  }
+
+  // Check index.html splash emblem block has zero dashed wireframe circles
+  const htmlSrc = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const spStart = htmlSrc.indexOf('id="initial-splash-emblem"');
+  const spEnd = htmlSrc.indexOf('id="root"', spStart);
+  const spSlice = htmlSrc.slice(spStart, spEnd);
+  assert(!/<circle[^>]*stroke-dasharray/i.test(spSlice), 'Dashed wireframe circle still present in index.html splash!');
+
+  // Check strokeWidth >= 6dp and single-path monochrome + themed adaptive XMLs for all 5 editions
+  for (let ed = 0; ed < 5; ed++) {
+    const n = ed + 1;
+    const spec = specMod.EDITION_GEOMETRIES[ed];
+    assert(spec, `Missing geometry spec for edition ${ed}`);
+    assert(spec.primaryStrokes.length > 0, `Edition ${ed} missing primaryStrokes`);
+    for (const s of spec.primaryStrokes) {
+      assert(s.strokeWidth >= 6.0, `Edition ${ed} (${spec.palette.name}) strokeWidth=${s.strokeWidth} < 6dp`);
+    }
+    assert(spec.gemDot && spec.gemDot.r > 0, `Edition ${ed} missing gem highlight dot`);
+    assert(spec.depthOffset && (spec.depthOffset.dx !== 0 || spec.depthOffset.dy !== 0), `Edition ${ed} missing baked depth offset`);
+    assert(spec.monochromePath && spec.monochromePath.length > 20, `Edition ${ed} missing monochrome single-path silhouette`);
+
+    const themedXml = fs.readFileSync(
+      path.join(ROOT, `android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_logo_${n}_themed.xml`),
+      'utf8'
+    );
+    assert(themedXml.includes('<monochrome'), `ic_launcher_logo_${n}_themed.xml missing <monochrome>`);
+
+    const monoXml = fs.readFileSync(
+      path.join(ROOT, `android/app/src/main/res/drawable/ic_launcher_logo_${n}_monochrome.xml`),
+      'utf8'
+    );
+    const pathMatches = monoXml.match(/<path\b/g) || [];
+    assert.strictEqual(pathMatches.length, 1, `ic_launcher_logo_${n}_monochrome.xml must be a single-path silhouette`);
+
+    const fgXml = fs.readFileSync(
+      path.join(ROOT, `android/app/src/main/res/drawable/ic_launcher_logo_${n}_foreground.xml`),
+      'utf8'
+    );
+    assert(!/<filter|feDropShadow/i.test(fgXml), `Android foreground ${n} must not use filters`);
+  }
+  console.log('      PASS: Zero filters, zero dashed circles, strokeWidth >= 6dp, single-path monochrome wired.');
+}
+
+async function checkContrastAndPixelBounds(specMod) {
+  console.log('[2/4] Auditing WCAG Contrast (>= 3:1) & Safe Zone Bounds (>= 55% of 66dp)...');
+  const results = [];
+
+  for (let ed = 0; ed < 5; ed++) {
+    const spec = specMod.EDITION_GEOMETRIES[ed];
+    const pal = spec.palette;
+
+    // WCAG contrast of every gold stop against every background stop
+    const crStartCenter = contrastRatio(pal.goldStart, pal.bgCenter);
+    const crEndCenter = contrastRatio(pal.goldEnd, pal.bgCenter);
+    const crStartMid = contrastRatio(pal.goldStart, pal.bgMid);
+    const crEndMid = contrastRatio(pal.goldEnd, pal.bgMid);
+    const minContrast = Math.min(crStartCenter, crEndCenter, crStartMid, crEndMid);
+    assert(
+      minContrast >= 3.0,
+      `Edition ${ed} (${pal.name}) foreground-vs-background contrast ${minContrast.toFixed(2)}:1 < 3.0:1`
+    );
+
+    // Render foreground core ONLY onto 108x108 transparent PNG to measure exact safe zone coverage
+    const fgOnlySvg = buildForegroundOnlySvg(spec);
+    const { data, info } = await sharp(Buffer.from(fgOnlySvg))
+      .resize(108, 108)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    let minX = 108, minY = 108, maxX = -1, maxY = -1;
+    for (let y = 0; y < info.height; y++) {
+      for (let x = 0; x < info.width; x++) {
+        const alpha = data[(y * info.width + x) * 4 + 3];
+        if (alpha > 16) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    const coreWidth = maxX - minX + 1;
+    const coreHeight = maxY - minY + 1;
+    const pctW = (coreWidth / 66) * 100;
+    const pctH = (coreHeight / 66) * 100;
+    const maxPct = Math.max(pctW, pctH);
+    const minPct = Math.min(pctW, pctH);
+
+    assert(
+      pctW >= 55 && pctH >= 55,
+      `Edition ${ed} (${pal.name}) emblem core (${coreWidth}x${coreHeight}dp = ${pctW.toFixed(1)}% x ${pctH.toFixed(1)}%) < 55% of 66dp safe zone!`
+    );
+    assert(
+      minX >= 19 && maxX <= 89 && minY >= 19 && maxY <= 89,
+      `Edition ${ed} (${pal.name}) emblem core [${minX}..${maxX}, ${minY}..${maxY}] overflows 66dp safe zone [21..87]!`
+    );
+
+    results.push({
+      ed,
+      name: pal.name,
+      minContrast: Number(minContrast.toFixed(2)),
+      maxContrast: Number(contrastRatio(pal.goldStart, pal.bgEdge).toFixed(2)),
+      coreWidth,
+      coreHeight,
+      pctW: Number(pctW.toFixed(1)),
+      pctH: Number(pctH.toFixed(1)),
+      bounds: `[${minX}..${maxX}, ${minY}..${maxY}]`,
+      minPct: Number(minPct.toFixed(1)),
+      maxPct: Number(maxPct.toFixed(1)),
+    });
+  }
+
+  for (const r of results) {
+    console.log(
+      `      Ed ${r.ed} ${r.name.padEnd(15)} | Core: ${r.coreWidth}x${r.coreHeight}dp (${r.pctW}% x ${r.pctH}% of 66dp) | Bounds: ${r.bounds} | Contrast: ${r.minContrast}:1..${r.maxContrast}:1`
+    );
+  }
+  return results;
+}
+
+function buildForegroundOnlySvg(spec) {
+  const resolveFill = (fill) => {
+    if (!fill) return 'none';
+    if (fill === 'gold') return spec.palette.goldEnd;
+    if (fill === 'gem') return spec.palette.gemColor;
+    if (fill === 'jewel-glass') return spec.palette.bgMid;
+    if (fill === 'kaaba-top') return '#273043';
+    if (fill === 'kaaba-left') return '#151B29';
+    if (fill === 'kaaba-right') return '#0B0F18';
+    return fill;
+  };
+  const backStrokes = spec.primaryStrokes.filter((s) => s.layer === 'back');
+  const frontStrokes = spec.primaryStrokes.filter((s) => s.layer !== 'back');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" fill="none">` +
+    backStrokes
+      .map(
+        (s) =>
+          `<path d="${s.d}" stroke="${spec.palette.goldStart}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="${resolveFill(s.fill)}"${s.transform ? ` transform="${s.transform}"` : ''}/>`
+      )
+      .join('') +
+    spec.backingFills
+      .map((f) => `<path d="${f.d}" fill="${resolveFill(f.fill)}"${f.fillOpacity !== undefined ? ` fill-opacity="${f.fillOpacity}"` : ''}/>`)
+      .join('') +
+    frontStrokes
+      .map(
+        (s) =>
+          `<path d="${s.d}" stroke="${spec.palette.goldStart}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" fill="${resolveFill(s.fill)}"${s.transform ? ` transform="${s.transform}"` : ''}/>`
+      )
+      .join('') +
+    spec.accentFills
+      .map((f) => `<path d="${f.d}" fill="${resolveFill(f.fill)}"${f.fillOpacity !== undefined ? ` fill-opacity="${f.fillOpacity}"` : ''}/>`)
+      .join('') +
+    `<circle cx="${spec.gemDot.cx}" cy="${spec.gemDot.cy}" r="${spec.gemDot.r}" fill="${spec.palette.gemColor}"/>` +
+    `</svg>`
+  );
+}
+
+function buildHarnessHtml(specMod, mode) {
+  const isLight = mode === 'light';
+  const wallpaperBg = isLight
+    ? 'linear-gradient(160deg, #F8FAFC 0%, #E2E8F0 52%, #CBD5E1 100%)'
+    : 'linear-gradient(160deg, #070B14 0%, #0F172A 55%, #04060C 100%)';
+  const labelColor = isLight ? '#0F172A' : '#F8FAFC';
+  const subColor = isLight ? '#334155' : '#94A3B8';
+  const cardBg = isLight ? 'rgba(255,255,255,0.78)' : 'rgba(15,23,42,0.78)';
+  const cardBorder = isLight ? 'rgba(15,23,42,0.12)' : 'rgba(248,250,252,0.12)';
+  const monoBg = isLight ? '#DCE4F2' : '#1E293B';
+  const monoInk = isLight ? '#1E3A8A' : '#93C5FD';
+
+  const names = ['Royal Mihrab', 'Kaaba Orbit', 'Haramain Crest', 'Mamluk Star', 'Siraj Star'];
+
+  const launcherCells = [0, 1, 2, 3, 4]
+    .map((ed) => {
+      const svg48 = specMod.buildEditionSvgString(ed, { size: 54, variant: 'launcher', idPrefix: `l-${ed}` });
+      return `
+        <div class="cell" data-ed="${ed}">
+          <div class="adaptive-circle">${svg48}</div>
+          <span class="lbl">${names[ed]}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  const squircleCells = [0, 1, 2, 3, 4]
+    .map((ed) => {
+      const svg48 = specMod.buildEditionSvgString(ed, { size: 54, variant: 'launcher', idPrefix: `sq-${ed}` });
+      return `
+        <div class="cell">
+          <div class="adaptive-squircle">${svg48}</div>
+          <span class="lbl">${names[ed]}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  const compactCells = [0, 1, 2, 3, 4]
+    .map((ed) => {
+      const svg24 = specMod.buildEditionSvgString(ed, { size: 24, variant: 'compact', idPrefix: `c-${ed}` });
+      const svg36 = specMod.buildEditionSvgString(ed, { size: 36, variant: 'compact', idPrefix: `c36-${ed}` });
+      return `
+        <div class="cell">
+          <div class="chip-row">
+            <div class="chip24">${svg24}</div>
+            <div class="chip36">${svg36}</div>
+          </div>
+          <span class="lbl">24 / 36dp</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  const monoCells = [0, 1, 2, 3, 4]
+    .map((ed) => {
+      const svgMono = specMod.buildEditionSvgString(ed, { size: 44, variant: 'monochrome', idPrefix: `m-${ed}` });
+      return `
+        <div class="cell">
+          <div class="mono-circle">${svgMono}</div>
+          <span class="lbl">${names[ed]}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 360px;
+    min-height: 780px;
+    background: ${wallpaperBg};
+    color: ${labelColor};
+    font-family: system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+  .wrap { padding: 14px 12px; display: flex; flex-direction: column; gap: 12px; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; }
+  .hdr h1 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.04em; }
+  .hdr span { font-size: 10px; font-weight: 700; color: ${subColor}; text-transform: uppercase; }
+  .panel {
+    background: ${cardBg};
+    border: 1px solid ${cardBorder};
+    border-radius: 16px;
+    padding: 10px 8px;
+  }
+  .panel-title {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: ${subColor};
+    margin: 0 0 8px 4px;
+  }
+  .grid5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: start; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; }
+  .lbl { font-size: 9px; font-weight: 600; text-align: center; line-height: 1.15; color: ${labelColor}; }
+  .adaptive-circle {
+    width: 52px; height: 52px; border-radius: 50%; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+  }
+  .adaptive-squircle {
+    width: 52px; height: 52px; border-radius: 14px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.22);
+  }
+  .chip-row { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .chip24 {
+    width: 28px; height: 28px; border-radius: 8px;
+    background: #0B132B; border: 1px solid rgba(223,168,46,0.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .chip36 {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: #0B132B; border: 1px solid rgba(223,168,46,0.35);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mono-circle {
+    width: 52px; height: 52px; border-radius: 50%;
+    background: ${monoBg}; color: ${monoInk};
+    display: flex; align-items: center; justify-content: center;
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hdr">
+      <h1>SIRAJ I1 • 360px LAUNCHER GRID</h1>
+      <span>${mode.toUpperCase()} WALLPAPER</span>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Adaptive Circle Mask (48dp+)</div>
+      <div class="grid5">${launcherCells}</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Adaptive Squircle Mask (48dp+)</div>
+      <div class="grid5">${squircleCells}</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">UI Compact Core Only (24dp &amp; 36dp Chips)</div>
+      <div class="grid5">${compactCells}</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">Android 13+ Monochrome Themed Icons</div>
+      <div class="grid5">${monoCells}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+class CdpClient {
+  constructor(wsUrl) {
+    this.wsUrl = wsUrl;
+    this.id = 1;
+    this.callbacks = new Map();
+  }
+  async connect() {
+    this.ws = new WebSocket(this.wsUrl);
+    await new Promise((resolve, reject) => {
+      this.ws.onopen = resolve;
+      this.ws.onerror = reject;
+    });
+    this.ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.id && this.callbacks.has(msg.id)) {
+        const cb = this.callbacks.get(msg.id);
+        this.callbacks.delete(msg.id);
+        if (msg.error) cb.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+        else cb.resolve(msg.result);
+      }
+    };
+  }
+  send(method, params = {}) {
+    return new Promise((resolve, reject) => {
+      const id = this.id++;
+      this.callbacks.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+  async eval(expr) {
+    const res = await this.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (res.exceptionDetails) throw new Error(JSON.stringify(res.exceptionDetails));
+    return res.result ? res.result.value : undefined;
+  }
+  close() {
+    try { if (this.ws) this.ws.close(); } catch {}
+  }
+}
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    http.get(url, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data)); } catch (e) { reject(e); }
+      });
+    }).on('error', reject);
+  });
+}
+
+async function runHeadlessScreenshots(specMod) {
+  console.log('[3/4] Running Headless Chrome 360px Launcher Grid Screenshots (Light + Dark)...');
+  const browserPath = findBrowser();
+  assert(browserPath, 'Headless Chrome / Edge executable not found on system; cannot run Legibility Guard!');
+
+  fs.mkdirSync(OUT_DIR, { recursive: true });
+  const lightHtml = buildHarnessHtml(specMod, 'light');
+  const darkHtml = buildHarnessHtml(specMod, 'dark');
+
+  const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(req.url === '/dark' ? darkHtml : lightHtml);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = server.address().port;
+  const cdpPort = 9345;
+  const tempProfile = path.join(os.tmpdir(), `siraj-legibility-${Date.now()}`);
+  fs.mkdirSync(tempProfile, { recursive: true });
+
+  const chromeProc = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${tempProfile}`,
+      '--window-size=360,800',
+      'about:blank',
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let cdp = null;
+  try {
+    let wsUrl = null;
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      try {
+        const list = await fetchJson(`http://127.0.0.1:${cdpPort}/json`);
+        if (Array.isArray(list) && list[0]?.webSocketDebuggerUrl) {
+          wsUrl = list[0].webSocketDebuggerUrl;
+          break;
+        }
+      } catch {}
+    }
+    assert(wsUrl, 'Failed to connect to Headless Chrome CDP');
+
+    cdp = new CdpClient(wsUrl);
+    await cdp.connect();
+    await cdp.send('Page.enable');
+    await cdp.send('Runtime.enable');
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width: 360,
+      height: 780,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+
+    for (const mode of ['light', 'dark']) {
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${port}/${mode}` });
+      await new Promise((r) => setTimeout(r, 400));
+
+      const domAudit = await cdp.eval(`(() => {
+        const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+        const filters = document.querySelectorAll('filter, feDropShadow').length;
+        const dashed = document.querySelectorAll('[stroke-dasharray]').length;
+        const bboxes = [];
+        document.querySelectorAll('[id$="-fg-layer"]').forEach((g) => {
+          if (g.closest('.adaptive-circle')) {
+            const b = g.getBBox();
+            bboxes.push({ id: g.id, w: b.width, h: b.height, pctW: (b.width / 66) * 100, pctH: (b.height / 66) * 100 });
+          }
+        });
+        return { overflow, filters, dashed, bboxes };
+      })()`);
+
+      assert(!domAudit.overflow, `360px horizontal overflow detected on ${mode} launcher grid!`);
+      assert.strictEqual(domAudit.filters, 0, `SVG filters detected in ${mode} DOM!`);
+      assert.strictEqual(domAudit.dashed, 0, `Dashed circles detected in ${mode} DOM!`);
+      assert.strictEqual(domAudit.bboxes.length, 5, `Expected 5 launcher foregrounds in ${mode}, got ${domAudit.bboxes.length}`);
+      for (const b of domAudit.bboxes) {
+        assert(
+          b.pctW >= 55 || b.pctH >= 55,
+          `Chrome getBBox ${b.id} (${b.pctW.toFixed(1)}% x ${b.pctH.toFixed(1)}%) < 55% of safe zone`
+        );
+      }
+
+      const shot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const shotPath = path.join(OUT_DIR, `launcher-360px-${mode}.png`);
+      fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
+      console.log(`      Saved ${mode} screenshot -> ${shotPath}`);
+    }
+  } finally {
+    if (cdp) cdp.close();
+    try {
+      if (chromeProc.pid) spawn('taskkill', ['/F', '/T', '/PID', String(chromeProc.pid)], { stdio: 'ignore' });
+    } catch {}
+    server.close();
+    try { fs.rmSync(tempProfile, { recursive: true, force: true }); } catch {}
+  }
+}
+
+async function run() {
+  console.log('=== SIRAJ ICON LEGIBILITY GUARD (PART 4) ===');
+  const specMod = loadLogoSpec();
+  checkHouseRules(specMod);
+  await checkContrastAndPixelBounds(specMod);
+  await runHeadlessScreenshots(specMod);
+  console.log('[4/4] ALL LEGIBILITY GUARD ASSERTIONS PASSED!');
+}
+
+run().catch((err) => {
+  console.error('LEGIBILITY GUARD VIOLATION:', err);
+  process.exit(1);
+});

@@ -1,18 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Simplified single-color crescent & 5-pointed star emblem for Android 12+ monochrome themed icons -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-
-    <!-- Crescent moon centered within 66dp adaptive safe zone (x: 24..74, y: 24..84) -->
+    <!-- Single-Path Silhouette for Royal Mihrab (Android 13+ Themed Icons) -->
     <path
         android:fillColor="#000000"
-        android:pathData="M58.5,27.5C43.8,27.5 32,39.4 32,54C32,68.6 43.8,80.5 58.5,80.5C64.2,80.5 69.5,78.7 73.8,75.6C67.9,76.8 61.5,75.1 56.8,70.7C49.6,64 49.3,52.7 56,45.5C60.2,41 66.3,39.2 72.1,40.4C68.1,32.7 63.7,27.5 58.5,27.5Z" />
-
-    <!-- Companion crisp star nested inside the crescent opening -->
-    <path
-        android:fillColor="#000000"
-        android:pathData="M69,47.5L71.1,52.3L76.3,52.8L72.4,56.2L73.6,61.3L69,58.6L64.4,61.3L65.6,56.2L61.7,52.8L66.9,52.3Z" />
+        android:fillType="evenOdd"
+        android:pathData="M54,22.5 C40.5,27.5 29.8,37.8 29.8,52 L29.8,77.2 L78.2,77.2 L78.2,52 C78.2,37.8 67.5,27.5 54,22.5 Z M36.5,70.6 L36.5,52 C36.5,41.6 44.4,34 54,30.2 C63.6,34 71.5,41.6 71.5,52 L71.5,70.6 Z M52.5,46 C46.2,46 41.5,50.8 41.5,57 C41.5,63.2 46.5,68 53,68 C57.2,68 60.6,65.5 62,62 C57.4,63.5 51.8,61.4 50.2,56.6 C48.8,52.2 50.6,48 52.5,46 Z M59,47.5 C56.2,51 56.2,55 59,57.5 C61.8,55 61.8,51 59,47.5 Z" />
 </vector>

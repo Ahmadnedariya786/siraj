@@ -6,7 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "npm run version:sync && npm run build:widget-assets && vite build",
+    "build": "npm run version:sync && npm run build:widget-assets && npm run verify:icons && vite build",
+    "verify:icons": "node scripts/verify-icon-legibility.cjs",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
     "typecheck": "node scripts/typecheck.cjs",

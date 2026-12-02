@@ -117,7 +117,8 @@ const KNOWN_STORAGE_KEYS: readonly string[] = [
   'prayer-alarm-enabled', 'show-extra-prayers', 'last-hadith', 'lastHadithDate',
   'lastHadithData', 'cached-prayer-times', 'cached_prayer_times', 'prayer-times-today',
   'animations_enabled', 'auto-sync-enabled', 'app-install-source', 'app-version-cache',
-  'pwa-install-dismissed',
+  'pwa-install-dismissed', 'siraj_selected_logo_edition', 'noor_selected_logo_edition',
+  'siraj_logo_launch_edition_v1', 'siraj_logo_manual_edition', 'siraj_follow_themed_icons',
   // Salah, Qaza & Sajdah-e-Tilawat
   'salah-tracker', 'salah-streak', 'qaza-prayers', 'processed-salah-qaza',
   'qaza-history', 'qaza-daily-goal', 'menstrual-mode-data', 'haidh-tracker-v2',
@@ -187,6 +188,7 @@ const CRITICAL_PREF_KEYS: readonly string[] = [
   'hijri-date-offset', 'language', 'selected-reciter', 'quran-font-size',
   'quran-font', 'preferred-currency', 'salam-greeting-enabled',
   'show-extra-prayers', 'prayer-reminder-minutes',
+  'siraj_selected_logo_edition', 'siraj_follow_themed_icons',
 ];
 
 // ─── Internal key detection ───────────────────────────────────────────────────
@@ -634,8 +636,24 @@ async function applyBackupPayload(payload: BackupData): Promise<RestoreSummary> 
   if (typeof window !== 'undefined') {
     try {
       window.dispatchEvent(new Event('siraj-sajdah-updated'));
+      window.dispatchEvent(new Event('siraj-themed-icons-restored'));
+      const restoredEditionRaw =
+        payload.storage?.['siraj_selected_logo_edition'] ??
+        payload.storage?.['noor_selected_logo_edition'] ??
+        payload.preferences?.['siraj_selected_logo_edition'];
+      const restoredThemedRaw =
+        payload.storage?.['siraj_follow_themed_icons'] ??
+        payload.preferences?.['siraj_follow_themed_icons'];
+      if (restoredEditionRaw !== undefined || restoredThemedRaw !== undefined) {
+        const ed = Math.max(0, Math.min(4, parseInt(String(restoredEditionRaw ?? '0'), 10) || 0));
+        const themed = String(restoredThemedRaw) === 'true';
+        import('./launcher-icon')
+          .then(({ setNativeLauncherIcon }) => setNativeLauncherIcon(ed, undefined, themed))
+          .catch(() => {});
+        window.dispatchEvent(new CustomEvent('siraj-logo-edition-changed', { detail: ed }));
+      }
     } catch (err) {
-      console.warn('[backup-service] failed to notify sajdah listeners:', err);
+      console.warn('[backup-service] failed to notify restore listeners:', err);
     }
   }
   return summary;

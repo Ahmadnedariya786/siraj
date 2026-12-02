@@ -1,5 +1,5 @@
 /**
- * Siraj — Dynamic Android Home Screen Launcher Icon Switcher
+ * Siraj — Dynamic Android Home Screen Launcher Icon & Monochrome Themed Switcher
  *
  * Interfaces with the native Capacitor `LauncherAlias` plugin and the `AndroidBridge`
  * JavascriptInterface to toggle Android <activity-alias> components at runtime.
@@ -8,8 +8,24 @@
 import { registerPlugin } from '@capacitor/core';
 
 export interface LauncherAliasPluginInterface {
-  setLauncherIcon(options: { alias?: string; edition?: number }): Promise<{ success: boolean; activeAlias: string }>;
-  getActiveLauncherIcon(): Promise<{ activeAlias: string; edition: number }>;
+  setLauncherIcon(options: { alias?: string; edition?: number; themed?: boolean }): Promise<{
+    success: boolean;
+    activeAlias: string;
+    edition?: number;
+    themed?: boolean;
+  }>;
+  getActiveLauncherIcon(): Promise<{
+    activeAlias: string;
+    edition: number;
+    themed?: boolean;
+  }>;
+  setThemedIconsEnabled(options: { enabled: boolean }): Promise<{
+    success: boolean;
+    enabled: boolean;
+    activeAlias: string;
+    edition: number;
+  }>;
+  getThemedIconsEnabled(): Promise<{ enabled: boolean }>;
 }
 
 export const LauncherAlias = registerPlugin<LauncherAliasPluginInterface>('LauncherAlias');
@@ -24,33 +40,73 @@ export const ALIAS_MAP: Record<number, string> = {
 
 /**
  * Triggers native Android launcher icon update.
- * Safely tries Capacitor plugin first, with fallback to window.AndroidBridge.
+ * Uses Capacitor plugin first, falling back to window.AndroidBridge only if plugin is unavailable.
  */
-export async function setNativeLauncherIcon(editionId: number, aliasKey?: string): Promise<void> {
+export async function setNativeLauncherIcon(
+  editionId: number,
+  aliasKey?: string,
+  themed?: boolean
+): Promise<void> {
   const safeId = Math.max(0, Math.min(4, Math.floor(editionId)));
   const targetAlias = aliasKey || ALIAS_MAP[safeId] || 'royal-mihrab';
 
-  // 1. Capacitor Plugin Call
   try {
     if (LauncherAlias && typeof LauncherAlias.setLauncherIcon === 'function') {
       await LauncherAlias.setLauncherIcon({
         alias: targetAlias,
         edition: safeId,
+        ...(themed !== undefined ? { themed } : {}),
       });
+      return;
     }
-  } catch (err) {
-    // Non-fatal if plugin is registering or running in browser
+  } catch {
+    // Fall back to AndroidBridge if Capacitor plugin is unavailable
   }
 
-  // 2. AndroidBridge JavascriptInterface fallback
   try {
     if (typeof window !== 'undefined') {
-      const bridge = (window as unknown as { AndroidBridge?: { setLauncherIconEdition?: (id: number) => void } }).AndroidBridge;
+      const bridge = (
+        window as unknown as {
+          AndroidBridge?: {
+            setLauncherIconEdition?: (id: number) => void;
+            setThemedIconsEnabled?: (enabled: boolean) => void;
+          };
+        }
+      ).AndroidBridge;
       if (bridge && typeof bridge.setLauncherIconEdition === 'function') {
         bridge.setLauncherIconEdition(safeId);
       }
+      if (themed !== undefined && bridge && typeof bridge.setThemedIconsEnabled === 'function') {
+        bridge.setThemedIconsEnabled(themed);
+      }
     }
-  } catch (err) {
-    // Non-fatal
+  } catch {
+    // Non-fatal in browser context
+  }
+}
+
+export async function setNativeThemedIconsEnabled(enabled: boolean): Promise<void> {
+  try {
+    if (LauncherAlias && typeof LauncherAlias.setThemedIconsEnabled === 'function') {
+      await LauncherAlias.setThemedIconsEnabled({ enabled });
+      return;
+    }
+  } catch {
+    // Fall back to AndroidBridge if Capacitor plugin is unavailable
+  }
+
+  try {
+    if (typeof window !== 'undefined') {
+      const bridge = (
+        window as unknown as {
+          AndroidBridge?: { setThemedIconsEnabled?: (enabled: boolean) => void };
+        }
+      ).AndroidBridge;
+      if (bridge && typeof bridge.setThemedIconsEnabled === 'function') {
+        bridge.setThemedIconsEnabled(enabled);
+      }
+    }
+  } catch {
+    // Non-fatal in browser context
   }
 }

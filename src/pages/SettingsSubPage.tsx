@@ -387,6 +387,8 @@ const SettingsSubPage: React.FC = () => {
     setSplashEnabled,
     timeFormat,
     setTimeFormat,
+    followSystemThemedIcons,
+    setFollowSystemThemedIcons,
   } = useSettings();
 
   const { clockStyle } = useClockStyle();
@@ -1645,6 +1647,24 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 <Switch
                   checked={timeFormat === '24h'}
                   onCheckedChange={(checked) => setTimeFormat(checked ? '24h' : '12h')}
+                />
+              </div>
+
+              <div className="flex items-center justify-between py-1 border-t border-[var(--border)] pt-3 gap-3">
+                <div className="min-w-0 flex-1">
+                  <Label className="text-sm font-bold">{appearanceStrings.themedIconsTitle}</Label>
+                  <p className="text-xs text-[var(--text-secondary)]">{appearanceStrings.themedIconsSubtitle}</p>
+                </div>
+                <Switch
+                  checked={followSystemThemedIcons}
+                  onCheckedChange={(checked) => {
+                    setFollowSystemThemedIcons(checked);
+                    toast({
+                      title: checked
+                        ? 'System themed monochrome icons enabled'
+                        : 'System themed icons disabled (Royal Jewel active)',
+                    });
+                  }}
                 />
               </div>
             </Card>

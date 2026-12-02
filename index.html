@@ -571,6 +571,56 @@
         transform: translateX(200%) skewX(-20deg);
       }
     }
+    @keyframes sirajSpArchDraw {
+      0% { stroke-dashoffset: 180; opacity: 0.35; }
+      100% { stroke-dashoffset: 0; opacity: 1; }
+    }
+    @keyframes sirajSpFadeIn {
+      0% { opacity: 0; transform: scale(0.88); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes sirajSpKaabaPop {
+      0% { opacity: 0; transform: scale(0.72); }
+      70% { opacity: 1; transform: scale(1.05); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes sirajSpOrbitDraw {
+      0% { stroke-dashoffset: 140; opacity: 0; }
+      100% { stroke-dashoffset: 0; opacity: 1; }
+    }
+    @keyframes sirajSpMinaretRise {
+      0% { opacity: 0; transform: translateY(14px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes sirajSpDomePulse {
+      0% { opacity: 0.25; transform: scale(0.92); }
+      60% { opacity: 1; transform: scale(1.04); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes sirajSpStarRotate {
+      0% { opacity: 0; transform: rotate(-45deg) scale(0.78); }
+      100% { opacity: 1; transform: rotate(0deg) scale(1); }
+    }
+    @keyframes sirajSpLampBreathe {
+      0% { opacity: 0.3; transform: scale(0.86); }
+      55% { opacity: 1; transform: scale(1.06); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    html.no-animations .sp-anim,
+    [data-animations="off"] .sp-anim {
+      animation: none !important;
+      stroke-dashoffset: 0 !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .sp-anim {
+        animation: none !important;
+        stroke-dashoffset: 0 !important;
+        opacity: 1 !important;
+        transform: none !important;
+      }
+    }
   </style>
 </head>
 
@@ -578,7 +628,7 @@
   <!-- Single-stage theme & logo-edition matched pre-React splash (zero cross-fade, zero color jump) -->
   <div id="initial-splash" role="button" tabindex="0" aria-label="Skip splash screen">
     <div id="initial-splash-inner" style="position:relative;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;user-select:none;">
-      <div id="initial-splash-emblem" style="width:104px;height:104px;display:flex;align-items:center;justify-content:center;"></div>
+      <div id="initial-splash-emblem" style="width:108px;height:108px;display:flex;align-items:center;justify-content:center;"></div>
       <h1 style="margin:18px 0 0 0;font-size:1.25rem;font-weight:800;letter-spacing:0.22em;color:var(--accent-text,#FFE066);text-shadow:0 0 18px var(--accent-glow,rgba(254,196,11,0.34));text-align:center;text-transform:uppercase;font-family:system-ui,-apple-system,sans-serif;">SIRAJ</h1>
       <p id="splash-subtitle" style="margin:4px 0 0 0;font-size:0.72rem;font-weight:600;letter-spacing:0.30em;color:var(--text-secondary,#9EB4E0);text-align:center;text-transform:uppercase;font-family:system-ui,-apple-system,sans-serif;">ISLAMIC COMPANION</p>
       <div id="initial-splash-badge" style="margin-top:10px;padding:3px 14px;border-radius:999px;font-size:0.66rem;font-weight:600;letter-spacing:0.08em;color:var(--accent-text,#FFE066);background-color:var(--accent-soft,rgba(254,196,11,0.16));border:1px solid var(--border,rgba(254,196,11,0.30));box-shadow:0 0 12px var(--accent-glow,rgba(254,196,11,0.34));display:inline-flex;align-items:center;gap:4px;"></div>
@@ -599,66 +649,59 @@
         }
         var slot = document.getElementById('initial-splash-emblem');
         if (slot) {
+          var bgStops = [
+            ['#0A4D40', '#053029', '#021614', '#03120F'],
+            ['#1D1A4A', '#100E2B', '#060612', '#04040C'],
+            ['#0E355C', '#071D36', '#030B17', '#020913'],
+            ['#211542', '#110B24', '#06040D', '#04020A'],
+            ['#0B4B52', '#06292E', '#021316', '#020E10']
+          ];
+          var pal = bgStops[ed] || bgStops[0];
           var defs = '<defs>' +
-            '<linearGradient id="sp-pri" x1="0%" y1="0%" x2="100%" y2="100%">' +
-              '<stop offset="0%" stop-color="var(--accent-text,#FFE066)"/>' +
-              '<stop offset="55%" stop-color="var(--accent,#FEC40B)"/>' +
-              '<stop offset="100%" stop-color="var(--accent-2,#E5A500)"/>' +
-            '</linearGradient>' +
-            '<linearGradient id="sp-rad" x1="0%" y1="100%" x2="100%" y2="0%">' +
-              '<stop offset="0%" stop-color="var(--accent-2,#E5A500)"/>' +
-              '<stop offset="55%" stop-color="var(--accent,#FEC40B)"/>' +
-              '<stop offset="100%" stop-color="var(--accent-text,#FFE066)"/>' +
+            '<radialGradient id="sp-bg" cx="50%" cy="46%" r="64%">' +
+              '<stop offset="0%" stop-color="' + pal[0] + '"/>' +
+              '<stop offset="55%" stop-color="' + pal[1] + '"/>' +
+              '<stop offset="100%" stop-color="' + pal[2] + '"/>' +
+            '</radialGradient>' +
+            '<linearGradient id="sp-gold" gradientUnits="userSpaceOnUse" x1="22" y1="22" x2="86" y2="86">' +
+              '<stop offset="0%" stop-color="var(--accent-secondary,#FFF4B8)"/>' +
+              '<stop offset="100%" stop-color="var(--accent-primary,#DFA82E)"/>' +
             '</linearGradient>' +
             '<linearGradient id="sp-glass" x1="0%" y1="0%" x2="0%" y2="100%">' +
-              '<stop offset="0%" stop-color="var(--accent,#FEC40B)" stop-opacity="0.22"/>' +
-              '<stop offset="100%" stop-color="var(--surface,#04123F)" stop-opacity="0.9"/>' +
+              '<stop offset="0%" stop-color="' + pal[0] + '" stop-opacity="0.72"/>' +
+              '<stop offset="100%" stop-color="' + pal[2] + '" stop-opacity="0.92"/>' +
             '</linearGradient>' +
           '</defs>';
+          var bgPlate = '<rect x="0" y="0" width="108" height="108" rx="24" fill="url(#sp-bg)"/>' +
+            '<circle cx="54" cy="54" r="40" fill="none" stroke="#FFF4B8" stroke-width="0.75" opacity="0.08"/>' +
+            '<circle cx="54" cy="54" r="35.5" fill="none" stroke="#FFF4B8" stroke-width="0.75" opacity="0.08"/>';
           var bodies = [
-            // 0: Royal Mihrab
-            '<g><circle cx="100" cy="100" r="92" stroke="url(#sp-rad)" stroke-width="1.2" stroke-dasharray="2.5 4" fill="none" opacity="0.6"/>' +
-            '<rect x="36" y="36" width="128" height="128" rx="10" stroke="url(#sp-pri)" stroke-width="1.6" fill="none" opacity="0.85"/>' +
-            '<rect x="36" y="36" width="128" height="128" rx="10" transform="rotate(45 100 100)" stroke="url(#sp-pri)" stroke-width="1.6" fill="none" opacity="0.85"/>' +
-            '<path d="M 100 162 C 84 158 54 152 44 136 C 36 122 46 102 64 98 C 76 96 88 108 96 126 Z" fill="url(#sp-pri)" stroke="var(--accent-text,#FFE066)" stroke-width="1"/>' +
-            '<path d="M 100 162 C 116 158 146 152 156 136 C 164 122 154 102 136 98 C 124 96 112 108 104 126 Z" fill="url(#sp-pri)" stroke="var(--accent-text,#FFE066)" stroke-width="1"/>' +
-            '<path d="M 76 144 L 76 102 C 76 80 88 64 100 52 C 112 64 124 80 124 102 L 124 144 Z" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="2.2"/>' +
-            '<path d="M 72 102 C 72 74 86 52 100 40 C 114 52 128 74 128 102 Z" fill="url(#sp-pri)" stroke="var(--accent-text,#FFE066)" stroke-width="1.4"/>' +
-            '<path d="M 94 112 C 86 112 80 118 80 126 C 80 134 87 140 96 140 C 102 140 107 136 109 131 C 102 133 94 130 91 123 C 88 116 92 113 94 112 Z" fill="var(--text-primary,#F8FAFC)"/>' +
-            '<circle cx="106" cy="118" r="3.6" fill="url(#sp-rad)"/></g>',
-            // 1: Kaaba Orbit
-            '<g><circle cx="100" cy="100" r="92" stroke="url(#sp-rad)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>' +
-            '<g transform="rotate(-15 100 110)"><ellipse cx="100" cy="110" rx="82" ry="34" fill="none" stroke="url(#sp-pri)" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/></g>' +
-            '<polygon points="100,68 130,83 100,98 70,83" fill="#2D3748" stroke="url(#sp-pri)" stroke-width="1"/>' +
-            '<polygon points="70,83 100,98 100,138 70,123" fill="#1A202C" stroke="url(#sp-pri)" stroke-width="1"/>' +
-            '<polygon points="100,98 130,83 130,123 100,138" fill="#111827" stroke="url(#sp-pri)" stroke-width="1"/>' +
-            '<polygon points="70,91 100,106 100,111 70,96" fill="url(#sp-pri)"/><polygon points="100,106 130,91 130,96 100,111" fill="url(#sp-pri)"/>' +
-            '<circle cx="34" cy="120" r="4.5" fill="url(#sp-pri)"/><circle cx="166" cy="96" r="4" fill="url(#sp-pri)"/></g>',
-            // 2: Haramain Crest
-            '<g><circle cx="100" cy="100" r="92" stroke="url(#sp-rad)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>' +
-            '<polygon points="46,160 52,160 51,78 47,78" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="1.4"/>' +
-            '<polygon points="45,78 53,78 49,60" fill="url(#sp-pri)"/>' +
-            '<polygon points="148,160 154,160 153,78 149,78" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="1.4"/>' +
-            '<polygon points="147,78 155,78 151,60" fill="url(#sp-pri)"/>' +
-            '<path d="M 66 160 L 66 122 C 66 88 100 68 100 68 C 100 68 134 88 134 122 L 134 160 Z" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="2.2"/>' +
-            '<path d="M 44 148 C 44 182 156 182 156 148 C 146 172 54 172 44 148 Z" fill="url(#sp-pri)"/></g>',
-            // 3: Mamluk Star
-            '<g><circle cx="100" cy="100" r="92" stroke="url(#sp-rad)" stroke-width="1.4" fill="none" opacity="0.65"/>' +
-            '<rect x="36" y="36" width="128" height="128" rx="8" stroke="url(#sp-pri)" stroke-width="1.6" fill="none" opacity="0.8"/>' +
-            '<rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(45 100 100)" stroke="url(#sp-pri)" stroke-width="1.6" fill="none" opacity="0.8"/>' +
-            '<rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(22.5 100 100)" stroke="url(#sp-rad)" stroke-width="1" fill="none" opacity="0.6"/>' +
-            '<path d="M 64 146 L 64 104 C 64 78 100 58 100 58 C 100 58 136 78 136 104 L 136 146 Z" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="2"/>' +
-            '<polygon points="100,76 122,87 100,98 78,87" fill="#2D3748" stroke="url(#sp-pri)" stroke-width="0.8"/>' +
-            '<polygon points="78,87 100,98 100,128 78,117" fill="#1A202C" stroke="url(#sp-pri)" stroke-width="0.8"/>' +
-            '<polygon points="100,98 122,87 122,117 100,128" fill="#111827" stroke="url(#sp-pri)" stroke-width="0.8"/></g>',
-            // 4: Siraj Star
-            '<g><circle cx="100" cy="100" r="92" stroke="url(#sp-rad)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>' +
-            '<rect x="42" y="42" width="116" height="116" rx="8" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="2"/>' +
-            '<rect x="42" y="42" width="116" height="116" rx="8" transform="rotate(45 100 100)" fill="url(#sp-glass)" stroke="url(#sp-pri)" stroke-width="2"/>' +
-            '<polygon points="86,94 114,94 108,118 92,118" fill="url(#sp-rad)" stroke="url(#sp-pri)" stroke-width="1.2"/>' +
-            '<path d="M 100 98 C 96 104 96 108 100 112 C 104 108 104 104 100 98 Z" fill="var(--text-primary,#F8FAFC)"/></g>'
+            // 0: Royal Mihrab (arch draw-in + crescent fade, 600ms)
+            '<g transform="translate(1.8 2.5)" opacity="0.62"><path d="M 33 74 L 33 52 C 33 39 43 30 54 26 C 65 30 75 39 75 52 L 75 74 Z" stroke="' + pal[3] + '" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round" fill="' + pal[3] + '"/></g>' +
+            '<path class="sp-anim" style="stroke-dasharray:180;animation:sirajSpArchDraw 440ms cubic-bezier(0.22,1,0.36,1) both" d="M 33 74 L 33 52 C 33 39 43 30 54 26 C 65 30 75 39 75 52 L 75 74 Z" stroke="url(#sp-gold)" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round" fill="url(#sp-glass)"/>' +
+            '<path class="sp-anim" style="transform-origin:54px 56px;animation:sirajSpFadeIn 380ms ease-out 220ms both" d="M 52.5 46 C 46.2 46 41.5 50.8 41.5 57 C 41.5 63.2 46.5 68 53 68 C 57.2 68 60.6 65.5 62 62 C 57.4 63.5 51.8 61.4 50.2 56.6 C 48.8 52.2 50.6 48 52.5 46 Z" fill="url(#sp-gold)"/>' +
+            '<path class="sp-anim" style="transform-origin:59px 53px;animation:sirajSpFadeIn 380ms ease-out 220ms both" d="M 59 47.5 C 56.2 51 56.2 55 59 57.5 C 61.8 55 61.8 51 59 47.5 Z" fill="#FFFDF2"/>' +
+            '<circle class="sp-anim" style="transform-origin:54px 26px;animation:sirajSpFadeIn 380ms ease-out 220ms both" cx="54" cy="26" r="2.8" fill="#FFFDF2"/>',
+            // 1: Kaaba Orbit (orbit ellipse draw + Kaaba pop, 600ms)
+            '<g transform="translate(1.8 2.5)" opacity="0.65"><path d="M 54 31 L 71 40.5 L 71 61.5 L 54 71 L 37 61.5 L 37 40.5 Z" stroke="' + pal[3] + '" stroke-width="6.2" stroke-linejoin="round" fill="' + pal[3] + '"/><path d="M 25 56 A 29 11 0 1 0 83 56 A 29 11 0 1 0 25 56 Z" transform="rotate(-18 54 56)" stroke="' + pal[3] + '" stroke-width="6.0" fill="none"/></g>' +
+            '<path class="sp-anim" style="stroke-dasharray:140;animation:sirajSpOrbitDraw 460ms cubic-bezier(0.22,1,0.36,1) 140ms both" d="M 25 56 A 29 11 0 0 1 83 56" transform="rotate(-18 54 56)" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linecap="round" fill="none"/>' +
+            '<g class="sp-anim" style="transform-origin:54px 51px;animation:sirajSpKaabaPop 340ms cubic-bezier(0.34,1.56,0.64,1) both"><path d="M 54 31 L 71 40.5 L 54 50 L 37 40.5 Z" fill="#273043"/><path d="M 37 40.5 L 54 50 L 54 71 L 37 61.5 Z" fill="#151B29"/><path d="M 54 50 L 71 40.5 L 71 61.5 L 54 71 Z" fill="#0B0F18"/><path d="M 37 47.5 L 54 57 L 71 47.5 L 71 53 L 54 62.5 L 37 53 Z" fill="url(#sp-gold)"/><path d="M 54 31 L 71 40.5 L 71 61.5 L 54 71 L 37 61.5 L 37 40.5 Z" stroke="url(#sp-gold)" stroke-width="6.2" stroke-linejoin="round" fill="none"/></g>' +
+            '<path class="sp-anim" style="stroke-dasharray:140;animation:sirajSpOrbitDraw 460ms cubic-bezier(0.22,1,0.36,1) 140ms both" d="M 83 56 A 29 11 0 0 1 25 56" transform="rotate(-18 54 56)" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linecap="round" fill="none"/>' +
+            '<circle class="sp-anim" style="animation:sirajSpFadeIn 320ms ease-out 280ms both" cx="79" cy="48" r="3.0" fill="#FFFDF2"/>',
+            // 2: Haramain Crest (minarets rise + dome glow pulse, 600ms)
+            '<g transform="translate(1.8 2.5)" opacity="0.62"><path d="M 31 61 L 31 37 M 77 61 L 77 37 M 43 62 L 43 52 C 43 42.5 54 35.5 54 35.5 C 54 35.5 65 42.5 65 52 L 65 62 M 29.5 64.5 C 36.5 79 71.5 79 78.5 64.5" stroke="' + pal[3] + '" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>' +
+            '<path class="sp-anim" style="transform-origin:54px 61px;animation:sirajSpMinaretRise 400ms cubic-bezier(0.22,1,0.36,1) both" d="M 31 61 L 31 37 M 77 61 L 77 37" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linecap="round"/>' +
+            '<g class="sp-anim" style="transform-origin:54px 54px;animation:sirajSpDomePulse 420ms ease-out 180ms both"><path d="M 46.5 61 L 46.5 53 C 46.5 46.5 54 41.5 54 41.5 C 54 41.5 61.5 46.5 61.5 53 L 61.5 61 Z" fill="url(#sp-gold)" fill-opacity="0.34"/><path d="M 43 62 L 43 52 C 43 42.5 54 35.5 54 35.5 C 54 35.5 65 42.5 65 52 L 65 62" stroke="url(#sp-gold)" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round" fill="url(#sp-glass)"/><path d="M 29.5 64.5 C 36.5 79 71.5 79 78.5 64.5" stroke="url(#sp-gold)" stroke-width="6.4" stroke-linecap="round" fill="none"/><rect x="52.6" y="28" width="2.8" height="7" fill="url(#sp-gold)"/><circle cx="54" cy="27" r="2.8" fill="#FFFDF2"/></g>',
+            // 3: Mamluk Star (starburst rotate-in, 600ms)
+            '<g transform="translate(1.8 2.5)" opacity="0.65"><path d="M 36.5 34.5 L 71.5 34.5 Q 73.5 34.5 73.5 36.5 L 73.5 71.5 Q 73.5 73.5 71.5 73.5 L 36.5 73.5 Q 34.5 73.5 34.5 71.5 L 34.5 36.5 Q 34.5 34.5 36.5 34.5 Z" stroke="' + pal[3] + '" stroke-width="6.0"/><path d="M 54 26.4 L 81.6 54 L 54 81.6 L 26.4 54 Z" stroke="' + pal[3] + '" stroke-width="6.0"/></g>' +
+            '<g class="sp-anim" style="transform-origin:54px 54px;animation:sirajSpStarRotate 600ms cubic-bezier(0.22,1,0.36,1) both"><path d="M 36.5 34.5 L 71.5 34.5 Q 73.5 34.5 73.5 36.5 L 73.5 71.5 Q 73.5 73.5 71.5 73.5 L 36.5 73.5 Q 34.5 73.5 34.5 71.5 L 34.5 36.5 Q 34.5 34.5 36.5 34.5 Z" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linejoin="round" fill="none"/><path d="M 54 26.4 L 81.6 54 L 54 81.6 L 26.4 54 Z" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linejoin="round" fill="none"/></g>' +
+            '<g class="sp-anim" style="transform-origin:54px 54px;animation:sirajSpFadeIn 360ms ease-out 240ms both"><path d="M 54 40 L 68 54 L 54 68 L 40 54 Z" fill="url(#sp-glass)"/><path d="M 54 44 L 63 54 L 54 64 L 45 54 Z" fill="url(#sp-gold)"/><circle cx="54" cy="54" r="2.8" fill="#FFFDF2"/></g>',
+            // 4: Siraj Star (lamp glow breathe, 600ms)
+            '<g transform="translate(1.8 2.5)" opacity="0.62"><path d="M 36 35 L 72 35 Q 73 35 73 36 L 73 72 Q 73 73 72 73 L 36 73 Q 35 73 35 72 L 35 36 Q 35 35 36 35 Z" stroke="' + pal[3] + '" stroke-width="6.0"/><path d="M 54 27.1 L 80.9 54 L 54 80.9 L 27.1 54 Z" stroke="' + pal[3] + '" stroke-width="6.0"/><path d="M 46.5 46 L 61.5 46 L 58 63.5 L 50 63.5 Z" fill="' + pal[3] + '" stroke="' + pal[3] + '" stroke-width="6.0"/></g>' +
+            '<g class="sp-anim" style="transform-origin:54px 54px;animation:sirajSpFadeIn 360ms cubic-bezier(0.22,1,0.36,1) both"><path d="M 36 35 L 72 35 Q 73 35 73 36 L 73 72 Q 73 73 72 73 L 36 73 Q 35 73 35 72 L 35 36 Q 35 35 36 35 Z" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linejoin="round" fill="none"/><path d="M 54 27.1 L 80.9 54 L 54 80.9 L 27.1 54 Z" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linejoin="round" fill="none"/></g>' +
+            '<g class="sp-anim" style="transform-origin:54px 54px;animation:sirajSpLampBreathe 600ms ease-in-out both"><path d="M 47.5 46 C 47.5 40.5 60.5 40.5 60.5 46 Z" fill="url(#sp-gold)"/><path d="M 46.5 46 L 61.5 46 L 58 63.5 L 50 63.5 Z" fill="url(#sp-gold)" stroke="url(#sp-gold)" stroke-width="6.0" stroke-linejoin="round"/><path d="M 54 47.5 C 50.2 52.5 50.2 58 54 61 C 57.8 58 57.8 52.5 54 47.5 Z" fill="url(#sp-glass)"/><circle cx="54" cy="54.5" r="2.6" fill="#FFFDF2"/></g>'
           ];
-          slot.innerHTML = '<svg width="104" height="104" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">' + defs + (bodies[ed] || bodies[0]) + '</svg>';
+          slot.innerHTML = '<svg width="108" height="108" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">' + defs + bgPlate + (bodies[ed] || bodies[0]) + '</svg>';
         }
       } catch (e) {
         console.debug('Pre-paint splash render skipped:', e);

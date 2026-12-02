@@ -1,54 +1,89 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Outer Decorative Ring -->
-    <path
-        android:pathData="M54,54m-33,0a33,33 0 1,1 66,0a33,33 0 1,1 -66,0"
-        android:strokeColor="#80D4AF37"
-        android:strokeWidth="0.8" />
-
-    <!-- 8-Point Rub el Hizb Outer Star -->
-    <path
-        android:pathData="M34,34h40v40h-40z"
-        android:fillColor="#220B132B"
-        android:strokeColor="#D4AF37"
-        android:strokeWidth="1.4" />
-    <group android:pivotX="54" android:pivotY="54" android:rotation="45">
-        <path
-            android:pathData="M34,34h40v40h-40z"
-            android:fillColor="#220B132B"
-            android:strokeColor="#D4AF37"
-            android:strokeWidth="1.4" />
+    <!-- Depth Layer: Baked Darker Offset Path (Zero Filters) -->
+    <group
+        android:translateX="1.8"
+        android:translateY="2.5">
+        <path android:pathData="M 47.5 46 C 47.5 40.5 60.5 40.5 60.5 46 Z" android:fillColor="#A3020E10" />
+        <path android:pathData="M 36 35 L 72 35 Q 73 35 73 36 L 73 72 Q 73 73 72 73 L 36 73 Q 35 73 35 72 L 35 36 Q 35 35 36 35 Z" android:strokeColor="#A3020E10" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        <path android:pathData="M 54 27.1 L 80.9 54 L 54 80.9 L 27.1 54 Z" android:strokeColor="#A3020E10" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" />
+        <path android:pathData="M 46.5 46 L 61.5 46 L 58 63.5 L 50 63.5 Z" android:strokeColor="#A3020E10" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#A3020E10" />
+        <path android:pathData="M 54 47.5 C 50.2 52.5 50.2 58 54 61 C 57.8 58 57.8 52.5 54 47.5 Z" android:fillColor="#A3020E10" />
     </group>
 
-    <!-- Inner Filigree Star -->
-    <path
-        android:pathData="M39,39h30v30h-30z"
-        android:strokeColor="#FDE08A"
-        android:strokeWidth="0.8" />
-    <group android:pivotX="54" android:pivotY="54" android:rotation="45">
-        <path
-            android:pathData="M39,39h30v30h-30z"
-            android:strokeColor="#FDE08A"
-            android:strokeWidth="0.8" />
+    <!-- Foreground Layer: >=6dp Two-Stop Gold Gradient + Gem Highlight Dot -->
+    <group>
+
+        <path android:pathData="M 47.5 46 C 47.5 40.5 60.5 40.5 60.5 46 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <path android:pathData="M 36 35 L 72 35 Q 73 35 73 36 L 73 72 Q 73 73 72 73 L 36 73 Q 35 73 35 72 L 35 36 Q 35 35 36 35 Z" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <path android:pathData="M 54 27.1 L 80.9 54 L 54 80.9 L 27.1 54 Z" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <path android:pathData="M 46.5 46 L 61.5 46 L 58 63.5 L 50 63.5 Z" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="22"
+                android:startY="22"
+                android:endX="86"
+                android:endY="86">
+                <item android:offset="0.0" android:color="#FFF4B8" />
+                <item android:offset="1.0" android:color="#DFA82E" />
+            </gradient>
+        </aapt:attr>
+        </path>
+        <path android:pathData="M 54 47.5 C 50.2 52.5 50.2 58 54 61 C 57.8 58 57.8 52.5 54 47.5 Z" android:fillColor="#D6021316" />
+        <path android:pathData="M54,51.9 A2.6,2.6 0 1,1 53.99,51.9 Z" android:fillColor="#FFFDF2" />
     </group>
-
-    <!-- Central Radiant Siraj Star & Lamp Core -->
-    <path
-        android:pathData="M54,54m-8,0a8,8 0 1,1 16,0a8,8 0 1,1 -16,0"
-        android:fillColor="#33D4AF37" />
-
-    <!-- Traditional Siraj Fanous Lamp Motif -->
-    <path
-        android:pathData="M50,51L58,51L56,60L52,60Z"
-        android:fillColor="#D4AF37"
-        android:strokeColor="#FFFDF0"
-        android:strokeWidth="0.8" />
-    <path
-        android:pathData="M54,53C52.5,55 52.5,57 54,58C55.5,57 55.5,55 54,53Z"
-        android:fillColor="#FFFDF0" />
 </vector>

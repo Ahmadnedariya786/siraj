@@ -1,30 +1,34 @@
 /**
- * SIRAJ — 5-EDITION LIVING ISLAMIC EMBLEM ENGINE (v3.0.1)
+ * SIRAJ — 5-EDITION LAYERED ISLAMIC EMBLEM ENGINE (v3.1)
  *
- * Provides 5 distinct sacred living logos with smooth 60 FPS GPU-composited CSS/SVG animations:
- *  1. Edition 0: Royal Mihrab (Flagship Default) — Ornate pointed dome, theme-tinted sanctuary arch,
- *                slow-rotating outer Rub el Hizb octagonal star wireframe with corner light nodes,
- *                and radiant central Siraj Crescent & Lamp / 'س' emblem (ZERO old 'ن' branding).
- *  2. Edition 1: Kaaba Orbit — Minimalist isometric Kaaba with gold Kiswah band, encircled by tilted
- *                elliptical Tawaf orbit rings and 3 glowing light orbs in continuous motion.
- *  3. Edition 2: Haramain Crest — Twin Ottoman minarets flanking the central dome, cradled by a majestic
- *                golden crescent moon with pulsing radiance and twinkling celestial stars.
- *  4. Edition 3: Mamluk Star — 16-point interlocking Mamluk geometric lattice framing a central Kaaba
- *                and sacred sanctuary arch with slow counter-rotating outer ring and breathing center niche.
- *  5. Edition 4: Siraj Star — Luminous 8-point Rub el Hizb geometric rosette framing a radiant central
- *                Siraj star and lamp core with opposing dual rotations and rhythmic pulse.
+ * Single-source layered icon & motion identity system:
+ *  - Edition 0: Royal Mihrab (Deep Emerald-Teal + Pointed Sanctuary Arch & Siraj Crescent)
+ *  - Edition 1: Kaaba Orbit (Onyx-Indigo + Isometric Kaaba & Tawaf Orbit)
+ *  - Edition 2: Haramain Crest (Midnight-Blue + Twin Minarets, Dome & Cradling Crescent)
+ *  - Edition 3: Mamluk Star (Indigo-Black + 8-Point Khatam Lattice & Sanctuary Jewel)
+ *  - Edition 4: Siraj Star (Deep-Teal + Rub-el-Hizb Rosette & Fanous Lamp)
  *
- * Strict Performance Guarantees:
- *  - ZERO backdrop-filter and ZERO SVG drop-shadow (uses pure CSS @keyframes transform/opacity)
- *  - Adapts to all 8 Royal Themes via CSS root tokens: var(--accent-primary), var(--accent-secondary)
- *  - Fully synchronized with Android Home Screen Launcher Icon switching via LauncherAliasPlugin
+ * Strict Guarantees:
+ *  - Zero SVG <filter> / drop-shadow and ZERO backdrop-filter (depth via baked offset path)
+ *  - Structural foreground strokes >= 6dp in 108dp canonical viewport
+ *  - Optical variants: 'launcher' (108dp), 'compact' (24-48dp core only), 'print' (512pt), 'monochrome'
+ *  - Splash 600ms motion identity (reduced-motion / Fluid OFF -> static final frame)
+ *  - Synchronized with Android LauncherAliasPlugin & themed icon preference
  */
 
 import React, { memo, useMemo, useEffect, useState, useCallback } from 'react';
 import { setNativeLauncherIcon } from '@/lib/launcher-icon';
+import {
+  buildEditionSvgString,
+  getEditionGeometry,
+  GUILLOCHE_RING_PATH,
+  type LogoEditionIndex,
+  type LogoOpticalVariant,
+} from '@/lib/logo-spec';
 
-export type NoorLogoEditionId = 0 | 1 | 2 | 3 | 4;
+export type NoorLogoEditionId = LogoEditionIndex;
 export type NoorLogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type NoorLogoVariant = 'auto' | LogoOpticalVariant;
 
 export interface LogoEditionMeta {
   id: NoorLogoEditionId;
@@ -42,6 +46,8 @@ export interface NoorDynamicLogoProps {
   edition?: NoorLogoEditionId;
   size?: NoorLogoSize;
   customSize?: number;
+  variant?: NoorLogoVariant;
+  splash?: boolean;
   animated?: boolean;
   showBadge?: boolean;
   className?: string;
@@ -57,7 +63,7 @@ export const NOOR_LOGO_EDITIONS: readonly LogoEditionMeta[] = [
     shortLabel: 'Royal\nMihrab',
     cardTitle: 'Royal Mihrab',
     fullTitle: 'Royal Mihrab & Sacred Sanctuary (Flagship)',
-    subtitle: 'Golden Pointed Dome, Sanctuary Arch & Siraj Lamp Emblem',
+    subtitle: 'Deep Emerald-Teal Jewel, Bold Pointed Arch & Siraj Crescent',
     arabicName: 'المحراب الملكي وصرح السراج الشريف',
     aliasKey: 'royal-mihrab',
   },
@@ -68,7 +74,7 @@ export const NOOR_LOGO_EDITIONS: readonly LogoEditionMeta[] = [
     shortLabel: 'Kaaba\nOrbit',
     cardTitle: 'Kaaba Orbit',
     fullTitle: 'Kaaba Orbit & Celestial Tawaf',
-    subtitle: 'Minimal Isometric Kaaba, Golden Kiswah & 3 Tawaf Light Orbs',
+    subtitle: 'Onyx-Indigo Jewel, Isometric Kaaba & Sweeping Tawaf Orbit',
     arabicName: 'طواف الكعبة الشريفة المداري',
     aliasKey: 'kaaba-orbit',
   },
@@ -79,7 +85,7 @@ export const NOOR_LOGO_EDITIONS: readonly LogoEditionMeta[] = [
     shortLabel: 'Haramain\nCrest',
     cardTitle: 'Haramain Crest',
     fullTitle: 'Haramain Crest & Twin Minarets',
-    subtitle: 'Illuminated Dome, Majestic Golden Crescent & Twin Ottoman Minarets',
+    subtitle: 'Midnight-Blue Jewel, Illuminated Dome & Twin Minarets',
     arabicName: 'صرح الحرمين الشريفين والمآذن العالية',
     aliasKey: 'haramain-crest',
   },
@@ -90,7 +96,7 @@ export const NOOR_LOGO_EDITIONS: readonly LogoEditionMeta[] = [
     shortLabel: 'Mamluk\nStar',
     cardTitle: 'Mamluk Star',
     fullTitle: 'Mamluk Royal Starburst & Kaaba Sanctuary',
-    subtitle: '16-Point Interlocking Lattice, Kaaba Center & Qibla Sanctuary',
+    subtitle: 'Indigo-Black Jewel, 8-Point Khatam Lattice & Sanctuary Diamond',
     arabicName: 'النجمة المملوكية ومحراب القبلة',
     aliasKey: 'mamluk-star',
   },
@@ -101,7 +107,7 @@ export const NOOR_LOGO_EDITIONS: readonly LogoEditionMeta[] = [
     shortLabel: 'Siraj\nStar',
     cardTitle: 'Siraj Star',
     fullTitle: 'Siraj Star Emblem & Rub el Hizb',
-    subtitle: 'Luminous 8-Point Geometric Rosette & Radiating Lamp Core',
+    subtitle: 'Deep-Teal Jewel, Rub el Hizb Frame & Radiant Fanous Lamp',
     arabicName: 'نجمة السراج والمصباح المنير',
     aliasKey: 'siraj-star',
   },
@@ -111,6 +117,7 @@ export const SELECTED_LOGO_KEY = 'siraj_selected_logo_edition';
 const LEGACY_SELECTED_LOGO_KEY = 'noor_selected_logo_edition';
 const STORAGE_LAUNCH_KEY = 'siraj_logo_launch_edition_v1';
 const STORAGE_MANUAL_KEY = 'siraj_logo_manual_edition';
+export const FOLLOW_THEMED_ICONS_KEY = 'siraj_follow_themed_icons';
 export const LOGO_EDITION_CHANGE_EVENT = 'siraj-logo-edition-change';
 export const LOGO_EDITION_CHANGED_EVENT = 'siraj-logo-edition-changed';
 
@@ -141,6 +148,15 @@ export function getActiveLogoEdition(): NoorLogoEditionId {
   return getSelectedLogoEdition();
 }
 
+export function getFollowThemedIcons(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(FOLLOW_THEMED_ICONS_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function setSelectedLogoEdition(edition: NoorLogoEditionId): void {
   if (typeof window === 'undefined') return;
   try {
@@ -155,9 +171,8 @@ export function setSelectedLogoEdition(edition: NoorLogoEditionId): void {
     window.dispatchEvent(new CustomEvent('noor-logo-edition-change', { detail: { edition: safeId } }));
     window.dispatchEvent(new CustomEvent('noor-logo-edition-changed', { detail: safeId }));
 
-    // Trigger Native Android Launcher Icon Switch
     const aliasKey = NOOR_LOGO_EDITIONS[safeId]?.aliasKey || 'royal-mihrab';
-    setNativeLauncherIcon(safeId, aliasKey);
+    void setNativeLauncherIcon(safeId, aliasKey, getFollowThemedIcons());
   } catch (e) {
     console.warn('Failed to persist logo edition:', e);
   }
@@ -171,598 +186,130 @@ export function cycleLogoEdition(): NoorLogoEditionId {
 }
 
 const SIZE_MAP: Record<NoorLogoSize, number> = {
-  xs: 28,
+  xs: 24,
   sm: 36,
   md: 48,
   lg: 72,
-  xl: 104,
+  xl: 108,
 };
 
-/**
- * Returns a self-contained SVG string for offscreen HTML5 canvas rendering / image generators.
- */
-export function getLogoEditionStaticSvgString(edition: NoorLogoEditionId = 0, size = 200): string {
-  const safeId = (Math.max(0, Math.min(4, Math.floor(edition))) || 0) as NoorLogoEditionId;
-  const pfx = `siraj-static-logo-${safeId}`;
-
-  const defs = `<defs>` +
-    `<linearGradient id="${pfx}-gold-primary" x1="0%" y1="0%" x2="100%" y2="100%">` +
-      `<stop offset="0%" stop-color="#FFFDF0"/>` +
-      `<stop offset="25%" stop-color="#FDE08A"/>` +
-      `<stop offset="60%" stop-color="#D4AF37"/>` +
-      `<stop offset="100%" stop-color="#8C6614"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="${pfx}-gold-radiant" x1="0%" y1="100%" x2="100%" y2="0%">` +
-      `<stop offset="0%" stop-color="#8C6614"/>` +
-      `<stop offset="40%" stop-color="#F5D061"/>` +
-      `<stop offset="80%" stop-color="#FFF8D6"/>` +
-      `<stop offset="100%" stop-color="#D4AF37"/>` +
-    `</linearGradient>` +
-    `<radialGradient id="${pfx}-aura" cx="50%" cy="50%" r="50%">` +
-      `<stop offset="0%" stop-color="#FDE08A" stop-opacity="0.75"/>` +
-      `<stop offset="50%" stop-color="#D4AF37" stop-opacity="0.3"/>` +
-      `<stop offset="100%" stop-color="#0B132B" stop-opacity="0"/>` +
-    `</radialGradient>` +
-    `<linearGradient id="${pfx}-glass" x1="0%" y1="0%" x2="0%" y2="100%">` +
-      `<stop offset="0%" stop-color="#D4AF37" stop-opacity="0.2"/>` +
-      `<stop offset="100%" stop-color="#050B18" stop-opacity="0.88"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="${pfx}-kaaba-top" x1="0%" y1="0%" x2="100%" y2="100%">` +
-      `<stop offset="0%" stop-color="#2D3748"/>` +
-      `<stop offset="100%" stop-color="#1A202C"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="${pfx}-kaaba-left" x1="0%" y1="0%" x2="0%" y2="100%">` +
-      `<stop offset="0%" stop-color="#1A202C"/>` +
-      `<stop offset="100%" stop-color="#0B0F19"/>` +
-    `</linearGradient>` +
-    `<linearGradient id="${pfx}-kaaba-right" x1="0%" y1="0%" x2="0%" y2="100%">` +
-      `<stop offset="0%" stop-color="#111827"/>` +
-      `<stop offset="100%" stop-color="#030712"/>` +
-    `</linearGradient>` +
-  `</defs>`;
-
-  let body = '';
-  switch (safeId) {
-    case 0: // Edition 0: Royal Mihrab (Flagship)
-      body = `<g>` +
-        `<circle cx="100" cy="100" r="92" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="2.5 4" fill="none" opacity="0.6"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="10" stroke="url(#${pfx}-gold-primary)" stroke-width="1.6" fill="none" opacity="0.85"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="10" transform="rotate(45 100 100)" stroke="url(#${pfx}-gold-primary)" stroke-width="1.6" fill="none" opacity="0.85"/>` +
-        `<circle cx="100" cy="100" r="66" fill="url(#${pfx}-aura)" opacity="0.45"/>` +
-        `<path d="M 100 162 C 84 158 54 152 44 136 C 36 122 46 102 64 98 C 76 96 88 108 96 126 Z" fill="url(#${pfx}-gold-primary)" stroke="#FFFDF0" stroke-width="1"/>` +
-        `<path d="M 100 162 C 116 158 146 152 156 136 C 164 122 154 102 136 98 C 124 96 112 108 104 126 Z" fill="url(#${pfx}-gold-primary)" stroke="#FFFDF0" stroke-width="1"/>` +
-        `<polygon points="90,162 110,162 105,176 95,176" fill="url(#${pfx}-gold-radiant)" stroke="#FFFDF0" stroke-width="0.8"/>` +
-        `<path d="M 76 144 L 76 102 C 76 80 88 64 100 52 C 112 64 124 80 124 102 L 124 144 Z" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="2.2"/>` +
-        `<path d="M 72 102 C 72 74 86 52 100 40 C 114 52 128 74 128 102 Z" fill="url(#${pfx}-gold-primary)" stroke="#FFFDF0" stroke-width="1.4"/>` +
-        `<line x1="100" y1="40" x2="100" y2="102" stroke="url(#${pfx}-glass)" stroke-width="1.2"/>` +
-        `<path d="M 98 24 C 95 24 92 26.5 92 30 C 92 33.5 95 36 98.5 36 C 96.5 35 95.5 33 95.5 30 C 95.5 27 97 25 99 24.2 Z" fill="#FFFDF0" stroke="url(#${pfx}-gold-primary)" stroke-width="0.8"/>` +
-        `<polygon points="104,27 105.2,29.5 108,29.8 106,31.7 106.5,34.5 104,33.1 101.5,34.5 102,31.7 100,29.8 102.8,29.5" fill="#FFFDF0"/>` +
-        `<line x1="100" y1="36" x2="100" y2="40" stroke="url(#${pfx}-gold-primary)" stroke-width="2" stroke-linecap="round"/>` +
-        /* Center Siraj Lamp & Radiant Crescent (Zero 'ن' glyph) */
-        `<path d="M 95 110 C 88 110 82 116 82 124 C 82 132 88 138 96 138 C 101 138 105 135 107 131 C 101 133 94 130 91 123 C 88 116 92 112 95 110 Z" fill="#FFFDF0"/>` +
-        `<circle cx="106" cy="118" r="3.2" fill="url(#${pfx}-gold-radiant)"/>` +
-        `<polygon points="106,112 107.2,114.5 110,114.8 108,116.7 108.5,119.5 106,118.1 103.5,119.5 104,116.7 102,114.8 104.8,114.5" fill="#FFFDF0"/>` +
-      `</g>`;
-      break;
-
-    case 1: // Edition 1: Kaaba Orbit
-      body = `<g>` +
-        `<circle cx="100" cy="100" r="92" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>` +
-        `<circle cx="100" cy="100" r="75" fill="url(#${pfx}-aura)" opacity="0.65"/>` +
-        `<g transform="rotate(-15 100 110)">` +
-          `<ellipse cx="100" cy="110" rx="82" ry="34" fill="none" stroke="url(#${pfx}-gold-primary)" stroke-width="2" stroke-dasharray="6 4" opacity="0.85"/>` +
-          `<ellipse cx="100" cy="110" rx="66" ry="28" fill="none" stroke="url(#${pfx}-gold-radiant)" stroke-width="1" stroke-dasharray="2 3" opacity="0.5"/>` +
-        `</g>` +
-        `<g>` +
-          `<polygon points="100,68 130,83 100,98 70,83" fill="url(#${pfx}-kaaba-top)" stroke="url(#${pfx}-gold-primary)" stroke-width="1"/>` +
-          `<polygon points="70,83 100,98 100,138 70,123" fill="url(#${pfx}-kaaba-left)" stroke="url(#${pfx}-gold-primary)" stroke-width="1"/>` +
-          `<polygon points="100,98 130,83 130,123 100,138" fill="url(#${pfx}-kaaba-right)" stroke="url(#${pfx}-gold-primary)" stroke-width="1"/>` +
-          `<polygon points="70,91 100,106 100,111 70,96" fill="url(#${pfx}-gold-primary)"/>` +
-          `<polygon points="100,106 130,91 130,96 100,111" fill="url(#${pfx}-gold-primary)"/>` +
-          `<polygon points="112,104 122,99 122,119 112,124" fill="url(#${pfx}-gold-radiant)" stroke="url(#${pfx}-gold-primary)" stroke-width="0.8"/>` +
-        `</g>` +
-        `<circle cx="34" cy="120" r="5" fill="url(#${pfx}-gold-primary)"/><circle cx="34" cy="120" r="2" fill="#FFFDF0"/>` +
-        `<circle cx="166" cy="96" r="4.5" fill="url(#${pfx}-gold-primary)"/><circle cx="166" cy="96" r="1.8" fill="#FFFDF0"/>` +
-        `<circle cx="118" cy="144" r="4" fill="url(#${pfx}-gold-primary)"/><circle cx="118" cy="144" r="1.5" fill="#FFFDF0"/>` +
-      `</g>`;
-      break;
-
-    case 2: // Edition 2: Haramain Crest
-      body = `<g>` +
-        `<circle cx="100" cy="100" r="92" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>` +
-        `<circle cx="100" cy="96" r="70" fill="url(#${pfx}-aura)" opacity="0.6"/>` +
-        /* Twin Ottoman Minarets */
-        `<polygon points="46,160 52,160 51,78 47,78" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="1.4"/>` +
-        `<polygon points="45,78 53,78 49,60" fill="url(#${pfx}-gold-primary)"/>` +
-        `<polygon points="148,160 154,160 153,78 149,78" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="1.4"/>` +
-        `<polygon points="147,78 155,78 151,60" fill="url(#${pfx}-gold-primary)"/>` +
-        /* Central Grand Dome */
-        `<path d="M 66 160 L 66 122 C 66 88 100 68 100 68 C 100 68 134 88 134 122 L 134 160 Z" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="2.2"/>` +
-        `<path d="M 76 122 C 76 96 100 80 100 80 C 100 80 124 96 124 122 Z" fill="url(#${pfx}-gold-radiant)" opacity="0.8"/>` +
-        `<line x1="100" y1="68" x2="100" y2="52" stroke="url(#${pfx}-gold-primary)" stroke-width="2"/>` +
-        `<circle cx="100" cy="48" r="3" fill="#FFFDF0"/>` +
-        /* Majestic Cradling Crescent */
-        `<path d="M 44 148 C 44 182 156 182 156 148 C 146 172 54 172 44 148 Z" fill="url(#${pfx}-gold-primary)"/>` +
-        `<polygon points="100,166 102,170 106,170.5 103,173 104,177 100,175 96,177 97,173 94,170.5 98,170" fill="#FFFDF0"/>` +
-      `</g>`;
-      break;
-
-    case 3: // Edition 3: Mamluk Star
-      body = `<g>` +
-        `<circle cx="100" cy="100" r="92" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.4" fill="none" opacity="0.65"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="8" stroke="url(#${pfx}-gold-primary)" stroke-width="1.6" fill="none" opacity="0.8"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(45 100 100)" stroke="url(#${pfx}-gold-primary)" stroke-width="1.6" fill="none" opacity="0.8"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(22.5 100 100)" stroke="url(#${pfx}-gold-radiant)" stroke-width="1" fill="none" opacity="0.6"/>` +
-        `<rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(67.5 100 100)" stroke="url(#${pfx}-gold-radiant)" stroke-width="1" fill="none" opacity="0.6"/>` +
-        `<circle cx="100" cy="100" r="62" fill="url(#${pfx}-aura)" opacity="0.55"/>` +
-        `<path d="M 64 146 L 64 104 C 64 78 100 58 100 58 C 100 58 136 78 136 104 L 136 146 Z" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="2"/>` +
-        `<polygon points="100,76 122,87 100,98 78,87" fill="url(#${pfx}-kaaba-top)" stroke="url(#${pfx}-gold-primary)" stroke-width="0.8"/>` +
-        `<polygon points="78,87 100,98 100,128 78,117" fill="url(#${pfx}-kaaba-left)" stroke="url(#${pfx}-gold-primary)" stroke-width="0.8"/>` +
-        `<polygon points="100,98 122,87 122,117 100,128" fill="url(#${pfx}-kaaba-right)" stroke="url(#${pfx}-gold-primary)" stroke-width="0.8"/>` +
-        `<polygon points="78,93 100,104 100,108 78,97" fill="url(#${pfx}-gold-primary)"/>` +
-        `<polygon points="100,104 122,93 122,97 100,108" fill="url(#${pfx}-gold-primary)"/>` +
-      `</g>`;
-      break;
-
-    case 4: // Edition 4: Siraj Star
-      body = `<g>` +
-        `<circle cx="100" cy="100" r="92" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="3 4" fill="none" opacity="0.5"/>` +
-        `<circle cx="100" cy="100" r="75" fill="url(#${pfx}-aura)" opacity="0.6"/>` +
-        `<rect x="42" y="42" width="116" height="116" rx="8" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="2"/>` +
-        `<rect x="42" y="42" width="116" height="116" rx="8" transform="rotate(45 100 100)" fill="url(#${pfx}-glass)" stroke="url(#${pfx}-gold-primary)" stroke-width="2"/>` +
-        `<rect x="54" y="54" width="92" height="92" rx="4" fill="none" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>` +
-        `<rect x="54" y="54" width="92" height="92" rx="4" transform="rotate(45 100 100)" fill="none" stroke="url(#${pfx}-gold-radiant)" stroke-width="1.2" stroke-dasharray="3 3" opacity="0.8"/>` +
-        `<circle cx="100" cy="100" r="26" fill="url(#${pfx}-gold-radiant)" opacity="0.25"/>` +
-        `<polygon points="86,94 114,94 108,118 92,118" fill="url(#${pfx}-gold-radiant)" stroke="url(#${pfx}-gold-primary)" stroke-width="1.2"/>` +
-        `<path d="M 100 98 C 96 104 96 108 100 112 C 104 108 104 104 100 98 Z" fill="#FFFDF0"/>` +
-      `</g>`;
-      break;
-  }
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="${size}" height="${size}" fill="none">` +
-    defs +
-    body +
-  `</svg>`;
+function resolveOpticalVariant(variant: NoorLogoVariant, dimension: number): LogoOpticalVariant {
+  if (variant !== 'auto') return variant;
+  if (dimension <= 48) return 'compact';
+  if (dimension >= 256) return 'print';
+  return 'launcher';
 }
 
-// ─── SVG GRADIENT DEFS ───
+/**
+ * Returns a self-contained SVG string for offscreen HTML5 canvas rendering / PDF export / print.
+ */
+export function getLogoEditionStaticSvgString(
+  edition: NoorLogoEditionId = 0,
+  size = 200,
+  variant?: LogoOpticalVariant
+): string {
+  const safeId = (Math.max(0, Math.min(4, Math.floor(edition))) || 0) as NoorLogoEditionId;
+  const resolvedVariant: LogoOpticalVariant =
+    variant ?? (size <= 48 ? 'compact' : size >= 256 ? 'print' : 'launcher');
+  return buildEditionSvgString(safeId, { size, variant: resolvedVariant });
+}
 
-const SvgDefs: React.FC<{ prefix: string }> = ({ prefix }) => (
-  <defs>
-    <linearGradient id={`${prefix}-gold-primary`} x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="var(--accent-secondary, #FFFDF0)" />
-      <stop offset="25%" stopColor="#FDE08A" />
-      <stop offset="60%" stopColor="var(--accent-primary, #D4AF37)" />
-      <stop offset="100%" stopColor="#8C6614" />
-    </linearGradient>
+// ─── SPLASH 600ms MOTION IDENTITY CLASS MAPPING ───
 
-    <linearGradient id={`${prefix}-gold-radiant`} x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stopColor="#8C6614" />
-      <stop offset="40%" stopColor="#F5D061" />
-      <stop offset="80%" stopColor="#FFF8D6" />
-      <stop offset="100%" stopColor="var(--accent-primary, #D4AF37)" />
-    </linearGradient>
+function getSplashRoleStyle(
+  edition: NoorLogoEditionId,
+  role: string,
+  shouldSplashAnimate: boolean
+): React.CSSProperties | undefined {
+  if (!shouldSplashAnimate) return undefined;
 
-    <radialGradient id={`${prefix}-aura`} cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stopColor="var(--accent-secondary, #FDE08A)" stopOpacity="0.75" />
-      <stop offset="50%" stopColor="var(--accent-primary, #D4AF37)" stopOpacity="0.3" />
-      <stop offset="100%" stopColor="var(--surface, #0B132B)" stopOpacity="0" />
-    </radialGradient>
+  if (edition === 0) {
+    if (role === 'arch') {
+      return {
+        strokeDasharray: '180',
+        strokeDashoffset: '0',
+        animation: 'sirajSplashArchDraw 440ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      };
+    }
+    if (role === 'crescent' || role === 'flame' || role === 'gem') {
+      return {
+        animation: 'sirajSplashCrescentFade 380ms ease-out 220ms both',
+      };
+    }
+  }
 
-    <linearGradient id={`${prefix}-glass`} x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="var(--accent-primary, #D4AF37)" stopOpacity="0.22" />
-      <stop offset="100%" stopColor="var(--surface, #050B18)" stopOpacity="0.9" />
-    </linearGradient>
+  if (edition === 1) {
+    if (role === 'kaaba') {
+      return {
+        transformOrigin: '54px 51px',
+        animation: 'sirajSplashKaabaPop 340ms cubic-bezier(0.34, 1.56, 0.64, 1) both',
+      };
+    }
+    if (role === 'orbit' || role === 'gem') {
+      return {
+        strokeDasharray: '140',
+        strokeDashoffset: '0',
+        animation: 'sirajSplashOrbitDraw 460ms cubic-bezier(0.22, 1, 0.36, 1) 140ms both',
+      };
+    }
+  }
 
-    <linearGradient id={`${prefix}-kaaba-top`} x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stopColor="#2D3748" />
-      <stop offset="100%" stopColor="#1A202C" />
-    </linearGradient>
-    <linearGradient id={`${prefix}-kaaba-left`} x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="#1A202C" />
-      <stop offset="100%" stopColor="#0B0F19" />
-    </linearGradient>
-    <linearGradient id={`${prefix}-kaaba-right`} x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stopColor="#111827" />
-      <stop offset="100%" stopColor="#030712" />
-    </linearGradient>
-  </defs>
-);
+  if (edition === 2) {
+    if (role === 'minaret') {
+      return {
+        transformOrigin: '54px 63px',
+        animation: 'sirajSplashMinaretsRise 400ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      };
+    }
+    if (role === 'dome' || role === 'dome-glow' || role === 'crescent' || role === 'gem') {
+      return {
+        transformOrigin: '54px 54px',
+        animation: 'sirajSplashDomeGlow 420ms ease-out 180ms both',
+      };
+    }
+  }
 
-// ─── EDITION 0: ROYAL MIHRAB (FLAGSHIP DEFAULT) ───
+  if (edition === 3) {
+    if (role === 'star-a' || role === 'star-b') {
+      return {
+        transformOrigin: '54px 54px',
+        animation: 'sirajSplashStarRotate 600ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      };
+    }
+    if (role === 'jewel' || role === 'gem') {
+      return {
+        transformOrigin: '54px 54px',
+        animation: 'sirajSplashCrescentFade 360ms ease-out 240ms both',
+      };
+    }
+  }
 
-const Edition0Vector: React.FC<{ prefix: string; animated: boolean }> = ({ prefix, animated }) => (
-  <g>
-    {/* Outer Wireframe: Slow counter-rotating Rub el Hizb octagonal star (28s) */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajSpinSlow 28s linear infinite reverse' : undefined,
-      }}
-    >
-      <circle
-        cx="100"
-        cy="100"
-        r="92"
-        stroke={`url(#${prefix}-gold-radiant)`}
-        strokeWidth="1.2"
-        strokeDasharray="2.5 4"
-        fill="none"
-        opacity="0.6"
-      />
-      <rect
-        x="36"
-        y="36"
-        width="128"
-        height="128"
-        rx="10"
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="1.6"
-        fill="none"
-        opacity="0.85"
-      />
-      <rect
-        x="36"
-        y="36"
-        width="128"
-        height="128"
-        rx="10"
-        transform="rotate(45 100 100)"
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="1.6"
-        fill="none"
-        opacity="0.85"
-      />
-      {/* 8 Starlight Nodes with Twinkle */}
-      {[
-        [100, 8], [192, 100], [100, 192], [8, 100],
-        [165, 35], [165, 165], [35, 165], [35, 35],
-      ].map(([cx, cy], i) => (
-        <circle
-          key={i}
-          cx={cx}
-          cy={cy}
-          r="2.8"
-          fill="#FFFDF0"
-          stroke={`url(#${prefix}-gold-primary)`}
-          strokeWidth="1.2"
-          style={{
-            animation: animated ? `sirajTwinkle ${2.4 + (i % 3) * 0.5}s ease-in-out infinite` : undefined,
-          }}
-        />
-      ))}
-    </g>
+  if (edition === 4) {
+    if (role === 'star-a' || role === 'star-b') {
+      return {
+        transformOrigin: '54px 54px',
+        animation: 'sirajSplashRosetteSettle 360ms cubic-bezier(0.22, 1, 0.36, 1) both',
+      };
+    }
+    if (role === 'lamp' || role === 'flame' || role === 'gem') {
+      return {
+        transformOrigin: '54px 54px',
+        animation: 'sirajSplashLampBreathe 600ms ease-in-out both',
+      };
+    }
+  }
 
-    {/* Inner Ambient Glow Disk with Breathing Pulse */}
-    <circle
-      cx="100"
-      cy="100"
-      r="66"
-      fill={`url(#${prefix}-aura)`}
-      opacity="0.45"
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajPulseAura 4s ease-in-out infinite' : undefined,
-      }}
-    />
+  return undefined;
+}
 
-    {/* Centerpiece Sanctuary Arch & Dome with Gentle Float */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajGentleFloat 4s ease-in-out infinite' : undefined,
-      }}
-    >
-      {/* Symmetrical Blooming Golden Base Rehal Leaves */}
-      <path
-        d="M 100 162 C 84 158 54 152 44 136 C 36 122 46 102 64 98 C 76 96 88 108 96 126 Z"
-        fill={`url(#${prefix}-gold-primary)`}
-        stroke="#FFFDF0"
-        strokeWidth="1"
-      />
-      <path
-        d="M 96 156 C 80 150 56 142 50 130 C 46 120 54 108 66 106 C 76 104 86 114 94 128 Z"
-        fill={`url(#${prefix}-glass)`}
-        opacity="0.85"
-      />
-      <path
-        d="M 100 162 C 116 158 146 152 156 136 C 164 122 154 102 136 98 C 124 96 112 108 104 126 Z"
-        fill={`url(#${prefix}-gold-primary)`}
-        stroke="#FFFDF0"
-        strokeWidth="1"
-      />
-      <path
-        d="M 104 156 C 120 150 144 142 150 130 C 154 120 146 108 134 106 C 124 104 114 114 106 128 Z"
-        fill={`url(#${prefix}-glass)`}
-        opacity="0.85"
-      />
-      <polygon points="90,162 110,162 105,176 95,176" fill={`url(#${prefix}-gold-radiant)`} stroke="#FFFDF0" strokeWidth="0.8" />
-
-      {/* Royal Mihrab Arch */}
-      <path
-        d="M 76 144 L 76 102 C 76 80 88 64 100 52 C 112 64 124 80 124 102 L 124 144 Z"
-        fill={`url(#${prefix}-glass)`}
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="2.2"
-      />
-      <path
-        d="M 82 142 L 82 104 C 82 92 88 84 94 76 C 96 80 100 82 100 82 C 100 82 104 80 106 76 C 112 84 118 92 118 104 L 118 142 Z"
-        fill="none"
-        stroke={`url(#${prefix}-gold-radiant)`}
-        strokeWidth="1.2"
-        strokeDasharray="1.5 2"
-        opacity="0.9"
-      />
-
-      {/* Pointed Dome Roof */}
-      <path
-        d="M 72 102 C 72 74 86 52 100 40 C 114 52 128 74 128 102 Z"
-        fill={`url(#${prefix}-gold-primary)`}
-        stroke="#FFFDF0"
-        strokeWidth="1.4"
-      />
-      <line x1="100" y1="40" x2="100" y2="102" stroke={`url(#${prefix}-glass)`} strokeWidth="1.2" />
-
-      {/* Crown Apex Finial */}
-      <path
-        d="M 98 24 C 95 24 92 26.5 92 30 C 92 33.5 95 36 98.5 36 C 96.5 35 95.5 33 95.5 30 C 95.5 27 97 25 99 24.2 Z"
-        fill="#FFFDF0"
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="0.8"
-      />
-      <polygon points="104,27 105.2,29.5 108,29.8 106,31.7 106.5,34.5 104,33.1 101.5,34.5 102,31.7 100,29.8 102.8,29.5" fill="#FFFDF0" />
-      <line x1="100" y1="36" x2="100" y2="40" stroke={`url(#${prefix}-gold-primary)`} strokeWidth="2" strokeLinecap="round" />
-
-      {/* Central Niche: Radiant Siraj Crescent & Lamp Emblem (ZERO old 'ن' branding!) */}
-      <g
-        style={{
-          transformOrigin: '100px 124px',
-          animation: animated ? 'sirajPulseCrescent 3.6s ease-in-out infinite' : undefined,
-        }}
-      >
-        {/* Radiant Crescent Vessel */}
-        <path
-          d="M 94 112 C 86 112 80 118 80 126 C 80 134 87 140 96 140 C 102 140 107 136 109 131 C 102 133 94 130 91 123 C 88 116 92 113 94 112 Z"
-          fill="#FFFDF0"
-        />
-        {/* Golden Siraj Star Lamp */}
-        <circle cx="106" cy="118" r="3.6" fill={`url(#${prefix}-gold-radiant)`} />
-        <polygon
-          points="106,112 107.5,115 110.5,115.3 108.2,117.3 108.8,120.3 106,118.8 103.2,120.3 103.8,117.3 101.5,115.3 104.5,115"
-          fill="#FFFDF0"
-        />
-        {/* Subtle Lamp Ray */}
-        <line x1="106" y1="122" x2="106" y2="128" stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.2" strokeLinecap="round" />
-      </g>
-    </g>
-  </g>
-);
-
-// ─── EDITION 1: KAABA ORBIT ───
-
-const Edition1Vector: React.FC<{ prefix: string; animated: boolean }> = ({ prefix, animated }) => (
-  <g>
-    <circle cx="100" cy="100" r="92" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.2" strokeDasharray="3 4" fill="none" opacity="0.5" />
-    <circle
-      cx="100"
-      cy="100"
-      r="75"
-      fill={`url(#${prefix}-aura)`}
-      opacity="0.65"
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajPulseAura 4s ease-in-out infinite' : undefined,
-      }}
-    />
-
-    {/* Tilted Luminous Tawaf Orbit Ring */}
-    <g transform="rotate(-15 100 110)">
-      <ellipse
-        cx="100"
-        cy="110"
-        rx="82"
-        ry="34"
-        fill="none"
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="2"
-        strokeDasharray="6 4"
-        opacity="0.85"
-        style={{
-          animation: animated ? 'sirajShimmer 3s ease-in-out infinite' : undefined,
-        }}
-      />
-      <ellipse cx="100" cy="110" rx="66" ry="28" fill="none" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1" strokeDasharray="2 3" opacity="0.5" />
-    </g>
-
-    {/* Isometric Kaaba Core */}
-    <g>
-      <polygon points="100,68 130,83 100,98 70,83" fill={`url(#${prefix}-kaaba-top)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1" />
-      <polygon points="70,83 100,98 100,138 70,123" fill={`url(#${prefix}-kaaba-left)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1" />
-      <polygon points="100,98 130,83 130,123 100,138" fill={`url(#${prefix}-kaaba-right)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1" />
-      <polygon points="70,91 100,106 100,111 70,96" fill={`url(#${prefix}-gold-primary)`} />
-      <polygon points="100,106 130,91 130,96 100,111" fill={`url(#${prefix}-gold-primary)`} />
-      <polygon points="112,104 122,99 122,119 112,124" fill={`url(#${prefix}-gold-radiant)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="0.8" />
-    </g>
-
-    {/* 3 Luminous Tawaf Orbs in Continuous Orbital Rotation (10s) */}
-    <g
-      style={{
-        transformOrigin: '100px 110px',
-        animation: animated ? 'sirajSpinSlow 10s linear infinite' : undefined,
-      }}
-    >
-      <circle cx="34" cy="110" r="4.5" fill={`url(#${prefix}-gold-primary)`} />
-      <circle cx="34" cy="110" r="1.8" fill="#FFFDF0" />
-
-      <circle cx="166" cy="110" r="4.5" fill={`url(#${prefix}-gold-primary)`} />
-      <circle cx="166" cy="110" r="1.8" fill="#FFFDF0" />
-
-      <circle cx="100" cy="144" r="4" fill={`url(#${prefix}-gold-primary)`} />
-      <circle cx="100" cy="144" r="1.5" fill="#FFFDF0" />
-    </g>
-  </g>
-);
-
-// ─── EDITION 2: HARAMAIN CREST ───
-
-const Edition2Vector: React.FC<{ prefix: string; animated: boolean }> = ({ prefix, animated }) => (
-  <g>
-    <circle cx="100" cy="100" r="92" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.2" strokeDasharray="3 4" fill="none" opacity="0.5" />
-
-    {/* Vertical Halo Breathe */}
-    <circle
-      cx="100"
-      cy="96"
-      r="70"
-      fill={`url(#${prefix}-aura)`}
-      opacity="0.6"
-      style={{
-        transformOrigin: '100px 96px',
-        animation: animated ? 'sirajVerticalBreathe 4s ease-in-out infinite' : undefined,
-      }}
-    />
-
-    {/* Twin Ottoman Minarets with Twinkling Stars */}
-    <g>
-      <polygon points="46,160 52,160 51,78 47,78" fill={`url(#${prefix}-glass)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.4" />
-      <polygon points="45,78 53,78 49,60" fill={`url(#${prefix}-gold-primary)`} />
-      <circle
-        cx="49"
-        cy="56"
-        r="2.5"
-        fill="#FFFDF0"
-        style={{
-          animation: animated ? 'sirajTwinkle 2.5s ease-in-out infinite' : undefined,
-        }}
-      />
-
-      <polygon points="148,160 154,160 153,78 149,78" fill={`url(#${prefix}-glass)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.4" />
-      <polygon points="147,78 155,78 151,60" fill={`url(#${prefix}-gold-primary)`} />
-      <circle
-        cx="151"
-        cy="56"
-        r="2.5"
-        fill="#FFFDF0"
-        style={{
-          animation: animated ? 'sirajTwinkle 2.8s ease-in-out infinite' : undefined,
-        }}
-      />
-    </g>
-
-    {/* Central Grand Dome */}
-    <path
-      d="M 66 160 L 66 122 C 66 88 100 68 100 68 C 100 68 134 88 134 122 L 134 160 Z"
-      fill={`url(#${prefix}-glass)`}
-      stroke={`url(#${prefix}-gold-primary)`}
-      strokeWidth="2.2"
-    />
-    <path d="M 76 122 C 76 96 100 80 100 80 C 100 80 124 96 124 122 Z" fill={`url(#${prefix}-gold-radiant)`} opacity="0.8" />
-    <line x1="100" y1="68" x2="100" y2="52" stroke={`url(#${prefix}-gold-primary)`} strokeWidth="2" />
-    <circle cx="100" cy="48" r="3" fill="#FFFDF0" />
-
-    {/* Majestic Cradling Crescent with Pulsing Radiance (4.5s) */}
-    <g
-      style={{
-        transformOrigin: '100px 158px',
-        animation: animated ? 'sirajPulseCrescent 4.5s ease-in-out infinite' : undefined,
-      }}
-    >
-      <path d="M 44 148 C 44 182 156 182 156 148 C 146 172 54 172 44 148 Z" fill={`url(#${prefix}-gold-primary)`} />
-      <polygon points="100,166 102,170 106,170.5 103,173 104,177 100,175 96,177 97,173 94,170.5 98,170" fill="#FFFDF0" />
-    </g>
-  </g>
-);
-
-// ─── EDITION 3: MAMLUK STAR ───
-
-const Edition3Vector: React.FC<{ prefix: string; animated: boolean }> = ({ prefix, animated }) => (
-  <g>
-    {/* 16-Point Interlocking Mamluk Starburst Frame: Counter-rotating (32s) */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajSpinSlow 32s linear infinite reverse' : undefined,
-      }}
-    >
-      <circle cx="100" cy="100" r="92" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.4" fill="none" opacity="0.65" />
-      <rect x="36" y="36" width="128" height="128" rx="8" stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.6" fill="none" opacity="0.8" />
-      <rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(45 100 100)" stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.6" fill="none" opacity="0.8" />
-      <rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(22.5 100 100)" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1" fill="none" opacity="0.6" />
-      <rect x="36" y="36" width="128" height="128" rx="8" transform="rotate(67.5 100 100)" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1" fill="none" opacity="0.6" />
-    </g>
-
-    {/* Centerpiece: Holy Kaaba Sanctuary & Rhythmic Breathing Pulse */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajPulseAura 3.2s ease-in-out infinite' : undefined,
-      }}
-    >
-      <circle cx="100" cy="100" r="62" fill={`url(#${prefix}-aura)`} opacity="0.55" />
-      <path
-        d="M 64 146 L 64 104 C 64 78 100 58 100 58 C 100 58 136 78 136 104 L 136 146 Z"
-        fill={`url(#${prefix}-glass)`}
-        stroke={`url(#${prefix}-gold-primary)`}
-        strokeWidth="2"
-      />
-      <polygon points="100,76 122,87 100,98 78,87" fill={`url(#${prefix}-kaaba-top)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="0.8" />
-      <polygon points="78,87 100,98 100,128 78,117" fill={`url(#${prefix}-kaaba-left)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="0.8" />
-      <polygon points="100,98 122,87 122,117 100,128" fill={`url(#${prefix}-kaaba-right)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="0.8" />
-      <polygon points="78,93 100,104 100,108 78,97" fill={`url(#${prefix}-gold-primary)`} />
-      <polygon points="100,104 122,93 122,97 100,108" fill={`url(#${prefix}-gold-primary)`} />
-    </g>
-  </g>
-);
-
-// ─── EDITION 4: SIRAJ STAR ───
-
-const Edition4Vector: React.FC<{ prefix: string; animated: boolean }> = ({ prefix, animated }) => (
-  <g>
-    <circle cx="100" cy="100" r="92" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.2" strokeDasharray="3 4" fill="none" opacity="0.5" />
-
-    {/* Opposing Slow Rotations: Outer Star Square (24s) */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajSpinSlow 24s linear infinite' : undefined,
-      }}
-    >
-      <rect x="42" y="42" width="116" height="116" rx="8" fill={`url(#${prefix}-glass)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="2" />
-      <rect x="42" y="42" width="116" height="116" rx="8" transform="rotate(45 100 100)" fill={`url(#${prefix}-glass)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="2" />
-    </g>
-
-    {/* Opposing Inner Star Filigree (36s reverse) */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajSpinSlow 36s linear infinite reverse' : undefined,
-      }}
-    >
-      <rect x="54" y="54" width="92" height="92" rx="4" fill="none" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.2" strokeDasharray="3 3" opacity="0.8" />
-      <rect x="54" y="54" width="92" height="92" rx="4" transform="rotate(45 100 100)" fill="none" stroke={`url(#${prefix}-gold-radiant)`} strokeWidth="1.2" strokeDasharray="3 3" opacity="0.8" />
-    </g>
-
-    {/* Pulsing Central Siraj Star & Lamp Core */}
-    <g
-      style={{
-        transformOrigin: '100px 100px',
-        animation: animated ? 'sirajPulseAura 3s ease-in-out infinite' : undefined,
-      }}
-    >
-      <circle cx="100" cy="100" r="26" fill={`url(#${prefix}-gold-radiant)`} opacity="0.25" />
-      <circle cx="100" cy="100" r="18" fill={`url(#${prefix}-aura)`} opacity="0.6" />
-      <polygon points="86,94 114,94 108,118 92,118" fill={`url(#${prefix}-gold-radiant)`} stroke={`url(#${prefix}-gold-primary)`} strokeWidth="1.2" />
-      <path d="M 100 98 C 96 104 96 108 100 112 C 104 108 104 104 100 98 Z" fill="#FFFDF0" />
-    </g>
-  </g>
-);
-
-// ─── MAIN DYNAMIC LOGO COMPONENT ───
+// ─── MAIN LAYERED EMBLEM COMPONENT ───
 
 export const NoorDynamicLogo: React.FC<NoorDynamicLogoProps> = ({
   edition,
   size = 'md',
   customSize,
+  variant = 'auto',
+  splash = false,
   animated = true,
   showBadge = false,
   className = '',
@@ -798,24 +345,30 @@ export const NoorDynamicLogo: React.FC<NoorDynamicLogoProps> = ({
 
   const currentMeta = NOOR_LOGO_EDITIONS[activeEdition] || NOOR_LOGO_EDITIONS[0];
   const dimension = customSize ?? SIZE_MAP[size];
-  const prefix = `siraj-logo-${activeEdition}`;
+  const opticalVariant = resolveOpticalVariant(variant, dimension);
+  const spec = getEditionGeometry(activeEdition);
 
-  const renderedVector = useMemo(() => {
-    switch (activeEdition) {
-      case 0:
-        return <Edition0Vector prefix={prefix} animated={animated} />;
-      case 1:
-        return <Edition1Vector prefix={prefix} animated={animated} />;
-      case 2:
-        return <Edition2Vector prefix={prefix} animated={animated} />;
-      case 3:
-        return <Edition3Vector prefix={prefix} animated={animated} />;
-      case 4:
-        return <Edition4Vector prefix={prefix} animated={animated} />;
-      default:
-        return <Edition0Vector prefix={prefix} animated={animated} />;
-    }
-  }, [activeEdition, prefix, animated]);
+  const isCompact = opticalVariant === 'compact';
+  const isMonochrome = opticalVariant === 'monochrome';
+  const viewBox = isCompact ? '18 18 72 72' : '0 0 108 108';
+  const prefix = `siraj-logo-${activeEdition}-${opticalVariant}-${splash ? 'sp' : 'ui'}`;
+
+  const shouldSplashAnimate = splash && animated && !isCompact && !isMonochrome;
+  const shouldIdleAnimate = !splash && animated && !isCompact && !isMonochrome;
+
+  const resolveFill = (fill?: string): string => {
+    if (!fill) return 'none';
+    if (fill === 'gold') return `url(#${prefix}-gold)`;
+    if (fill === 'gem') return spec.palette.gemColor;
+    if (fill === 'jewel-glass') return `url(#${prefix}-glass)`;
+    if (fill === 'kaaba-top') return '#273043';
+    if (fill === 'kaaba-left') return '#151B29';
+    if (fill === 'kaaba-right') return '#0B0F18';
+    return fill;
+  };
+
+  const backStrokes = spec.primaryStrokes.filter((s) => s.layer === 'back');
+  const frontStrokes = spec.primaryStrokes.filter((s) => s.layer !== 'back');
 
   return (
     <div
@@ -824,53 +377,231 @@ export const NoorDynamicLogo: React.FC<NoorDynamicLogoProps> = ({
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
       aria-label={`Siraj Logo — ${currentMeta.name}`}
+      data-logo-edition={activeEdition}
+      data-logo-variant={opticalVariant}
     >
-      {/* 60 FPS GPU-Composited CSS Keyframes (No backdrop-filter, No drop-shadow) */}
+      {/* Pure GPU-Composited Keyframes (No backdrop-filter, No SVG drop-shadow) */}
       <style>{`
-        @keyframes sirajSpinSlow {
-          from { transform: rotate(0deg); }
-          to { transform: rotate(360deg); }
+        @keyframes sirajSplashArchDraw {
+          0% { stroke-dashoffset: 180; opacity: 0.35; }
+          100% { stroke-dashoffset: 0; opacity: 1; }
         }
-        @keyframes sirajPulseAura {
-          0%, 100% { opacity: 0.35; transform: scale(0.96); }
-          50% { opacity: 0.7; transform: scale(1.04); }
+        @keyframes sirajSplashCrescentFade {
+          0% { opacity: 0; transform: scale(0.88); }
+          100% { opacity: 1; transform: scale(1); }
         }
-        @keyframes sirajGentleFloat {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-2px); }
+        @keyframes sirajSplashKaabaPop {
+          0% { opacity: 0; transform: scale(0.72); }
+          70% { opacity: 1; transform: scale(1.05); }
+          100% { opacity: 1; transform: scale(1); }
         }
-        @keyframes sirajPulseCrescent {
-          0%, 100% { transform: scale(1); opacity: 0.9; }
-          50% { transform: scale(1.05); opacity: 1; }
+        @keyframes sirajSplashOrbitDraw {
+          0% { stroke-dashoffset: 140; opacity: 0; }
+          100% { stroke-dashoffset: 0; opacity: 1; }
         }
-        @keyframes sirajTwinkle {
-          0%, 100% { opacity: 0.4; transform: scale(0.85); }
-          50% { opacity: 1; transform: scale(1.15); }
+        @keyframes sirajSplashMinaretsRise {
+          0% { opacity: 0; transform: translateY(14px); }
+          100% { opacity: 1; transform: translateY(0); }
         }
-        @keyframes sirajVerticalBreathe {
-          0%, 100% { transform: scaleY(0.95); opacity: 0.5; }
-          50% { transform: scaleY(1.05); opacity: 0.8; }
+        @keyframes sirajSplashDomeGlow {
+          0% { opacity: 0.25; transform: scale(0.92); }
+          60% { opacity: 1; transform: scale(1.04); }
+          100% { opacity: 1; transform: scale(1); }
         }
-        @keyframes sirajShimmer {
-          0%, 100% { opacity: 0.5; }
-          50% { opacity: 0.95; }
+        @keyframes sirajSplashStarRotate {
+          0% { opacity: 0; transform: rotate(-45deg) scale(0.78); }
+          100% { opacity: 1; transform: rotate(0deg) scale(1); }
+        }
+        @keyframes sirajSplashRosetteSettle {
+          0% { opacity: 0.3; transform: scale(0.88); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes sirajSplashLampBreathe {
+          0% { opacity: 0.3; transform: scale(0.86); }
+          55% { opacity: 1; transform: scale(1.06); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes sirajIdleBreathe {
+          0%, 100% { transform: scale(1); }
+          50% { transform: scale(1.025); }
+        }
+        html.no-animations .siraj-splash-anim,
+        [data-animations="off"] .siraj-splash-anim {
+          animation: none !important;
+          stroke-dashoffset: 0 !important;
+          opacity: 1 !important;
+          transform: none !important;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .siraj-splash-anim,
+          .siraj-idle-anim {
+            animation: none !important;
+            stroke-dashoffset: 0 !important;
+            opacity: 1 !important;
+            transform: none !important;
+          }
         }
       `}</style>
 
-      {/* SVG Container */}
       <svg
         width={dimension}
         height={dimension}
-        viewBox="0 0 200 200"
+        viewBox={viewBox}
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="overflow-visible pointer-events-none"
+        className="pointer-events-none"
       >
-        <SvgDefs prefix={prefix} />
-        {renderedVector}
+        {isMonochrome ? (
+          <path
+            d={spec.monochromePath}
+            fill="currentColor"
+            fillRule="evenodd"
+            clipRule="evenodd"
+          />
+        ) : (
+          <>
+            <defs>
+              <radialGradient id={`${prefix}-bg`} cx="50%" cy="46%" r="64%">
+                <stop offset="0%" stopColor={spec.palette.bgCenter} />
+                <stop offset="55%" stopColor={spec.palette.bgMid} />
+                <stop offset="100%" stopColor={spec.palette.bgEdge} />
+              </radialGradient>
+              <linearGradient id={`${prefix}-gold`} gradientUnits="userSpaceOnUse" x1="22" y1="22" x2="86" y2="86">
+                <stop offset="0%" stopColor={splash ? `var(--accent-secondary, ${spec.palette.goldStart})` : spec.palette.goldStart} />
+                <stop offset="100%" stopColor={splash ? `var(--accent-primary, ${spec.palette.goldEnd})` : spec.palette.goldEnd} />
+              </linearGradient>
+              <linearGradient id={`${prefix}-glass`} x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stopColor={spec.palette.bgCenter} stopOpacity="0.72" />
+                <stop offset="100%" stopColor={spec.palette.bgEdge} stopOpacity="0.92" />
+              </linearGradient>
+            </defs>
+
+            {/* Layer 1: Baked Jewel Gradient + 8% Guilloche Ring (launcher / print / splash only; omitted in compact) */}
+            {!isCompact && (
+              <g data-layer="background">
+                {opticalVariant === 'print' ? (
+                  <circle
+                    cx="54"
+                    cy="54"
+                    r="52"
+                    fill={`url(#${prefix}-bg)`}
+                    stroke={`url(#${prefix}-gold)`}
+                    strokeWidth="1.6"
+                  />
+                ) : (
+                  <rect x="0" y="0" width="108" height="108" rx="24" fill={`url(#${prefix}-bg)`} />
+                )}
+                <path
+                  d={GUILLOCHE_RING_PATH}
+                  fill="none"
+                  stroke="#FFF4B8"
+                  strokeWidth="0.75"
+                  opacity={0.08}
+                />
+              </g>
+            )}
+
+            {/* Layer 2: Baked Darker Offset Depth Path behind Emblem (Zero SVG filters) */}
+            <g
+              data-layer="depth"
+              transform={`translate(${spec.depthOffset.dx} ${spec.depthOffset.dy})`}
+              opacity={spec.depthOffset.opacity}
+            >
+              {spec.backingFills.map((f, idx) => (
+                <path key={`df-${idx}`} d={f.d} fill={spec.palette.depthColor} />
+              ))}
+              {spec.primaryStrokes.map((s, idx) => (
+                <path
+                  key={`ds-${idx}`}
+                  d={s.d}
+                  stroke={spec.palette.depthColor}
+                  strokeWidth={s.strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={s.fill ? spec.palette.depthColor : 'none'}
+                  transform={s.transform}
+                />
+              ))}
+              {spec.accentFills.map((f, idx) => (
+                <path key={`da-${idx}`} d={f.d} fill={spec.palette.depthColor} />
+              ))}
+            </g>
+
+            {/* Layer 3: Redrawn >=6dp Two-Stop Gold Gradient Emblem + Gem Highlight Dot */}
+            <g
+              data-layer="foreground"
+              className={shouldIdleAnimate ? 'siraj-idle-anim' : undefined}
+              style={
+                shouldIdleAnimate
+                  ? { transformOrigin: '54px 54px', animation: 'sirajIdleBreathe 4.2s ease-in-out infinite' }
+                  : undefined
+              }
+            >
+              {backStrokes.map((s, idx) => (
+                <path
+                  key={`bs-${idx}`}
+                  d={s.d}
+                  stroke={`url(#${prefix}-gold)`}
+                  strokeWidth={s.strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={resolveFill(s.fill)}
+                  transform={s.transform}
+                  className={shouldSplashAnimate ? 'siraj-splash-anim' : undefined}
+                  style={getSplashRoleStyle(activeEdition, s.role, shouldSplashAnimate)}
+                />
+              ))}
+
+              {spec.backingFills.map((f, idx) => (
+                <path
+                  key={`bf-${idx}`}
+                  d={f.d}
+                  fill={resolveFill(f.fill)}
+                  fillOpacity={f.fillOpacity}
+                  className={shouldSplashAnimate ? 'siraj-splash-anim' : undefined}
+                  style={getSplashRoleStyle(activeEdition, f.role, shouldSplashAnimate)}
+                />
+              ))}
+
+              {frontStrokes.map((s, idx) => (
+                <path
+                  key={`fs-${idx}`}
+                  d={s.d}
+                  stroke={`url(#${prefix}-gold)`}
+                  strokeWidth={s.strokeWidth}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill={resolveFill(s.fill)}
+                  transform={s.transform}
+                  className={shouldSplashAnimate ? 'siraj-splash-anim' : undefined}
+                  style={getSplashRoleStyle(activeEdition, s.role, shouldSplashAnimate)}
+                />
+              ))}
+
+              {spec.accentFills.map((f, idx) => (
+                <path
+                  key={`af-${idx}`}
+                  d={f.d}
+                  fill={resolveFill(f.fill)}
+                  fillOpacity={f.fillOpacity}
+                  className={shouldSplashAnimate ? 'siraj-splash-anim' : undefined}
+                  style={getSplashRoleStyle(activeEdition, f.role, shouldSplashAnimate)}
+                />
+              ))}
+
+              <circle
+                cx={spec.gemDot.cx}
+                cy={spec.gemDot.cy}
+                r={spec.gemDot.r}
+                fill={spec.palette.gemColor}
+                className={shouldSplashAnimate ? 'siraj-splash-anim' : undefined}
+                style={getSplashRoleStyle(activeEdition, 'gem', shouldSplashAnimate)}
+              />
+            </g>
+          </>
+        )}
       </svg>
 
-      {/* Optional Edition Badge Indicator */}
       {showBadge && (
         <div
           className="mt-2 px-3 py-1 rounded-full text-[11px] font-semibold tracking-wider uppercase border"
@@ -906,6 +637,7 @@ export const LogoEditionCard = memo<LogoEditionCardProps>(({
   onSelect,
 }) => {
   const ed = NOOR_LOGO_EDITIONS[editionId];
+  const palette = getEditionGeometry(editionId).palette;
 
   const handleClick = () => {
     onSelect(editionId);
@@ -918,7 +650,7 @@ export const LogoEditionCard = memo<LogoEditionCardProps>(({
       className={`group relative flex flex-col items-center justify-between rounded-xl border select-none min-w-0 cursor-pointer ${
         isActive
           ? 'border-[var(--accent)] ring-1 ring-[var(--accent)] bg-[var(--accent-soft)]'
-          : 'border-[var(--border)] hover:border-[var(--accent)]/40 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] opacity-85 hover:opacity-100'
+          : 'border-[var(--border)] hover:border-[var(--accent)]/40 bg-[var(--surface-2)]/60 hover:bg-[var(--surface-2)] opacity-90 hover:opacity-100'
       }`}
       style={{
         contentVisibility: 'auto',
@@ -934,7 +666,6 @@ export const LogoEditionCard = memo<LogoEditionCardProps>(({
       title={`${ed.name} (Tap to set as App & Launcher Icon)`}
       aria-label={`Select ${ed.name}`}
     >
-      {/* Active Checkmark Badge */}
       {isActive && (
         <div
           className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full flex items-center justify-center shadow-sm z-10"
@@ -946,11 +677,18 @@ export const LogoEditionCard = memo<LogoEditionCardProps>(({
         </div>
       )}
 
+      {/* Compact optical size (36dp core only inside edition jewel badge) */}
       <div
-        className="flex items-center justify-center pointer-events-none shrink-0 my-0.5 mx-auto"
-        style={{ width: '38px', height: '38px', maxWidth: '100%', overflow: 'hidden' }}
+        className="flex items-center justify-center pointer-events-none shrink-0 my-0.5 mx-auto rounded-xl border border-[var(--border)]/50"
+        style={{
+          width: '40px',
+          height: '40px',
+          maxWidth: '100%',
+          overflow: 'hidden',
+          background: `radial-gradient(circle at 50% 45%, ${palette.bgCenter}, ${palette.bgEdge})`,
+        }}
       >
-        <NoorDynamicLogo edition={editionId} customSize={36} animated={false} noFilters={true} />
+        <NoorDynamicLogo edition={editionId} customSize={32} variant="compact" animated={false} noFilters={true} />
       </div>
 
       <span

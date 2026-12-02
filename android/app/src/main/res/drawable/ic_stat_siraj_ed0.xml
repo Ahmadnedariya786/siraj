@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Notification Small Icon: Royal Mihrab single-path monochrome silhouette -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M 12 2.45 C 7.91 3.97 4.67 7.09 4.67 11.39 L 4.67 19.03 L 19.33 19.03 L 19.33 11.39 C 19.33 7.09 16.09 3.97 12 2.45 Z M 6.7 17.03 L 6.7 11.39 C 6.7 8.24 9.09 5.94 12 4.79 C 14.91 5.94 17.3 8.24 17.3 11.39 L 17.3 17.03 Z M 11.55 9.58 C 9.64 9.58 8.21 11.03 8.21 12.91 C 8.21 14.79 9.73 16.24 11.7 16.24 C 12.97 16.24 14 15.48 14.42 14.42 C 13.03 14.88 11.33 14.24 10.85 12.79 C 10.42 11.45 10.97 10.18 11.55 9.58 Z M 13.52 10.03 C 12.67 11.09 12.67 12.3 13.52 13.06 C 14.36 12.3 14.36 11.09 13.52 10.03 Z" />
+</vector>

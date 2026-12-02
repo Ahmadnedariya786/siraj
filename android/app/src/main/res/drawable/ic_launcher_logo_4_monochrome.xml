@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Single-Path Silhouette for Mamluk Star (Android 13+ Themed Icons) -->
+    <path
+        android:fillColor="#000000"
+        android:fillType="evenOdd"
+        android:pathData="M54,22.2 L62.1,30.3 L73.5,30.3 L73.5,41.7 L85.8,54 L73.5,66.3 L73.5,77.7 L62.1,77.7 L54,85.8 L45.9,77.7 L34.5,77.7 L34.5,66.3 L22.2,54 L34.5,41.7 L34.5,30.3 L45.9,30.3 Z M54,35.6 L46.4,39.2 L39.2,46.4 L35.6,54 L39.2,61.6 L46.4,68.8 L54,72.4 L61.6,68.8 L68.8,61.6 L72.4,54 L68.8,46.4 L61.6,39.2 Z M54,44.5 L62.5,54 L54,63.5 L45.5,54 Z" />
+</vector>

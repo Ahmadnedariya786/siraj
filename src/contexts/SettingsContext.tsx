@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Preferences } from '@capacitor/preferences';
 import { isLowEndDevice } from '@/lib/performance-optimizations';
+import { setNativeThemedIconsEnabled } from '@/lib/launcher-icon';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type TimeFormat = '12h' | '24h';
@@ -27,6 +28,9 @@ interface SettingsContextProps {
   timeFormat: TimeFormat;
   setTimeFormat: (format: TimeFormat) => void;
   toggleTimeFormat: () => void;
+  followSystemThemedIcons: boolean;
+  setFollowSystemThemedIcons: (enabled: boolean) => void;
+  toggleFollowSystemThemedIcons: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextProps | undefined>(undefined);
@@ -38,6 +42,7 @@ const SPLASH_GREETING_KEY = 'splash_greeting_enabled';
 const SPLASH_ENABLED_KEY = 'splash_enabled';
 const TIME_FORMAT_KEY = 'time_format';
 const LEGACY_TIME_FORMAT_KEY = 'time-format';
+const FOLLOW_THEMED_ICONS_KEY = 'siraj_follow_themed_icons';
 
 const getStoredBoolean = (key: string, fallback = true): boolean => {
   const storedValue = localStorage.getItem(key);
@@ -133,6 +138,13 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     }
     return '12h';
   });
+  const [followSystemThemedIcons, setFollowSystemThemedIconsState] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(FOLLOW_THEMED_ICONS_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   // Load settings from Capacitor Preferences on mount
   useEffect(() => {
@@ -164,6 +176,15 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
       // Load splash enabled setting from Preferences
       const storedSplashEnabled = await getStoredBooleanFromPreferences(SPLASH_ENABLED_KEY, true);
       setSplashEnabledState(storedSplashEnabled);
+
+      // Load follow system themed icons setting from Preferences (default OFF)
+      const storedThemedIcons = await getStoredBooleanFromPreferences(FOLLOW_THEMED_ICONS_KEY, false);
+      setFollowSystemThemedIconsState(storedThemedIcons);
+      try {
+        localStorage.setItem(FOLLOW_THEMED_ICONS_KEY, storedThemedIcons.toString());
+      } catch {
+        // silent fallback
+      }
 
       // Load time format setting from Preferences
       try {
@@ -250,6 +271,32 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [timeFormat, isLoaded]);
 
+  // Persist follow system themed icons preference + sync native Android 13+ themed alias
+  useEffect(() => {
+    if (!isLoaded) return;
+    setStoredBooleanToPreferences(FOLLOW_THEMED_ICONS_KEY, followSystemThemedIcons);
+    try {
+      localStorage.setItem(FOLLOW_THEMED_ICONS_KEY, followSystemThemedIcons.toString());
+    } catch {
+      // silent fallback
+    }
+    void setNativeThemedIconsEnabled(followSystemThemedIcons);
+  }, [followSystemThemedIcons, isLoaded]);
+
+  // Listen for backup restore updates to followSystemThemedIcons
+  useEffect(() => {
+    const handleRestored = () => {
+      try {
+        const val = localStorage.getItem(FOLLOW_THEMED_ICONS_KEY) === 'true';
+        setFollowSystemThemedIconsState(val);
+      } catch {
+        // silent fallback
+      }
+    };
+    window.addEventListener('siraj-themed-icons-restored', handleRestored);
+    return () => window.removeEventListener('siraj-themed-icons-restored', handleRestored);
+  }, []);
+
   const setTheme = useCallback((_nextTheme: ThemePreference) => {
     // Legacy theme toggle removed; full-app themes are managed via theme-engine
   }, []);
@@ -266,6 +313,8 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
   const toggleSplash = useCallback(() => setSplashEnabledState((prev) => !prev), []);
   const setTimeFormat = useCallback((format: TimeFormat) => setTimeFormatState(format), []);
   const toggleTimeFormat = useCallback(() => setTimeFormatState((prev) => (prev === '12h' ? '24h' : '12h')), []);
+  const setFollowSystemThemedIcons = useCallback((enabled: boolean) => setFollowSystemThemedIconsState(enabled), []);
+  const toggleFollowSystemThemedIcons = useCallback(() => setFollowSystemThemedIconsState((prev) => !prev), []);
 
   // Memoize context value to prevent unnecessary re-renders.
   // All setters are wrapped in useCallback with stable references,
@@ -291,6 +340,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     timeFormat,
     setTimeFormat,
     toggleTimeFormat,
+    followSystemThemedIcons,
+    setFollowSystemThemedIcons,
+    toggleFollowSystemThemedIcons,
   }), [
     theme,
     effectiveTheme,
@@ -311,6 +363,9 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
     timeFormat,
     setTimeFormat,
     toggleTimeFormat,
+    followSystemThemedIcons,
+    setFollowSystemThemedIcons,
+    toggleFollowSystemThemedIcons,
   ]);
 
   return (

@@ -93,6 +93,8 @@ export interface AppearanceUIStrings {
   splashScreenSubtitle: string;
   timeFormat24Title: string;
   timeFormat24Subtitle: string;
+  themedIconsTitle: string;
+  themedIconsSubtitle: string;
 }
 
 const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
@@ -709,6 +711,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: 'Enable app startup animation',
     timeFormat24Title: '24-Hour Time Format',
     timeFormat24Subtitle: 'Use 24-hour clock (17:30) instead of 12-hour AM/PM',
+    themedIconsTitle: 'Follow system themed icons',
+    themedIconsSubtitle: 'Use Android 13+ monochrome tinting on your launcher icon',
   },
   ur: {
     language: 'زبان',
@@ -724,6 +728,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: 'ایپ شروع ہونے کی اینیمیشن فعال کریں',
     timeFormat24Title: '۲۴ گھنٹے فارمیٹ',
     timeFormat24Subtitle: '۱۲ گھنٹے AM/PM کے بجائے ۲۴ گھنٹے کی گھڑی (17:30) استعمال کریں',
+    themedIconsTitle: 'سسٹم تھیمڈ آئیکنز کی پیروی کریں',
+    themedIconsSubtitle: 'لانچر آئیکن پر Android 13+ مونوکروم رنگ استعمال کریں',
   },
   ar: {
     language: 'اللغة',
@@ -739,6 +745,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: 'تفعيل حركة بدء تشغيل التطبيق',
     timeFormat24Title: 'تنسيق الوقت ٢٤ ساعة',
     timeFormat24Subtitle: 'استخدام نظام ٢٤ ساعة (١٧:٣٠) بدلاً من نظام ١٢ ساعة',
+    themedIconsTitle: 'اتّباع الأيقونات الملوّنة للنظام',
+    themedIconsSubtitle: 'استخدام التلوين الأحادي في Android 13+ لأيقونة التطبيق',
   },
   bn: {
     language: 'ভাষা',
@@ -754,6 +762,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: 'অ্যাপ স্টার্টআপ অ্যানিমেশন সক্রিয় করুন',
     timeFormat24Title: '২৪ ঘণ্টার সময় বিন্যাস',
     timeFormat24Subtitle: '১২-ঘণ্টা AM/PM এর পরিবর্তে ২৪-ঘণ্টা ঘড়ি (17:30) ব্যবহার করুন',
+    themedIconsTitle: 'সিস্টেম থিমড আইকন অনুসরণ করুন',
+    themedIconsSubtitle: 'লঞ্চার আইকনে Android 13+ মনোক্রোম টিন্টিং ব্যবহার করুন',
   },
   ru: {
     language: 'Язык',
@@ -769,6 +779,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: 'Включить анимацию запуска приложения',
     timeFormat24Title: '24-часовой формат времени',
     timeFormat24Subtitle: 'Использовать 24-часовой формат (17:30) вместо 12-часового AM/PM',
+    themedIconsTitle: 'Тематические значки системы',
+    themedIconsSubtitle: 'Использовать монохромный оттенок Android 13+ для значка',
   },
   fr: {
     language: 'Langue',
@@ -784,6 +796,8 @@ const APPEARANCE_STRINGS: Record<LanguageCode, AppearanceUIStrings> = {
     splashScreenSubtitle: "Activer l'animation de démarrage",
     timeFormat24Title: "Format de l'heure 24h",
     timeFormat24Subtitle: "Utiliser le format 24h (17:30) au lieu de 12h AM/PM",
+    themedIconsTitle: 'Suivre les icônes thématiques du système',
+    themedIconsSubtitle: 'Utiliser la teinte monochrome Android 13+ sur l’icône du lanceur',
   },
 };
 

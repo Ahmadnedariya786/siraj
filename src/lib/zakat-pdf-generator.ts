@@ -562,22 +562,27 @@ export function getAuthenticHijriDate(date: Date = new Date(), lang: ContentLang
   return `${day} ${monthName} ${year} ${ahSuffix}`;
 }
 
-const logoImageCache = new Map<number, HTMLImageElement>();
+const logoImageCache = new Map<string, HTMLImageElement>();
 
 /**
  * Loads a static SVG logo edition into an HTMLImageElement for canvas rendering.
  */
-export async function getLogoEditionImage(edition: NoorLogoEditionId): Promise<HTMLImageElement | null> {
+export async function getLogoEditionImage(
+  edition: NoorLogoEditionId,
+  variant: 'print' | 'compact' = 'print'
+): Promise<HTMLImageElement | null> {
   if (typeof window === 'undefined' || typeof Image === 'undefined') return null;
-  const cached = logoImageCache.get(edition);
+  const cacheKey = `${edition}:${variant}`;
+  const cached = logoImageCache.get(cacheKey);
   if (cached && cached.complete && cached.naturalWidth > 0) return cached;
 
   return new Promise((resolve) => {
     try {
-      const svgStr = getLogoEditionStaticSvgString(edition, 200);
+      const size = variant === 'print' ? 512 : 48;
+      const svgStr = getLogoEditionStaticSvgString(edition, size, variant);
       const img = new Image();
       img.onload = () => {
-        logoImageCache.set(edition, img);
+        logoImageCache.set(cacheKey, img);
         resolve(img);
       };
       img.onerror = (err) => {
@@ -712,9 +717,12 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   const ui = getZakatUIStrings(data.lang);
   const pdfUi = PDF_STRINGS[data.lang] || PDF_STRINGS.en;
 
-  // Retrieve active selected logo edition (0..4) and load as image
+  // Retrieve active selected logo edition (0..4) and load print (512pt) + compact (48dp) optical sizes
   const activeEdition: NoorLogoEditionId = data.edition !== undefined ? data.edition : getSelectedLogoEdition();
-  const logoImg = await getLogoEditionImage(activeEdition);
+  const [logoImg, compactLogoImg] = await Promise.all([
+    getLogoEditionImage(activeEdition, 'print'),
+    getLogoEditionImage(activeEdition, 'compact'),
+  ]);
 
   // 1. Royal Warm Parchment 3-Stop Background
   const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
@@ -1205,6 +1213,22 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   ctx.fillStyle = '#94A3B8';
   ctx.font = getPdfFont(data.lang, 9.5, false);
   ctx.fillText(pdfUi.securityNote2, 620, footerY + 148);
+
+  // Compact optical emblem (core only) centered in the PDF footer seal
+  const footerSealCx = 620;
+  const footerSealCy = footerY + 216;
+  ctx.beginPath();
+  ctx.arc(footerSealCx, footerSealCy, 26, 0, Math.PI * 2);
+  ctx.fillStyle = '#072A1E';
+  ctx.fill();
+  ctx.strokeStyle = '#C59B27';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (compactLogoImg) {
+    ctx.drawImage(compactLogoImg, footerSealCx - 18, footerSealCy - 18, 36, 36);
+  } else {
+    drawRoyalNoorEmblem(ctx, footerSealCx, footerSealCy, 16);
+  }
 
   // 8. Convert Canvas to High-Quality JPEG Data URL
   const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.93);

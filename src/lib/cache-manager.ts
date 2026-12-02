@@ -9,8 +9,11 @@ import { clearAllBooks, getStorageStats, formatFileSize } from './ebooks-storage
  * These keys are NEVER purged by Clear Temporary Cache.
  */
 const PROTECTED_KEY_PATTERNS: RegExp[] = [
-  // Themes, Clocks & Preferences
+  // Themes, Clocks, Logo Editions & Preferences
   /^(?:noor[_-])?theme$/,
+  /^(?:siraj|noor)[_-]selected[_-]logo[_-]edition$/,
+  /^siraj[_-]logo[_-](?:launch|manual)[_-]edition(?:[_-]v\d+)?$/,
+  /^siraj[_-]follow[_-]themed[_-]icons$/,
   /^(?:noor[_-])?clock[_-]style$/,
   /^(?:noor[_-])?show[_-]tajweed$/,
   /^(?:noor[_-])?mushaf[_-]surface$/,
