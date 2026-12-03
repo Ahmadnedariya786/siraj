@@ -843,6 +843,34 @@ export async function streamBookTranslation(opts: StreamBookOptions): Promise<vo
 }
 
 /**
+ * Synchronous lookup for already-translated text in memory or localStorage.
+ * Enables zero-latency, same-render-tick language switching when cached.
+ */
+export function getCachedIslamicTextSync(
+  text: string,
+  targetLang: ContentLang = 'en'
+): string | null {
+  if (!text || !text.trim() || targetLang === 'en') {
+    return formatIslamicProse(text || '', 'en');
+  }
+  const trimmed = formatIslamicProse(text.trim(), 'en');
+  const cacheKey = `${CONTENT_TRANSLATION_CACHE_PREFIX}${targetLang}_${fastHash(trimmed)}`;
+  if (memoryCache.has(cacheKey)) {
+    return memoryCache.get(cacheKey)!;
+  }
+  try {
+    const stored = localStorage.getItem(cacheKey);
+    if (stored) {
+      memoryCache.set(cacheKey, stored);
+      return stored;
+    }
+  } catch {
+    // LocalStorage access denied — ignore silently
+  }
+  return null;
+}
+
+/**
  * Legacy-compatible single-string translator (now powered by CORS-free CapacitorHttp + GTX/MyMemory + IDB/LocalStorage cache).
  */
 export async function translateIslamicText(

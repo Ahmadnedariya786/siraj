@@ -626,14 +626,16 @@ export default function RamadanMode() {
               </Card>
             )}
 
-            {/* Hijri Date (synchronous local Hijri service) */}
+            {/* Hijri Date (synchronous local Hijri service, strictly single-line at 360px) */}
             <Card className="p-3 bg-muted/30" data-testid="ramadan-hijri-row">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Hijri Date</span>
+              <div className="flex items-center justify-between gap-2 flex-nowrap">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="text-xs sm:text-sm font-medium whitespace-nowrap">Hijri Date</span>
                 </div>
-                <span className="text-sm text-muted-foreground">{effectiveHijriDate}</span>
+                <span className="text-xs sm:text-sm text-muted-foreground whitespace-nowrap shrink-0 text-right">
+                  {effectiveHijriDate}
+                </span>
               </div>
             </Card>
 

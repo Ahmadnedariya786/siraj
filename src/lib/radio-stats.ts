@@ -242,14 +242,22 @@ export function computeNormalizedMediaSummary(stations: StationStats[]): MediaSt
 }
 
 /**
- * Format seconds to human-readable duration
+ * Format seconds to human-readable duration.
+ * Sub-minute non-zero durations render exact seconds or '<1m' (never '0m').
  */
 export function formatDuration(seconds: number): string {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  
+  const safeSeconds = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+
   if (hours > 0) {
     return `${hours}h ${minutes}m`;
+  }
+  if (safeSeconds === 0) {
+    return '0s';
+  }
+  if (safeSeconds < 60) {
+    return `${safeSeconds}s`;
   }
   return `${minutes}m`;
 }

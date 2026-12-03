@@ -20,7 +20,7 @@ import {
   type PurchaseRecord,
   type StoreState,
 } from '@/data/quiz-store-data';
-import { getStoreItemById, meetsRequirements } from '@/data/store-catalog';
+import { getPowerUpMaxCap, getStoreItemById, meetsRequirements } from '@/data/store-catalog';
 
 export const QUIZ_ECONOMY_STORAGE_KEY = 'siraj_quiz_state_v1';
 
@@ -668,11 +668,15 @@ export const quizEconomy = {
   },
 
   getPowerUpsList(): PowerUp[] {
-    return POWER_UPS.map((p) => ({
-      ...p,
-      uses: cachedState.powerups[p.id] || 0,
-      maxUses: Math.max(p.maxUses, cachedState.powerups[p.id] || 0),
-    }));
+    return POWER_UPS.map((p) => {
+      const cap = getPowerUpMaxCap(p.id);
+      const owned = cachedState.powerups[p.id] || 0;
+      return {
+        ...p,
+        uses: owned,
+        maxUses: Math.max(cap, owned),
+      };
+    });
   },
 
   getAchievementsList(): Achievement[] {

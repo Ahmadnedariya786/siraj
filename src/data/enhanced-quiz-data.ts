@@ -3,6 +3,8 @@
  * Includes levels, achievements, streaks, and progression tracking
  */
 
+import { POWERUP_MAX_CAPS } from './store-catalog';
+
 export interface QuizQuestion {
   id: string;
   question: string;
@@ -2309,31 +2311,31 @@ export const POWER_UPS: PowerUp[] = [
     name: '50:50',
     description: 'Remove two incorrect answers',
     icon: '✂️',
-    uses: 3,
-    maxUses: 3
+    uses: POWERUP_MAX_CAPS.fifty_fifty,
+    maxUses: POWERUP_MAX_CAPS.fifty_fifty
   },
   {
     id: 'extra_time',
     name: 'Extra Time',
     description: 'Add 30 seconds to the timer',
     icon: '⏰',
-    uses: 2,
-    maxUses: 2
+    uses: POWERUP_MAX_CAPS.extra_time,
+    maxUses: POWERUP_MAX_CAPS.extra_time
   },
   {
     id: 'hint',
     name: 'Hint',
     description: 'Get a helpful clue',
     icon: '💡',
-    uses: 5,
-    maxUses: 5
+    uses: POWERUP_MAX_CAPS.hint,
+    maxUses: POWERUP_MAX_CAPS.hint
   },
   {
     id: 'skip',
     name: 'Skip Question',
     description: 'Skip to the next question',
     icon: '⏭️',
-    uses: 1,
-    maxUses: 1
+    uses: POWERUP_MAX_CAPS.skip,
+    maxUses: POWERUP_MAX_CAPS.skip
   }
 ];

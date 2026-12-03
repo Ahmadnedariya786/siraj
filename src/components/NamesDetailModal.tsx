@@ -9,6 +9,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { ContentLang } from '@/lib/content-translator';
 import { NAMES_UI_I18N, type AsmaNameItem } from '@/components/NamesOfAllahData';
 import { NAMES_AUDIO_URL, getCueForIndex } from '@/data/names-audio-cues';
+import { useFadeThroughSwitch } from '@/hooks/useFadeThroughSwitch';
 
 interface NamesDetailModalProps {
   selectedName: AsmaNameItem | null;
@@ -46,8 +47,35 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
   const [isVisible, setIsVisible] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [displayedName, setDisplayedName] = useState<AsmaNameItem | null>(selectedName);
+  const [displayedIndex, setDisplayedIndex] = useState<number>(currentIndex);
+  const displayedNumberRef = useRef<number | null>(selectedName?.number ?? null);
+  const { phaseClassName: itemSwitchClass, triggerSwitch, motionAllowed } = useFadeThroughSwitch();
 
   const isOpen = Boolean(selectedName);
+  const activeName = displayedName ?? selectedName;
+  const activeIndex = displayedName ? displayedIndex : currentIndex;
+
+  useEffect(() => {
+    if (!selectedName) {
+      displayedNumberRef.current = null;
+      setDisplayedName(null);
+      return;
+    }
+    if (displayedNumberRef.current === null || displayedNumberRef.current === selectedName.number) {
+      displayedNumberRef.current = selectedName.number;
+      setDisplayedName(selectedName);
+      setDisplayedIndex(currentIndex);
+      return;
+    }
+    const targetName = selectedName;
+    const targetIdx = currentIndex;
+    triggerSwitch(() => {
+      displayedNumberRef.current = targetName.number;
+      setDisplayedName(targetName);
+      setDisplayedIndex(targetIdx);
+    });
+  }, [selectedName, currentIndex, triggerSwitch]);
   const isUrdu = contentLang === 'ur';
   const ui = NAMES_UI_I18N[contentLang] || NAMES_UI_I18N.en;
   const speechSupported = true;
@@ -300,10 +328,10 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
     }
   }, [contentLang, selectedName, toast, ui.copied]);
 
-  if (!selectedName || typeof document === 'undefined') return null;
+  if (!activeName || typeof document === 'undefined') return null;
 
-  const localized = selectedName[contentLang] || selectedName.en;
-  const displayIndex = currentIndex >= 0 ? currentIndex + 1 : selectedName.number;
+  const localized = activeName[contentLang] || activeName.en;
+  const displayIndex = activeIndex >= 0 ? activeIndex + 1 : activeName.number;
   const displayTotal = totalCount > 0 ? totalCount : 99;
 
   const modalNode = (
@@ -324,7 +352,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
         padding: '16px',
         background: 'rgba(0, 0, 0, 0.72)',
         opacity: isVisible ? 1 : 0,
-        transition: 'opacity 150ms ease-out',
+        transition: motionAllowed ? 'opacity 140ms ease-out' : 'none',
       }}
     >
       <div
@@ -340,10 +368,10 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           border: '1px solid var(--border)',
           color: 'var(--text-primary)',
           boxShadow: '0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 var(--card-sheen-line, var(--card-sheen))',
-          transform: isVisible ? 'scale(1)' : 'scale(0.95)',
-          opacity: isVisible ? 1 : 0,
-          transition: 'transform 150ms ease-out, opacity 150ms ease-out',
-          willChange: 'transform, opacity',
+          transform: isVisible || !motionAllowed ? 'scale(1)' : 'scale(0.95)',
+          opacity: isVisible || !motionAllowed ? 1 : 0,
+          transition: motionAllowed ? 'transform 140ms ease-out, opacity 140ms ease-out' : 'none',
+          willChange: motionAllowed ? 'transform, opacity' : 'auto',
         }}
       >
         <audio
@@ -374,19 +402,19 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           <div className="flex items-center justify-between mb-3">
             <span
               dir="ltr"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full text-sm font-extrabold tabular-nums border"
+              className={`inline-flex items-center justify-center w-10 h-10 rounded-full text-sm font-extrabold tabular-nums border ${itemSwitchClass}`}
               style={{
                 background: 'var(--accent-soft)',
                 borderColor: 'var(--border)',
                 color: 'var(--accent-text)',
               }}
             >
-              {selectedName.number}
+              {activeName.number}
             </span>
 
             <span
               dir="ltr"
-              className="text-[11px] font-bold tracking-wider uppercase tabular-nums px-2.5 py-1 rounded-full border"
+              className={`text-[11px] font-bold tracking-wider uppercase tabular-nums px-2.5 py-1 rounded-full border ${itemSwitchClass}`}
               style={{
                 background: 'var(--surface)',
                 borderColor: 'var(--border)',
@@ -416,25 +444,25 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           <h2
             id="name-detail-title"
             dir="rtl"
-            className="text-5xl font-arabic font-bold leading-[1.6] py-1"
+            className={`text-5xl font-arabic font-bold leading-[1.6] py-1 ${itemSwitchClass}`}
             style={{
               color: 'var(--accent)',
               letterSpacing: '0px',
             }}
           >
-            {selectedName.arabic}
+            {activeName.arabic}
           </h2>
         </div>
 
         {/* Body Content */}
         <div className="p-5 space-y-4">
           {/* Transliteration & Localized Meaning (stacked cleanly in flex-col gap-1) */}
-          <div className="flex flex-col items-center text-center gap-1">
+          <div className={`flex flex-col items-center text-center gap-1 ${itemSwitchClass}`}>
             <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent-text)' }}>
               <span className={isUrdu ? 'font-urdu tracking-normal text-xs' : ''}>
                 {ui.attributeLabel}
               </span>
-              <span dir="ltr" className="tabular-nums">#{selectedName.number}</span>
+              <span dir="ltr" className="tabular-nums">#{activeName.number}</span>
             </div>
 
             <h3
@@ -442,7 +470,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
               className="text-2xl font-bold font-serif leading-tight"
               style={{ color: 'var(--text-primary)' }}
             >
-              {selectedName.transliteration}
+              {activeName.transliteration}
             </h3>
 
             <p
@@ -456,7 +484,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
 
           {/* Localized Reflection Box */}
           <div
-            className="rounded-2xl p-4 border relative"
+            className={`rounded-2xl p-4 border relative ${itemSwitchClass}`}
             dir={isUrdu ? 'rtl' : 'ltr'}
             style={{
               background: 'var(--bg-elev)',
@@ -486,7 +514,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           <div className="grid grid-cols-4 gap-2">
             <button
               type="button"
-              onClick={() => onToggleFavorite(selectedName.number)}
+              onClick={() => onToggleFavorite(activeName.number)}
               aria-label={ui.favoritesFilterLabel}
               className="h-10 rounded-xl border flex items-center justify-center transition-transform active:scale-95 cursor-pointer"
               style={{

@@ -14,6 +14,44 @@ import {
 } from '@/lib/qaza-tracker';
 import { evaluateMakruhState } from '@/lib/makruh-times';
 import { MakruhQazaConfirmationModal } from '@/components/MakruhQazaConfirmationModal';
+import { useLanguage } from '@/contexts/LanguageContext-new';
+import { pluralize } from '@/lib/pluralize';
+
+/**
+ * Single-source parameterized Qaza body template builder.
+ * Every template dynamically interpolates pending count `{n}` so header badge,
+ * body message, and action chips always reflect the exact same count in one tick.
+ */
+export function formatQazaBodyTemplate(params: {
+  pendingCount: number;
+  rotationIdx: number;
+  isMakruhNow: boolean;
+  makruhEndTime?: string;
+  language?: string;
+}): string {
+  const { pendingCount, rotationIdx, isMakruhNow, makruhEndTime, language } = params;
+  const endTime = makruhEndTime || 'end of makruh time';
+  const isUrdu = language === 'ur';
+
+  if (isMakruhNow) {
+    return isUrdu
+      ? `⏳ مکروہ وقت جاری ہے — قضا نماز ادا کرنے کے لیے ${endTime} تک انتظار کریں۔`
+      : `⏳ Makruh Waqt is active right now — wait until ${endTime} to offer Qaza.`;
+  }
+
+  if (isUrdu) {
+    const prayerWord = pendingCount === 1 ? 'قضا نماز' : 'قضا نمازیں';
+    if (rotationIdx === 0) {
+      return `⚠️ آپ کی ${pendingCount} ${prayerWord} باقی ${pendingCount === 1 ? 'ہے' : 'ہیں'} — وقت ملتے ہی ادا کر لیں!`;
+    }
+    return `✨ ابھی ${pendingCount} باقی ${prayerWord} ادا کریں اور مکمل نشان لگانے کے لیے نیچے ٹیپ کریں۔`;
+  }
+
+  if (rotationIdx === 0) {
+    return `⚠️ Aapki ${pendingCount} Qaza namaz baaki hai — waqt milte hi ada kar lein!`;
+  }
+  return `✨ Make up ${pendingCount} pending Qaza ${pluralize(pendingCount, 'prayer')} right now and tap below to mark ${pendingCount === 1 ? 'it' : 'one'} done.`;
+}
 
 interface TopQazaReminderBannerProps {
   prayers?: Array<{ name?: string; originalName?: string; time?: string; date?: Date }>;
@@ -48,15 +86,25 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
 }) => {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { language } = useLanguage();
 
-  const [stats, setStats] = useState(() => getQazaStats());
-  const [dateRecords, setDateRecords] = useState<DateWiseQazaRecord[]>(() => getDateWiseQazaList());
+  const [snapshot, setSnapshot] = useState(() => ({
+    stats: getQazaStats(),
+    dateRecords: getDateWiseQazaList(),
+    undatedBacklogTotal: getUndatedBacklogTotal(),
+    undatedBacklogSummary: getUndatedBacklogSummary(),
+  }));
+  const { stats, dateRecords, undatedBacklogTotal, undatedBacklogSummary } = snapshot;
   const [rotationIdx, setRotationIdx] = useState(0);
   const [boundaryKey, setBoundaryKey] = useState(0);
 
   const refreshData = useCallback(() => {
-    setStats(getQazaStats());
-    setDateRecords(getDateWiseQazaList());
+    setSnapshot({
+      stats: getQazaStats(),
+      dateRecords: getDateWiseQazaList(),
+      undatedBacklogTotal: getUndatedBacklogTotal(),
+      undatedBacklogSummary: getUndatedBacklogSummary(),
+    });
   }, []);
 
   useEffect(() => {
@@ -139,9 +187,6 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
   const [makruhModalOpen, setMakruhModalOpen] = useState(false);
   const [pendingMakruhAction, setPendingMakruhAction] = useState<(() => void) | null>(null);
 
-  const undatedBacklogTotal = useMemo(() => getUndatedBacklogTotal(), [stats, dateRecords]);
-  const undatedBacklogSummary = useMemo(() => getUndatedBacklogSummary(), [stats, dateRecords]);
-
   // Actions
   const executeMarkDateCompleted = useCallback((date: string, prayer: QazaPrayerName) => {
     markSingleDatePrayerCompleted(date, prayer);
@@ -215,16 +260,14 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
     return null;
   }
 
-  // Dynamic context message
-  let reminderMessage: string;
-  if (makruhState.isMakruhNow && makruhState.activeWindow) {
-    const endTime = makruhState.activeWindow.endFormatted || 'end of makruh time';
-    reminderMessage = `⏳ Makruh Waqt is active right now — wait until ${endTime} to offer Qaza.`;
-  } else if (rotationIdx === 0) {
-    reminderMessage = `⚠️ Aapki ${totalPendingQaza} Qaza namaz baaki hai — waqt milte hi ada kar lein!`;
-  } else {
-    reminderMessage = `✨ Make up 1 pending Qaza prayer right now and tap below to mark it done.`;
-  }
+  // Dynamic context message from single-source `{n}` parameterized template
+  const reminderMessage = formatQazaBodyTemplate({
+    pendingCount: totalPendingQaza,
+    rotationIdx,
+    isMakruhNow: Boolean(makruhState.isMakruhNow && makruhState.activeWindow),
+    makruhEndTime: makruhState.activeWindow?.endFormatted,
+    language,
+  });
 
   return (
     <div

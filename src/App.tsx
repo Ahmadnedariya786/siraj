@@ -23,6 +23,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { useAutoBackup } from "@/hooks/useAutoBackup";
 import { useAnimationTier } from "@/hooks/useAnimationTier";
+import { isMotionAllowed } from "@/hooks/useFadeThroughSwitch";
 import { preloadCriticalResources, isLowEndDevice, monitorFPS } from "@/lib/performance-optimizations";
 import { applyTieredVisualOverrides, getAnimationTier } from "@/lib/device-performance";
 import { TilawahProvider, useTilawah } from "@/contexts/TilawahContext";
@@ -327,32 +328,33 @@ function AppRoutes() {
   const { t } = useTranslation(undefined, { i18n });
   const [displayLocation, setDisplayLocation] = useState(location);
   const [transitionPhase, setTransitionPhase] = useState<'idle' | 'out' | 'in'>('idle');
+  const displayLocationRef = useRef(displayLocation);
+  displayLocationRef.current = displayLocation;
   const outTimerRef = useRef<number | null>(null);
   const inTimerRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const animOffAttr =
-      typeof document !== 'undefined' &&
-      (document.documentElement.getAttribute('data-animations') === 'off' ||
-        document.documentElement.classList.contains('no-animations'));
-    const motionAllowed = animationEnabled && !prefersReduced && !animOffAttr;
+    const currentDisplay = displayLocationRef.current;
+    const motionAllowed = isMotionAllowed(animationEnabled);
 
-    if (location.pathname === displayLocation.pathname) {
+    if (location.pathname === currentDisplay.pathname) {
       if (
-        location.search !== displayLocation.search ||
-        location.hash !== displayLocation.hash
+        location.search !== currentDisplay.search ||
+        location.hash !== currentDisplay.hash
       ) {
         setDisplayLocation(location);
       }
       return;
     }
 
-    if (outTimerRef.current) window.clearTimeout(outTimerRef.current);
-    if (inTimerRef.current) window.clearTimeout(inTimerRef.current);
+    if (outTimerRef.current !== null) {
+      window.clearTimeout(outTimerRef.current);
+      outTimerRef.current = null;
+    }
+    if (inTimerRef.current !== null) {
+      window.clearTimeout(inTimerRef.current);
+      inTimerRef.current = null;
+    }
 
     if (!motionAllowed) {
       setDisplayLocation(location);
@@ -362,18 +364,26 @@ function AppRoutes() {
 
     setTransitionPhase('out');
     outTimerRef.current = window.setTimeout(() => {
+      outTimerRef.current = null;
       setDisplayLocation(location);
       setTransitionPhase('in');
       inTimerRef.current = window.setTimeout(() => {
+        inTimerRef.current = null;
         setTransitionPhase('idle');
       }, 145);
     }, 80);
 
     return () => {
-      if (outTimerRef.current) window.clearTimeout(outTimerRef.current);
-      if (inTimerRef.current) window.clearTimeout(inTimerRef.current);
+      if (outTimerRef.current !== null) {
+        window.clearTimeout(outTimerRef.current);
+        outTimerRef.current = null;
+      }
+      if (inTimerRef.current !== null) {
+        window.clearTimeout(inTimerRef.current);
+        inTimerRef.current = null;
+      }
     };
-  }, [location, displayLocation.pathname, displayLocation.search, displayLocation.hash, animationEnabled]);
+  }, [location, animationEnabled]);
 
   // Scroll to top when the new route enters — single pass, zero layout thrashing
   useEffect(() => {

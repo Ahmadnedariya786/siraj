@@ -472,10 +472,10 @@ export const REVELATION_TYPE_I18N: Record<
 };
 
 export const SERVICES_TOOLS_BANNER_I18N: Record<LanguageCode, string> = {
-  en: 'Siraj • 18 Spiritual Tools',
-  ar: 'سِراج • ١٨ أداة روحانية',
-  ur: 'سِراج • ۱۸ روحانی ٹولز',
-  bn: 'সিরাজ • ১৮টি আধ্যাত্মিক সরঞ্জাম',
-  ru: 'Siraj • 18 духовных инструментов',
-  fr: 'Siraj • 18 outils spirituels',
+  en: 'Siraj • {count} Spiritual Tools',
+  ar: 'سِراج • {count} أداة روحانية',
+  ur: 'سِراج • {count} روحانی ٹولز',
+  bn: 'সিরাজ • {count}টি আধ্যাত্মিক সরঞ্জাম',
+  ru: 'Siraj • {count} духовных инструментов',
+  fr: 'Siraj • {count} outils spirituels',
 };

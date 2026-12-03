@@ -13,6 +13,7 @@ import { useGlobalQuran, setGlobalQuranAudioRef, Reciter } from "@/lib/global-qu
 import { downloadManager } from "@/lib/download-manager";
 import { quranService } from "@/lib/quran-service";
 import { usePlayerInsetRef } from "@/lib/player-inset";
+import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
 
 const formatTime = (time: number): string => {
     if (!time || isNaN(time)) return "0:00";
@@ -63,6 +64,7 @@ export function GlobalQuranPlayer() {
     const [isRepeating, setIsRepeating] = useState(false);
     const [isReciterPickerOpen, setIsReciterPickerOpen] = useState(false);
     const [reciterSearch, setReciterSearch] = useState("");
+    const reciterModalViewportH = useVisualViewportHeight(isReciterPickerOpen);
     // Local seek position drives the slider + time labels at full update rate
     // WITHOUT touching the global store (which notifies every useGlobalQuran
     // consumer and writes localStorage). Global progress is pushed at ~1Hz.
@@ -607,14 +609,20 @@ export function GlobalQuranPlayer() {
                     role="dialog"
                     aria-modal="true"
                     aria-label="Choose Reciter"
-                    className="fixed inset-0 flex items-end sm:items-center justify-center p-2 sm:p-4"
-                    style={{ zIndex: 99999, background: 'rgba(0, 0, 0, 0.72)' }}
+                    className="fixed inset-0 flex items-start sm:items-center justify-center p-2 sm:p-4"
+                    style={{
+                        zIndex: 99999,
+                        background: 'rgba(0, 0, 0, 0.72)',
+                        paddingTop: 'calc(12px + env(safe-area-inset-top, 0px))',
+                    }}
                     onClick={() => setIsReciterPickerOpen(false)}
                 >
                     <div
                         className="w-full max-w-[calc(100vw-16px)] sm:max-w-md rounded-2xl border border-[var(--border)] shadow-2xl flex flex-col overflow-hidden"
                         style={{
-                            maxHeight: '78dvh',
+                            maxHeight: reciterModalViewportH
+                                ? `${Math.max(240, reciterModalViewportH - 24)}px`
+                                : '78dvh',
                             background: 'var(--surface)',
                             color: 'var(--text-primary)',
                         }}
@@ -661,7 +669,7 @@ export function GlobalQuranPlayer() {
                             </div>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-2 space-y-1">
+                        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
                             {filteredReciters.length === 0 ? (
                                 <p className="text-center text-xs text-[var(--text-secondary)] py-8">
                                     No reciters match "{reciterSearch}".
@@ -698,6 +706,62 @@ export function GlobalQuranPlayer() {
                                     );
                                 })
                             )}
+                        </div>
+
+                        {/* Sticky Keyboard-Safe Transport Controls */}
+                        <div
+                            data-testid="reciter-modal-transport"
+                            className="px-3 py-2 border-t border-[var(--border)] bg-[var(--surface-2)] flex items-center justify-between gap-2 shrink-0"
+                        >
+                            <span className="text-[11px] font-semibold text-[var(--text-secondary)] truncate min-w-0 flex-1">
+                                {surahName || 'Quran Player'}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-full"
+                                    aria-label="Rewind 10 seconds"
+                                    onClick={() => {
+                                        if (audioRef.current) audioRef.current.currentTime -= 10;
+                                    }}
+                                >
+                                    <SkipBack className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="icon"
+                                    className="h-9 w-9 rounded-full border-0"
+                                    aria-label={isPlaying ? "Pause" : "Play"}
+                                    style={{
+                                        background: 'var(--accent)',
+                                        color: 'var(--on-accent)',
+                                    }}
+                                    onClick={togglePlayback}
+                                    disabled={isLoading}
+                                >
+                                    {isLoading ? (
+                                        <div className="w-4 h-4 border-2 border-[var(--on-accent)] border-t-transparent animate-spin rounded-full" />
+                                    ) : isPlaying ? (
+                                        <Pause className="w-4 h-4 fill-current" />
+                                    ) : (
+                                        <Play className="w-4 h-4 ml-0.5 fill-current" />
+                                    )}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-8 w-8 rounded-full"
+                                    aria-label="Forward 10 seconds"
+                                    onClick={() => {
+                                        if (audioRef.current) audioRef.current.currentTime += 10;
+                                    }}
+                                >
+                                    <SkipForward className="w-3.5 h-3.5" />
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </div>,

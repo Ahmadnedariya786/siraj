@@ -43,6 +43,7 @@ import { evaluateMakruhState } from "@/lib/makruh-times";
 import { MakruhQazaConfirmationModal } from "@/components/MakruhQazaConfirmationModal";
 import { RoyalDatePickerModal } from "@/components/RoyalDatePickerModal";
 import { getSajdahI18n } from "@/lib/sajdah-i18n";
+import { pluralize } from "@/lib/pluralize";
 import { useSajdahTracker } from "@/lib/sajdah-tracker";
 
 const DEFAULT_FIDYA_UNIT_COST: Record<string, number> = {
@@ -665,7 +666,14 @@ export default function QazaPage() {
                 </div>
                 <p className="text-[10px] text-[var(--text-secondary)] mt-0.5">
                   {totalQaza > 0
-                    ? `${daysRemaining} days remaining (~${(daysRemaining / 30).toFixed(1)} months at ${dailyGoal}/day)`
+                    ? (() => {
+                        const monthsStr = (daysRemaining / 30).toFixed(1);
+                        const monthsSuffix =
+                          monthsStr === '0.0'
+                            ? ''
+                            : ` (~${monthsStr} ${pluralize(Number(monthsStr), 'month')} at ${dailyGoal}/day)`;
+                        return `${daysRemaining} ${pluralize(daysRemaining, 'day')} remaining${monthsSuffix}`;
+                      })()
                     : 'All caught up! Alhamdulillah.'}
                 </p>
               </div>
@@ -1115,16 +1123,27 @@ export default function QazaPage() {
                     </div>
                   </div>
 
-                  {/* Include Witr Toggle */}
-                  <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-[var(--text-primary)]">
-                    <input
-                      type="checkbox"
-                      checked={includeWitr}
-                      onChange={(e) => setIncludeWitr(e.target.checked)}
-                      className="rounded border-[var(--border)] text-[var(--accent)] cursor-pointer"
-                    />
+                  {/* Include Witr Toggle (theme-native accessible checkbox) */}
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={includeWitr}
+                    onClick={() => setIncludeWitr((prev) => !prev)}
+                    className="w-full flex items-center gap-2.5 text-left cursor-pointer text-xs font-medium text-[var(--text-primary)] py-0.5"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-[18px] h-[18px] shrink-0 rounded-md flex items-center justify-center border transition-colors"
+                      style={{
+                        backgroundColor: includeWitr ? 'var(--accent)' : 'var(--surface)',
+                        borderColor: includeWitr ? 'var(--accent)' : 'var(--border)',
+                        color: 'var(--on-accent)',
+                      }}
+                    >
+                      {includeWitr && <Check className="w-3 h-3 stroke-[3]" />}
+                    </span>
                     <span>Include Salat-ul-Witr (Hanafi Wajib — 6 prayers/day)</span>
-                  </label>
+                  </button>
 
                   {/* Summary Preview */}
                   <div className="p-2.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs space-y-1">
@@ -1190,26 +1209,28 @@ export default function QazaPage() {
 
             {showFidyaCalc && (
               <div className="space-y-3.5 pt-2 border-t border-[var(--border)]">
-                {/* Currency Selector Bar */}
-                <div className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
-                  <div className="flex items-center gap-1.5 min-w-0">
+                {/* Currency Selector Bar (Single-control dropdown, zero clipping at 360px) */}
+                <button
+                  type="button"
+                  onClick={() => setShowCurrencySheet(true)}
+                  className="w-full flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] hover:border-[var(--accent)] cursor-pointer transition-all active:scale-[0.99]"
+                  aria-label={`Select currency: ${currencyConfig.name} (${currencyConfig.code})`}
+                >
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <Coins className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                    <span className="text-xs font-semibold text-[var(--text-primary)] truncate">
-                      Currency: {currencyConfig.flag} {currencyConfig.name} ({currencyConfig.symbol})
+                    <span className="text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                      Currency
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowCurrencySheet(true)}
-                    className="flex items-center gap-1.5 py-1 px-2 rounded-lg bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] text-xs font-bold hover:border-[var(--accent)] cursor-pointer shrink-0 transition-all active:scale-95"
-                    aria-label={`Select currency: current is ${currencyConfig.code}`}
-                  >
-                    <span>{currencyConfig.flag}</span>
-                    <span>{currencyConfig.code}</span>
-                    <span className="text-[11px] text-[var(--text-secondary)] font-normal">({currencyConfig.symbol})</span>
-                    <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)] ml-0.5" />
-                  </button>
-                </div>
+                  <div className="flex items-center gap-1.5 py-1 px-2.5 rounded-lg bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] text-xs font-bold min-w-0">
+                    <span className="shrink-0">{currencyConfig.flag}</span>
+                    <span className="whitespace-nowrap">{currencyConfig.name}</span>
+                    <span className="text-[11px] text-[var(--text-secondary)] font-normal whitespace-nowrap shrink-0">
+                      ({currencyConfig.symbol})
+                    </span>
+                    <ChevronDown className="w-3.5 h-3.5 text-[var(--text-secondary)] shrink-0" />
+                  </div>
+                </button>
 
                 {/* Input 1: Missed Prayers Count */}
                 <div className="space-y-1.5">

@@ -1,8 +1,8 @@
 {
   "version": "3.0.0",
-  "commit": "f2a57327d37b428db127ccd5d8f92083c5947534",
-  "shortCommit": "f2a5732",
-  "builtAt": "2026-12-02T04:58:38.288Z",
+  "commit": "82416483d762a1900bf10d2ec3822a0172108541",
+  "shortCommit": "8241648",
+  "builtAt": "2026-12-03T12:41:14.654Z",
   "apkUrl": "https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk",
   "downloadMirrors": [
     "https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk"

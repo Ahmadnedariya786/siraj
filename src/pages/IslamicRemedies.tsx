@@ -23,6 +23,7 @@ import { remedyGamification } from "@/lib/remedy-gamification";
 import { translateIslamicText, useContentLanguage } from "@/lib/content-translator";
 import { ContentLanguageBar } from "@/components/ContentLanguageBar";
 import { goBackOrFallback } from "@/lib/navigation";
+import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 
 const storageKeyForMood = (moodId: string) => `dashboard-mood-remedy-${moodId}`;
 
@@ -78,6 +79,7 @@ interface RemediesI18n {
   copy: string;
   copied: string;
   next: string;
+  prev: string;
   chooseDifferentMood: string;
   todaysRemedy: string;
   remedyCompleteToast: string;
@@ -106,6 +108,7 @@ const REMEDIES_I18N: Record<"en" | "ur", RemediesI18n> = {
     copy: "Copy",
     copied: "Copied!",
     next: "Next",
+    prev: "Prev",
     chooseDifferentMood: "Choose a different mood",
     todaysRemedy: "Today's Remedy",
     remedyCompleteToast: "Daily remedy complete! +25 XP",
@@ -158,6 +161,7 @@ const REMEDIES_I18N: Record<"en" | "ur", RemediesI18n> = {
     copy: "کاپی",
     copied: "کاپی ہو گیا!",
     next: "اگلا",
+    prev: "پچھلا",
     chooseDifferentMood: "مختلف موڈ منتخب کریں",
     todaysRemedy: "آج کا علاج",
     remedyCompleteToast: "آج کا علاج مکمل! +25 XP",
@@ -207,7 +211,9 @@ export default function IslamicRemedies() {
   const [phase, setPhase] = useState<"prompt" | "viewing">("prompt");
   const [selectedMood, setSelectedMood] = useState<Mood | null>(null);
   const [activeIndexes, setActiveIndexes] = useState<Record<string, number>>({});
+  const [indexHistory, setIndexHistory] = useState<Record<string, number[]>>({});
   const [copied, setCopied] = useState(false);
+  const { phaseClassName: switchPhaseClass, triggerSwitch } = useFadeThroughSwitch();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [dailyRemedy, setDailyRemedy] = useState(() => remedyGamification.getDailyRemedy());
@@ -285,25 +291,57 @@ export default function IslamicRemedies() {
   }, [searchQuery, typeFilter, strings.moods, strings.moodDescs]);
 
   const handleMoodClick = (mood: Mood) => {
-    setSelectedMood(mood);
-    setTranslatedRemedyText("");
-    setIsTranslatingRemedy(langKey !== "en");
-    setActiveIndexes((prev) => {
-      if (typeof prev[mood.id] === "number") return prev;
-      return { ...prev, [mood.id]: pickMoodIndex(mood) };
+    triggerSwitch(() => {
+      setSelectedMood(mood);
+      setTranslatedRemedyText("");
+      setIsTranslatingRemedy(langKey !== "en");
+      setActiveIndexes((prev) => {
+        if (typeof prev[mood.id] === "number") return prev;
+        return { ...prev, [mood.id]: pickMoodIndex(mood) };
+      });
+      setPhase("viewing");
     });
-    setPhase("viewing");
   };
 
   const handleNext = () => {
     if (!selectedMood) return;
-    setTranslatedRemedyText("");
-    setIsTranslatingRemedy(langKey !== "en");
-    const nextIndex = pickMoodIndex(selectedMood, [currentIndex]);
-    setActiveIndexes((prev) => ({ ...prev, [selectedMood.id]: nextIndex }));
-    if (currentItem) {
-      remedyGamification.updateStats(selectedMood.id, currentItem.type);
-    }
+    const mood = selectedMood;
+    const prevIdx = activeIndexes[mood.id] ?? 0;
+    const nextIndex = pickMoodIndex(mood, [prevIdx]);
+    triggerSwitch(() => {
+      setTranslatedRemedyText("");
+      setIsTranslatingRemedy(langKey !== "en");
+      setIndexHistory((prev) => ({
+        ...prev,
+        [mood.id]: [...(prev[mood.id] || []), prevIdx].slice(-20),
+      }));
+      setActiveIndexes((prev) => ({ ...prev, [mood.id]: nextIndex }));
+      if (currentItem) {
+        remedyGamification.updateStats(mood.id, currentItem.type);
+      }
+    });
+  };
+
+  const handlePrev = () => {
+    if (!selectedMood) return;
+    const mood = selectedMood;
+    const history = indexHistory[mood.id] || [];
+    const fallbackPrev =
+      mood.content.length > 1
+        ? (currentIndex - 1 + mood.content.length) % mood.content.length
+        : 0;
+    const targetIdx = history.length > 0 ? history[history.length - 1] : fallbackPrev;
+    triggerSwitch(() => {
+      setTranslatedRemedyText("");
+      setIsTranslatingRemedy(langKey !== "en");
+      if (history.length > 0) {
+        setIndexHistory((prev) => ({
+          ...prev,
+          [mood.id]: (prev[mood.id] || []).slice(0, -1),
+        }));
+      }
+      setActiveIndexes((prev) => ({ ...prev, [mood.id]: targetIdx }));
+    });
   };
 
   const handlePlaySurah = () => {
@@ -452,7 +490,7 @@ export default function IslamicRemedies() {
 
         {/* Tight Natural Flex Flow */}
         <div
-          className="w-full max-w-lg mx-auto px-4 pt-3 space-y-4 overflow-x-hidden box-border"
+          className={`w-full max-w-lg mx-auto px-4 pt-3 space-y-4 overflow-x-hidden box-border ${switchPhaseClass}`}
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}
         >
           <ContentLanguageBar fullWidth />
@@ -536,18 +574,29 @@ export default function IslamicRemedies() {
               <span>{copied ? strings.copied : strings.copy}</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleNext}
-              className="flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold ms-auto active:scale-95 transition-transform"
-              style={{
-                backgroundColor: "var(--accent)",
-                color: "var(--on-accent)",
-              }}
-            >
-              <span>{strings.next}</span>
-              <ArrowRight className={`w-3.5 h-3.5 shrink-0 ${isRtl ? "rotate-180" : ""}`} />
-            </button>
+            <div className="flex items-center gap-2 ms-auto">
+              <button
+                type="button"
+                onClick={handlePrev}
+                className="siraj-remedy-card flex items-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-bold text-[var(--text-primary)] active:scale-95 transition-transform"
+              >
+                <ArrowLeft className={`w-3.5 h-3.5 shrink-0 ${isRtl ? "rotate-180" : ""}`} />
+                <span>{strings.prev}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNext}
+                className="flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold active:scale-95 transition-transform"
+                style={{
+                  backgroundColor: "var(--accent)",
+                  color: "var(--on-accent)",
+                }}
+              >
+                <span>{strings.next}</span>
+                <ArrowRight className={`w-3.5 h-3.5 shrink-0 ${isRtl ? "rotate-180" : ""}`} />
+              </button>
+            </div>
           </div>
 
           <div className="text-center pt-1">

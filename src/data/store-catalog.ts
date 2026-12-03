@@ -5,6 +5,20 @@
 
 import { StoreItem } from './quiz-store-data';
 
+/**
+ * Single source of truth for per-item power-up inventory caps across Store & Quiz Lobby.
+ */
+export const POWERUP_MAX_CAPS = {
+  fifty_fifty: 10,
+  extra_time: 10,
+  hint: 15,
+  skip: 5,
+} as const;
+
+export function getPowerUpMaxCap(itemId: string): number {
+  return (POWERUP_MAX_CAPS as Record<string, number>)[itemId] ?? 10;
+}
+
 // Basic Power-ups (Affordable, frequently used)
 export const BASIC_POWERUPS: StoreItem[] = [
   {
@@ -15,7 +29,7 @@ export const BASIC_POWERUPS: StoreItem[] = [
     cost: 50,
     type: 'powerup',
     quantity: 1,
-    maxInventory: 10,
+    maxInventory: POWERUP_MAX_CAPS.fifty_fifty,
     category: 'basic',
     effect: { type: 'removeWrong', value: 2 }
   },
@@ -27,7 +41,7 @@ export const BASIC_POWERUPS: StoreItem[] = [
     cost: 40,
     type: 'powerup',
     quantity: 1,
-    maxInventory: 10,
+    maxInventory: POWERUP_MAX_CAPS.extra_time,
     category: 'basic',
     effect: { type: 'addTime', value: 30 }
   },
@@ -39,7 +53,7 @@ export const BASIC_POWERUPS: StoreItem[] = [
     cost: 30,
     type: 'powerup',
     quantity: 1,
-    maxInventory: 15,
+    maxInventory: POWERUP_MAX_CAPS.hint,
     category: 'basic',
     effect: { type: 'showHint', value: 1 }
   },
@@ -51,7 +65,7 @@ export const BASIC_POWERUPS: StoreItem[] = [
     cost: 60,
     type: 'powerup',
     quantity: 1,
-    maxInventory: 5,
+    maxInventory: POWERUP_MAX_CAPS.skip,
     category: 'basic',
     effect: { type: 'skipQuestion', value: 1 }
   }

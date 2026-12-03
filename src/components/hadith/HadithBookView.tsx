@@ -7,8 +7,9 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { getCollectionByName, HadithCollection, HadithBook } from "@/data/hadith-collections";
 import { getHadithCollectionMetadata } from "@/lib/hadith";
-import { useContentLanguage, translateIslamicText } from "@/lib/content-translator";
+import { useContentLanguage, translateIslamicText, getCachedIslamicTextSync, type ContentLang } from "@/lib/content-translator";
 import { ContentLanguageBar } from "@/components/ContentLanguageBar";
+import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 import {
   AaReaderControlsButton,
   MixedBidiTitle,
@@ -27,22 +28,30 @@ export function HadithBookView() {
   const [searchTerm, setSearchTerm] = useState("");
   const [remoteCollectionData, setRemoteCollectionData] = useState<HadithCollection | null>(null);
   const [metadataLoading, setMetadataLoading] = useState(true);
-  const [translatedCollectionDesc, setTranslatedCollectionDesc] = useState("");
+  const [translatedCollectionDesc, setTranslatedCollectionDesc] = useState<{ lang: ContentLang; text: string }>({
+    lang: 'en',
+    text: '',
+  });
+  const { phaseClassName: collectionEnterClass, motionAllowed } = useFadeThroughSwitch();
 
   const staticCollectionData = useMemo(() => {
     return collection ? getCollectionByName(collection) : null;
   }, [collection]);
 
   useEffect(() => {
-    if (!staticCollectionData?.description && !remoteCollectionData?.description) return;
     const desc = remoteCollectionData?.description || staticCollectionData?.description || "";
-    if (contentLang === 'en' || !desc) {
-      setTranslatedCollectionDesc(desc);
+    if (!desc || contentLang === 'en') {
+      setTranslatedCollectionDesc({ lang: 'en', text: desc });
+      return;
+    }
+    const syncCached = getCachedIslamicTextSync(desc, contentLang);
+    if (syncCached) {
+      setTranslatedCollectionDesc({ lang: contentLang, text: syncCached });
       return;
     }
     let isMounted = true;
     translateIslamicText(desc, contentLang).then((res) => {
-      if (isMounted) setTranslatedCollectionDesc(res);
+      if (isMounted) setTranslatedCollectionDesc({ lang: contentLang, text: res });
     });
     return () => { isMounted = false; };
   }, [contentLang, staticCollectionData?.description, remoteCollectionData?.description]);
@@ -115,29 +124,57 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
       ? `الباب ${cleanBookNumber}`
       : "";
 
-  const [translatedName, setTranslatedName] = useState(rawDisplayName);
-  const [translatedDesc, setTranslatedDesc] = useState(book.description || "");
+  const [translatedState, setTranslatedState] = useState<{
+    lang: ContentLang;
+    name: string;
+    desc: string;
+  }>(() => ({
+    lang: 'en',
+    name: rawDisplayName,
+    desc: book.description || '',
+  }));
 
   useEffect(() => {
     if (contentLang === 'en') {
-      setTranslatedName(rawDisplayName);
-      setTranslatedDesc(book.description || "");
+      setTranslatedState({ lang: 'en', name: rawDisplayName, desc: book.description || '' });
       return;
     }
-    setTranslatedName(rawDisplayName);
-    setTranslatedDesc(book.description || "");
+    const cachedName = getCachedIslamicTextSync(rawDisplayName, contentLang);
+    const cachedDesc = book.description
+      ? getCachedIslamicTextSync(book.description, contentLang)
+      : '';
+    if (cachedName && cachedDesc !== null) {
+      setTranslatedState({ lang: contentLang, name: cachedName, desc: cachedDesc });
+      return;
+    }
     let isMounted = true;
     Promise.all([
-      translateIslamicText(rawDisplayName, contentLang),
-      book.description ? translateIslamicText(book.description, contentLang) : Promise.resolve(""),
+      cachedName ? Promise.resolve(cachedName) : translateIslamicText(rawDisplayName, contentLang),
+      book.description
+        ? cachedDesc !== null
+          ? Promise.resolve(cachedDesc)
+          : translateIslamicText(book.description, contentLang)
+        : Promise.resolve(''),
     ]).then(([tName, tDesc]) => {
       if (isMounted) {
-        setTranslatedName(tName);
-        setTranslatedDesc(tDesc);
+        setTranslatedState({ lang: contentLang, name: tName, desc: tDesc });
       }
     });
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [rawDisplayName, book.description, contentLang]);
+
+  const translatedName =
+    contentLang === 'en'
+      ? rawDisplayName
+      : getCachedIslamicTextSync(rawDisplayName, contentLang) ??
+        (translatedState.lang === contentLang ? translatedState.name : rawDisplayName);
+  const translatedDesc =
+    contentLang === 'en'
+      ? book.description || ''
+      : (book.description ? getCachedIslamicTextSync(book.description, contentLang) : '') ??
+        (translatedState.lang === contentLang ? translatedState.desc : book.description || '');
 
   return (
     <Card
@@ -229,7 +266,7 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
   }
 
   return (
-    <div className="min-h-screen bg-transparent relative z-10 safe-top">
+    <div className={`min-h-screen bg-transparent relative z-10 safe-top ${collectionEnterClass} ${motionAllowed ? 'animate-route-scrim-in' : ''}`}>
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
         {/* Header with Row 1 (Back + Title + Aa + Authenticity) and Row 2 (Full-Width Language Bar) */}
         <div className="space-y-3 mb-6">
@@ -303,7 +340,12 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
                   dir="auto"
                   style={{ unicodeBidi: 'plaintext' }}
                 >
-                  {translatedCollectionDesc || collectionData.description}
+                  {contentLang === 'en'
+                    ? collectionData.description
+                    : getCachedIslamicTextSync(collectionData.description || '', contentLang) ??
+                      (translatedCollectionDesc.lang === contentLang
+                        ? translatedCollectionDesc.text
+                        : collectionData.description)}
                 </p>
               </div>
             </div>

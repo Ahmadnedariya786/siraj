@@ -247,7 +247,7 @@ export default function Services() {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder={ui.searchServices}
+                            placeholder={ui.searchServices.replace('{count}', String(allServices.length))}
                             className="w-full h-11 pl-10 pr-9 rounded-xl text-xs sm:text-sm font-medium transition-all outline-none"
                             style={{
                                 background: 'var(--surface)',
@@ -450,7 +450,7 @@ export default function Services() {
 
                 <div className="px-8 mt-12 text-center opacity-40 pb-4">
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--text-secondary)]">
-                        {SERVICES_TOOLS_BANNER_I18N[language] || SERVICES_TOOLS_BANNER_I18N.en}
+                        {(SERVICES_TOOLS_BANNER_I18N[language] || SERVICES_TOOLS_BANNER_I18N.en).replace('{count}', String(allServices.length))}
                     </p>
                 </div>
             </div>

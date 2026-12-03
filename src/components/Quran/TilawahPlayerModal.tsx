@@ -35,6 +35,7 @@ import { getPageForSurahAndAyah } from '@/lib/interactive-mushaf';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { useToast } from '@/hooks/use-toast';
+import { useVisualViewportHeight } from '@/hooks/useVisualViewportHeight';
 import { formatSajdahString, getSajdahI18n } from '@/lib/sajdah-i18n';
 import {
   addPendingSajdah,
@@ -97,6 +98,7 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
   // Reciter Selector Drawer state
   const [showReciterDrawer, setShowReciterDrawer] = useState<boolean>(false);
   const [reciterSearch, setReciterSearch] = useState<string>('');
+  const visualViewportH = useVisualViewportHeight(isOpen);
 
   // Sleep Timer Drawer state
   const [showSleepDrawer, setShowSleepDrawer] = useState<boolean>(false);
@@ -145,8 +147,11 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
       onTouchMove={(e) => e.stopPropagation()}
     >
       <div
-        className="w-full max-w-lg mx-auto rounded-t-[32px] flex flex-col max-h-[92vh] overflow-hidden"
+        className="w-full max-w-lg mx-auto rounded-t-[32px] flex flex-col overflow-hidden"
         style={{
+          maxHeight: visualViewportH
+            ? `${Math.max(260, visualViewportH - 16)}px`
+            : '92dvh',
           backgroundColor: 'var(--bg-elev)',
           borderTop: '1px solid var(--border)',
           borderLeft: '1px solid var(--border)',
@@ -686,6 +691,55 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
             </p>
           </div>
         </div>
+
+        {/* Sticky Transport Controls when Reciter Drawer is open so keyboard never hides them */}
+        {showReciterDrawer && (
+          <div
+            data-testid="tilawah-reciter-transport"
+            className="px-4 py-2.5 border-t border-[var(--border)] flex items-center justify-between gap-2 shrink-0"
+            style={{ backgroundColor: 'var(--surface-2)' }}
+          >
+            <span className="text-[11px] font-semibold text-[var(--text-secondary)] truncate min-w-0 flex-1">
+              {surahInfo?.englishName || `Surah ${currentSurah}`} • Ayah {currentAyah}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={prevAyah}
+                aria-label="Previous Ayah"
+                className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--border)]"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text-primary)' }}
+              >
+                <SkipBack className="w-3.5 h-3.5 fill-current" />
+              </button>
+              <button
+                type="button"
+                onClick={togglePlay}
+                disabled={isLoading}
+                aria-label={isPlaying ? 'Pause' : 'Play'}
+                className="w-9 h-9 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--on-accent)' }}
+              >
+                {isLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isPlaying ? (
+                  <Pause className="w-4 h-4 fill-current" />
+                ) : (
+                  <Play className="w-4 h-4 fill-current ml-0.5" />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={nextAyah}
+                aria-label="Next Ayah"
+                className="w-8 h-8 rounded-full flex items-center justify-center border border-[var(--border)]"
+                style={{ backgroundColor: 'var(--surface)', color: 'var(--text-primary)' }}
+              >
+                <SkipForward className="w-3.5 h-3.5 fill-current" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

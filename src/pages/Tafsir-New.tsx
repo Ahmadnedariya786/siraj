@@ -1171,8 +1171,14 @@ const Tafsir = () => {
                               </div>
 
                               <div
+                                dir={currentEdition?.language === 'Urdu' || currentEdition?.language === 'Arabic' ? 'rtl' : 'ltr'}
                                 className={cn(
-                                  "text-justify leading-relaxed",
+                                  "leading-relaxed",
+                                  currentEdition?.language === 'Urdu'
+                                    ? 'font-urdu text-right leading-[2.2]'
+                                    : currentEdition?.language === 'Arabic'
+                                      ? 'font-arabic text-right leading-[2.1]'
+                                      : 'text-justify',
                                   fontSizeClasses[fontSize as keyof typeof fontSizeClasses] || fontSizeClasses.base
                                 )}
                                 style={{ color: 'var(--text-primary)' }}

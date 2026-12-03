@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { CollectionCard } from "./CollectionCard";
 import { getAllCollections, HadithCollection } from "@/data/hadith-collections";
 import { getDailyHadith as getDailyHadithFromCollections } from "@/lib/hadith";
-import { motion } from "framer-motion";
 import { goBackOrFallback } from "@/lib/navigation";
 import {
   useContentLanguage,
@@ -176,10 +175,7 @@ export function HadithCollections() {
         </div>
 
         {/* Daily Hadith Card - Refined Dark Jewel Manuscript */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+        <div
           className="relative overflow-hidden rounded-[28px] border border-primary/25 bg-[var(--surface)] text-foreground shadow-xl mb-8"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-primary/5 to-transparent pointer-events-none" />
@@ -294,7 +290,7 @@ export function HadithCollections() {
               </div>
             )}
           </div>
-        </motion.div>
+        </div>
 
         {/* Search Bar */}
         <div className="relative max-w-md mx-auto mb-8">

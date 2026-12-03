@@ -13,6 +13,7 @@ import { quizStore } from '@/lib/quiz-store';
 import { useQuizEconomy } from '@/lib/quiz-economy';
 import { DailyReward } from '@/data/quiz-store-data';
 import { QuizLucideIcon } from '@/components/quiz/QuizLucideIcon';
+import { pluralize } from '@/lib/pluralize';
 import {
   AlertCircle,
   ArrowLeft,
@@ -153,7 +154,7 @@ export function DailyRewards({ onClose }: DailyRewardsProps) {
                 <div>
                   <p className="text-xs text-[var(--text-secondary)]">Current Streak</p>
                   <p className="text-2xl font-bold text-[var(--text-primary)]">
-                    {rewardStatus.currentStreak} Days
+                    {rewardStatus.currentStreak} {pluralize(rewardStatus.currentStreak, 'Day')}
                   </p>
                 </div>
               </div>

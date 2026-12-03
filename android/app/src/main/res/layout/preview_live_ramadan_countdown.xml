@@ -29,9 +29,9 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
-                android:text="69d"
+                android:text="🌙"
                 android:textColor="#D4AF37"
-                android:textSize="10sp"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:includeFontPadding="false" />
         </FrameLayout>
@@ -46,7 +46,7 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Ramadan 2027 • 69 days"
+                android:text="Ramadan Countdown"
                 android:textColor="#FFFFFF"
                 android:textSize="13sp"
                 android:textStyle="bold"
@@ -57,7 +57,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
-                android:text="Suhoor 05:46 • Iftar 05:55"
+                android:text="Suhoor 05:15 • Iftar 06:30"
                 android:textColor="#CBD5E1"
                 android:textSize="10.5sp"
                 android:singleLine="true"

@@ -22,6 +22,7 @@ import {
 } from '@/lib/radio-achievements';
 import { useContentLanguage } from '@/lib/content-translator';
 import { ContentLanguageBar } from '@/components/ContentLanguageBar';
+import { pluralize } from '@/lib/pluralize';
 
 const STATS_I18N = {
   en: {
@@ -29,6 +30,7 @@ const STATS_I18N = {
     subtitle: 'Listen & Watch Habits',
     streak: 'day streak',
     days: 'days',
+    daySingular: 'day',
     totalTime: 'Total Time',
     currentStreak: 'Current Streak',
     totalSessions: 'Total Sessions',
@@ -43,7 +45,8 @@ const STATS_I18N = {
     confirmReset: 'Are you sure you want to reset all listening statistics?',
     resetTitle: 'Statistics Reset',
     resetDesc: 'All listening statistics have been cleared',
-    sessions: 'session(s)',
+    sessions: 'sessions',
+    sessionSingular: 'session',
     loadError: 'Failed to load listening statistics',
     resetError: 'Failed to reset statistics',
   },
@@ -52,6 +55,7 @@ const STATS_I18N = {
     subtitle: 'سننے اور دیکھنے کی عادات',
     streak: 'دن کا تسلسل',
     days: 'دن',
+    daySingular: 'دن',
     totalTime: 'مجموعی وقت',
     currentStreak: 'موجودہ تسلسل',
     totalSessions: 'کل سیشنز',
@@ -67,6 +71,7 @@ const STATS_I18N = {
     resetTitle: 'اعداد و شمار صاف کر دیے گئے',
     resetDesc: 'تمام ریکارڈ کامیابی سے ری سیٹ ہو گیا ہے',
     sessions: 'سیشنز',
+    sessionSingular: 'سیشن',
     loadError: 'اعداد و شمار لوڈ کرنے میں ناکامی',
     resetError: 'اعداد و شمار صاف کرنے میں ناکامی',
   },
@@ -514,7 +519,7 @@ export default function RadioStats() {
           <KpiStatCard
             label={strings.currentStreak}
             value={String(streak)}
-            unit={strings.days}
+            unit={pluralize(streak, strings.daySingular, strings.days)}
             icon="flame"
             isRtl={isRtl}
             isUrdu={isUrdu}
@@ -528,7 +533,11 @@ export default function RadioStats() {
           />
           <KpiStatCard
             label={strings.avgSession}
-            value={formatDuration(summary.avgSessionSeconds)}
+            value={
+              summary.totalSessions > 0 && summary.avgSessionSeconds === 0 && summary.totalSeconds > 0
+                ? '<1m'
+                : formatDuration(summary.avgSessionSeconds)
+            }
             icon="trending"
             isRtl={isRtl}
             isUrdu={isUrdu}
@@ -597,7 +606,7 @@ export default function RadioStats() {
                 <BreakdownStationRow
                   key={station.stationId}
                   station={station}
-                  sessionsLabel={strings.sessions}
+                  sessionsLabel={pluralize(station.sessionCount, strings.sessionSingular, strings.sessions)}
                   isRtl={isRtl}
                   isUrdu={isUrdu}
                 />
