@@ -297,7 +297,7 @@ export default function EnhancedEbooksWithUrlPage() {
   // --- If viewing PDF, show viewer ---
   if (viewingBook) {
     return (
-      <Suspense fallback={<div className="fixed inset-0 bg-background z-[100] flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>}>
+      <Suspense fallback={<div className="fixed inset-0 bg-transparent z-[100] flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin" /></div>}>
         <EnhancedNativePdfViewer
           url={viewingBook.url}
           title={viewingBook.title}
@@ -314,7 +314,7 @@ export default function EnhancedEbooksWithUrlPage() {
 
   // --- Main Render ---
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent relative z-10">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-[var(--surface)] border-b border-[var(--border)] safe-top">
         <div className="px-4 py-4 space-y-4">

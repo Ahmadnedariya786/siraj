@@ -481,7 +481,7 @@ export default function RamadanMode() {
 
   return (
     <LayoutManager>
-      <div className="min-h-screen bg-background">
+      <div className="min-h-screen bg-transparent relative z-10">
         <AppBar title={t("ramadanMode") || "Ramadan Mode"} />
 
         <div className="max-w-lg mx-auto p-4 space-y-4">

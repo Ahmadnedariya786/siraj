@@ -327,11 +327,13 @@ function AppRoutes() {
   const { animationEnabled } = useSettings();
   const { t } = useTranslation(undefined, { i18n });
   const [displayLocation, setDisplayLocation] = useState(location);
-  const [transitionPhase, setTransitionPhase] = useState<'idle' | 'out' | 'in'>('idle');
+  const [transitionPhase, setTransitionPhase] = useState<'idle' | 'out' | 'swap' | 'in'>('idle');
   const displayLocationRef = useRef(displayLocation);
   displayLocationRef.current = displayLocation;
   const outTimerRef = useRef<number | null>(null);
   const inTimerRef = useRef<number | null>(null);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const currentDisplay = displayLocationRef.current;
@@ -347,33 +349,7 @@ function AppRoutes() {
       return;
     }
 
-    if (outTimerRef.current !== null) {
-      window.clearTimeout(outTimerRef.current);
-      outTimerRef.current = null;
-    }
-    if (inTimerRef.current !== null) {
-      window.clearTimeout(inTimerRef.current);
-      inTimerRef.current = null;
-    }
-
-    if (!motionAllowed) {
-      setDisplayLocation(location);
-      setTransitionPhase('idle');
-      return;
-    }
-
-    setTransitionPhase('out');
-    outTimerRef.current = window.setTimeout(() => {
-      outTimerRef.current = null;
-      setDisplayLocation(location);
-      setTransitionPhase('in');
-      inTimerRef.current = window.setTimeout(() => {
-        inTimerRef.current = null;
-        setTransitionPhase('idle');
-      }, 145);
-    }, 80);
-
-    return () => {
+    const cancelPending = () => {
       if (outTimerRef.current !== null) {
         window.clearTimeout(outTimerRef.current);
         outTimerRef.current = null;
@@ -382,7 +358,43 @@ function AppRoutes() {
         window.clearTimeout(inTimerRef.current);
         inTimerRef.current = null;
       }
+      if (raf1Ref.current !== null) {
+        cancelAnimationFrame(raf1Ref.current);
+        raf1Ref.current = null;
+      }
+      if (raf2Ref.current !== null) {
+        cancelAnimationFrame(raf2Ref.current);
+        raf2Ref.current = null;
+      }
     };
+    cancelPending();
+
+    if (!motionAllowed) {
+      setDisplayLocation(location);
+      setTransitionPhase('idle');
+      return;
+    }
+
+    setTransitionPhase('out');
+    // Wait for first paint frame of out animation, then 84ms so opacity:0 completes before swap
+    raf1Ref.current = requestAnimationFrame(() => {
+      raf1Ref.current = null;
+      outTimerRef.current = window.setTimeout(() => {
+        outTimerRef.current = null;
+        setTransitionPhase('swap');
+        setDisplayLocation(location);
+        raf2Ref.current = requestAnimationFrame(() => {
+          raf2Ref.current = null;
+          setTransitionPhase('in');
+          inTimerRef.current = window.setTimeout(() => {
+            inTimerRef.current = null;
+            setTransitionPhase('idle');
+          }, 145);
+        });
+      }, 84);
+    });
+
+    return cancelPending;
   }, [location, animationEnabled]);
 
   // Scroll to top when the new route enters — single pass, zero layout thrashing
@@ -400,17 +412,16 @@ function AppRoutes() {
   const phaseClass =
     transitionPhase === 'out'
       ? 'animate-route-scrim-out'
-      : transitionPhase === 'in'
-        ? 'animate-route-scrim-in'
-        : '';
+      : transitionPhase === 'swap'
+        ? 'animate-route-scrim-hold-zero'
+        : transitionPhase === 'in'
+          ? 'animate-route-scrim-in'
+          : '';
 
   return (
     <Suspense
       fallback={
-        <div
-          className="w-full min-h-screen flex items-center justify-center"
-          style={{ backgroundColor: 'var(--bg-base)' }}
-        >
+        <div className="w-full min-h-screen bg-transparent flex items-center justify-center">
           <div
             className="w-7 h-7 rounded-full border-2 border-[var(--accent)] border-t-transparent animate-spin"
             aria-label="Loading screen"
@@ -418,12 +429,20 @@ function AppRoutes() {
         </div>
       }
     >
+      {/* Transient-only route scrim: mounted strictly during 80ms out-phase, unmounted when idle */}
+      {transitionPhase === 'out' && (
+        <div
+          data-transition-scrim="route"
+          aria-hidden="true"
+          className="fixed inset-0 pointer-events-none z-30 siraj-transient-scrim"
+        />
+      )}
       <div
         key={displayLocation.pathname}
         data-route-phase={transitionPhase}
         data-route-path={displayLocation.pathname}
-        className={`w-full h-full page-transition-wrapper ${phaseClass}`}
-        style={{ backgroundColor: 'var(--bg-base)' }}
+        className={`w-full h-full page-transition-wrapper bg-transparent ${phaseClass}`}
+        style={{ background: 'transparent' }}
       >
         <Routes location={displayLocation}>
           <Route path="/" element={<Dashboard />} />

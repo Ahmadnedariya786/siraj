@@ -353,7 +353,7 @@ export default function EidChecklist() {
   if (!currentEidType && !isLoading) {
     return (
       <PageTransition>
-        <div className="min-h-screen flex flex-col" style={{ background: "var(--bg-base)" }}>
+        <div className="min-h-screen flex flex-col relative z-10" style={{ background: "transparent" }}>
           <AppBar title={t("eidChecklist") || "Eid Checklist"} showBack={true} />
           
           <div className="flex-1 flex items-center justify-center p-6">
@@ -407,7 +407,7 @@ export default function EidChecklist() {
   if (isLoading || !eidInfo) {
     return (
       <PageTransition>
-        <div className="min-h-screen pb-32" style={{ background: "var(--bg-base)" }}>
+        <div className="min-h-screen pb-32 relative z-10" style={{ background: "transparent" }}>
           <AppBar title={t("eidChecklist") || "Eid Checklist"} showBack={true} />
           <div className="flex items-center justify-center h-64">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2" style={{ borderColor: "var(--accent)" }}></div>

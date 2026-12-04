@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSettings } from '@/contexts/SettingsContext';
 
-export type FadeThroughPhase = 'idle' | 'out' | 'in';
+export type FadeThroughPhase = 'idle' | 'out' | 'swap' | 'in';
 
 export function isMotionAllowed(animationEnabled: boolean): boolean {
   if (!animationEnabled) return false;
@@ -23,14 +23,19 @@ export function isMotionAllowed(animationEnabled: boolean): boolean {
 }
 
 /**
- * Coordinates a ghost-free fade-through-scrim switch (80ms out -> swap -> 140ms in).
+ * Coordinates a strict ghost-free fade-through-scrim switch:
+ *   80ms out-complete -> 0-opacity swap frame (key bump) -> 140ms new-in -> idle.
+ * Transient scrim (`isScrimVisible`) is active ONLY during the 80ms out-phase.
  * Runs synchronously in a single tick when reduced-motion or Fluid animations are OFF.
  */
 export function useFadeThroughSwitch() {
   const { animationEnabled } = useSettings();
   const [phase, setPhase] = useState<FadeThroughPhase>('idle');
+  const [switchKey, setSwitchKey] = useState(0);
   const outTimerRef = useRef<number | null>(null);
   const inTimerRef = useRef<number | null>(null);
+  const raf1Ref = useRef<number | null>(null);
+  const raf2Ref = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
     if (outTimerRef.current !== null) {
@@ -40,6 +45,14 @@ export function useFadeThroughSwitch() {
     if (inTimerRef.current !== null) {
       window.clearTimeout(inTimerRef.current);
       inTimerRef.current = null;
+    }
+    if (raf1Ref.current !== null) {
+      cancelAnimationFrame(raf1Ref.current);
+      raf1Ref.current = null;
+    }
+    if (raf2Ref.current !== null) {
+      cancelAnimationFrame(raf2Ref.current);
+      raf2Ref.current = null;
     }
   }, []);
 
@@ -53,20 +66,30 @@ export function useFadeThroughSwitch() {
 
       if (!isMotionAllowed(animationEnabled)) {
         applyUpdate();
+        setSwitchKey((k) => k + 1);
         setPhase('idle');
         return;
       }
 
       setPhase('out');
-      outTimerRef.current = window.setTimeout(() => {
-        outTimerRef.current = null;
-        applyUpdate();
-        setPhase('in');
-        inTimerRef.current = window.setTimeout(() => {
-          inTimerRef.current = null;
-          setPhase('idle');
-        }, 145);
-      }, 80);
+      // Wait for CSS out-animation first paint frame, then 84ms so opacity:0 completes before swap
+      raf1Ref.current = requestAnimationFrame(() => {
+        raf1Ref.current = null;
+        outTimerRef.current = window.setTimeout(() => {
+          outTimerRef.current = null;
+          setPhase('swap');
+          applyUpdate();
+          setSwitchKey((k) => k + 1);
+          raf2Ref.current = requestAnimationFrame(() => {
+            raf2Ref.current = null;
+            setPhase('in');
+            inTimerRef.current = window.setTimeout(() => {
+              inTimerRef.current = null;
+              setPhase('idle');
+            }, 145);
+          });
+        }, 84);
+      });
     },
     [animationEnabled, clearTimers]
   );
@@ -74,13 +97,17 @@ export function useFadeThroughSwitch() {
   const phaseClassName =
     phase === 'out'
       ? 'animate-route-scrim-out'
-      : phase === 'in'
-        ? 'animate-route-scrim-in'
-        : '';
+      : phase === 'swap'
+        ? 'animate-route-scrim-hold-zero'
+        : phase === 'in'
+          ? 'animate-route-scrim-in'
+          : '';
 
   return {
     phase,
     phaseClassName,
+    switchKey,
+    isScrimVisible: phase === 'out',
     triggerSwitch,
     motionAllowed: isMotionAllowed(animationEnabled),
   };

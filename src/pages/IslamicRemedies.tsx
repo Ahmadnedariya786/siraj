@@ -213,7 +213,7 @@ export default function IslamicRemedies() {
   const [activeIndexes, setActiveIndexes] = useState<Record<string, number>>({});
   const [indexHistory, setIndexHistory] = useState<Record<string, number[]>>({});
   const [copied, setCopied] = useState(false);
-  const { phaseClassName: switchPhaseClass, triggerSwitch } = useFadeThroughSwitch();
+  const { phaseClassName: switchPhaseClass, switchKey, isScrimVisible, triggerSwitch } = useFadeThroughSwitch();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [dailyRemedy, setDailyRemedy] = useState(() => remedyGamification.getDailyRemedy());
@@ -308,6 +308,7 @@ export default function IslamicRemedies() {
     const mood = selectedMood;
     const prevIdx = activeIndexes[mood.id] ?? 0;
     const nextIndex = pickMoodIndex(mood, [prevIdx]);
+    const itemSnapshot = currentItem;
     triggerSwitch(() => {
       setTranslatedRemedyText("");
       setIsTranslatingRemedy(langKey !== "en");
@@ -316,8 +317,8 @@ export default function IslamicRemedies() {
         [mood.id]: [...(prev[mood.id] || []), prevIdx].slice(-20),
       }));
       setActiveIndexes((prev) => ({ ...prev, [mood.id]: nextIndex }));
-      if (currentItem) {
-        remedyGamification.updateStats(mood.id, currentItem.type);
+      if (itemSnapshot) {
+        remedyGamification.updateStats(mood.id, itemSnapshot.type);
       }
     });
   };
@@ -465,7 +466,7 @@ export default function IslamicRemedies() {
               <p className={`text-sm font-bold text-[var(--text-primary)] truncate ${isUrdu ? "font-urdu" : ""}`}>
                 {moodTitle}
               </p>
-              <p className={`text-xs text-[var(--text-secondary)] truncate ${switchPhaseClass}`} dir="ltr">
+              <p key={`hdr-ref-${switchKey}`} className={`text-xs text-[var(--text-secondary)] truncate ${switchPhaseClass}`} dir="ltr">
                 {currentItem.reference}
               </p>
             </div>
@@ -488,8 +489,18 @@ export default function IslamicRemedies() {
           </div>
         </header>
 
+        {/* Transient-only item scrim: mounted strictly during 80ms out-phase */}
+        {isScrimVisible && (
+          <div
+            data-transition-scrim="remedy"
+            aria-hidden="true"
+            className="fixed inset-0 pointer-events-none z-20 siraj-transient-scrim"
+          />
+        )}
+
         {/* Tight Natural Flex Flow */}
         <div
+          key={`body-${switchKey}`}
           data-testid="remedy-detail-body"
           className={`w-full max-w-lg mx-auto px-4 pt-3 space-y-4 overflow-x-hidden box-border ${switchPhaseClass}`}
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}

@@ -258,14 +258,6 @@ const Hadith = () => {
   return (
     <PageTransition>
     <div className="min-h-screen bg-transparent pb-4 relative overflow-hidden safe-top z-10" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
-      {/* Islamic geometric pattern overlay */}
-      <div className="absolute inset-0 opacity-[0.03] pointer-events-none">
-        <div className="absolute inset-0" style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d4af37' fill-opacity='1'%3E%3Cpath d='M30 30l15-15v30L30 30zm0 0L15 15v30l15-15z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          backgroundSize: '60px 60px'
-        }} />
-      </div>
-
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6 relative z-10">
         {/* Header */}
         <div className="flex items-center gap-3">

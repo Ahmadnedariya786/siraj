@@ -255,7 +255,7 @@ export default function EnhancedEbooksPage() {
 
   // --- Main Render ---
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-transparent relative z-10">
       {/* Header */}
       <header className="sticky top-0 z-40 bg-[var(--surface)] border-b border-[var(--border)] safe-top">
         <div className="px-4 py-4 space-y-4">

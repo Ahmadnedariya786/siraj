@@ -104,9 +104,7 @@ export default function HaidhTracker() {
 
   if (!isAuthenticated) {
     return (
-      <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center p-5"
-        style={{ background: "radial-gradient(ellipse at 60% 20%, rgba(244,63,94,0.12) 0%, transparent 60%), radial-gradient(ellipse at 20% 80%, rgba(139,92,246,0.08) 0%, transparent 50%), oklch(var(--background))" }}
-      >
+      <div className="min-h-[100dvh] w-full relative z-10 flex flex-col items-center justify-center p-5 bg-transparent">
         <button
           onClick={goBack}
           className="absolute top-6 left-5 w-10 h-10 rounded-full flex items-center justify-center bg-muted/60 border border-border hover:bg-muted transition-colors"
@@ -182,7 +180,7 @@ export default function HaidhTracker() {
 
   // ── Main app ───────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 bg-background text-foreground z-[100] flex flex-col">
+    <div className="h-[100dvh] w-full bg-transparent text-foreground relative z-10 flex flex-col overflow-hidden">
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <header className="shrink-0 relative overflow-hidden border-b border-border/60 safe-top"
         style={{ background: "linear-gradient(135deg, rgba(244,63,94,0.08) 0%, rgba(139,92,246,0.04) 100%)" }}

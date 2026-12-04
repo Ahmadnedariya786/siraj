@@ -21,8 +21,6 @@ export function LayoutManager({ children }: LayoutManagerProps) {
       id="main-content"
       role="main"
     >
-      {/* Non-fixed top aura that scrolls naturally with page content */}
-      <div className="theme-top-aura" aria-hidden="true" />
       {children}
     </main>
   );

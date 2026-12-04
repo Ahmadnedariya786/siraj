@@ -50,7 +50,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
   const [displayedName, setDisplayedName] = useState<AsmaNameItem | null>(selectedName);
   const [displayedIndex, setDisplayedIndex] = useState<number>(currentIndex);
   const displayedNumberRef = useRef<number | null>(selectedName?.number ?? null);
-  const { phaseClassName: itemSwitchClass, triggerSwitch, motionAllowed } = useFadeThroughSwitch();
+  const { phaseClassName: itemSwitchClass, switchKey, isScrimVisible, triggerSwitch, motionAllowed } = useFadeThroughSwitch();
 
   const isOpen = Boolean(selectedName);
   const activeName = displayedName ?? selectedName;
@@ -362,7 +362,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
         aria-labelledby="name-detail-title"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[340px] max-h-[84dvh] overflow-y-auto rounded-[28px] outline-none select-none"
+        className="relative w-full max-w-[340px] max-h-[84dvh] overflow-y-auto rounded-[28px] outline-none select-none"
         style={{
           background: 'var(--surface)',
           border: '1px solid var(--border)',
@@ -390,6 +390,14 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
             sliceEndSecRef.current = null;
           }}
         />
+        {/* Transient-only modal scrim: mounted strictly during 80ms out-phase */}
+        {isScrimVisible && (
+          <div
+            data-transition-scrim="names-modal"
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none z-30 rounded-[28px] siraj-transient-scrim"
+          />
+        )}
         {/* Top Calligraphy Banner (Opaque var(--surface-2)) */}
         <div
           className="relative px-4 pt-4 pb-6 text-center border-b"
@@ -401,6 +409,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
           {/* Top bar: Number medallion + crisp 40px Close button */}
           <div className="flex items-center justify-between mb-3">
             <span
+              key={`num-${switchKey}`}
               dir="ltr"
               className={`inline-flex items-center justify-center w-10 h-10 rounded-full text-sm font-extrabold tabular-nums border ${itemSwitchClass}`}
               style={{
@@ -413,6 +422,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
             </span>
 
             <span
+              key={`idx-${switchKey}`}
               dir="ltr"
               className={`text-[11px] font-bold tracking-wider uppercase tabular-nums px-2.5 py-1 rounded-full border ${itemSwitchClass}`}
               style={{
@@ -442,6 +452,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
 
           {/* Arabic Calligraphy (zero letter-spacing) */}
           <h2
+            key={`title-${switchKey}`}
             id="name-detail-title"
             dir="rtl"
             className={`text-5xl font-arabic font-bold leading-[1.6] py-1 ${itemSwitchClass}`}
@@ -457,7 +468,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
         {/* Body Content */}
         <div className="p-5 space-y-4">
           {/* Transliteration & Localized Meaning (stacked cleanly in flex-col gap-1) */}
-          <div className={`flex flex-col items-center text-center gap-1 ${itemSwitchClass}`}>
+          <div key={`meta-${switchKey}`} className={`flex flex-col items-center text-center gap-1 ${itemSwitchClass}`}>
             <div className="flex items-center justify-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em]" style={{ color: 'var(--accent-text)' }}>
               <span className={isUrdu ? 'font-urdu tracking-normal text-xs' : ''}>
                 {ui.attributeLabel}
@@ -484,6 +495,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
 
           {/* Localized Reflection Box */}
           <div
+            key={`refl-${switchKey}`}
             className={`rounded-2xl p-4 border relative ${itemSwitchClass}`}
             dir={isUrdu ? 'rtl' : 'ltr'}
             style={{

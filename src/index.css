@@ -863,11 +863,8 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Lit page background: subtle vertical gradient var(--bg-base) to var(--bg-elev)
-     PLUS soft radial accent glow at top center (var(--accent-glow) at 10-14% opacity, large radius) */
-  body,
-  .bg-background,
-  div[class*="min-h-screen"][class*="bg-[var(--bg-base)]"] {
+  /* Lit page background on body ONLY (strictly below #root and .theme-app-pattern) */
+  body {
     background-color: var(--bg-base);
     background-image:
       radial-gradient(ellipse 100% 55% at 50% -8%, rgba(212, 175, 55, 0.12) 0%, transparent 70%),
@@ -989,11 +986,11 @@
     -webkit-tap-highlight-color: transparent !important;
   }
 
-  /* Route Fade-Through-Scrim Transition (80ms fade to scrim, then new route fades in; zero double-text ghost) */
+  /* Route Fade-Through-Scrim Transition (80ms fade out over transient scrim -> swap -> 140ms fade in; transparent when idle) */
   .page-transition-wrapper {
     width: 100%;
     min-height: 100%;
-    background-color: var(--bg-base);
+    background: transparent;
   }
 
   @keyframes sirajRouteScrimOut {
@@ -1018,9 +1015,23 @@
     }
   }
 
+  @keyframes sirajTransientScrimPulse {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 0.45;
+    }
+  }
+
   .animate-route-scrim-out {
-    animation: sirajRouteScrimOut 80ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: sirajRouteScrimOut 80ms cubic-bezier(0.4, 0, 1, 1) forwards;
     will-change: opacity;
+  }
+
+  .animate-route-scrim-hold-zero {
+    animation: none !important;
+    opacity: 0 !important;
   }
 
   .animate-route-scrim-in,
@@ -1029,22 +1040,39 @@
     will-change: opacity;
   }
 
+  .siraj-transient-scrim {
+    background-color: var(--bg-base);
+    animation: sirajTransientScrimPulse 80ms cubic-bezier(0.4, 0, 1, 1) forwards;
+    will-change: opacity;
+  }
+
   html[data-animations="off"] .animate-route-scrim-out,
+  html[data-animations="off"] .animate-route-scrim-hold-zero,
   html[data-animations="off"] .animate-route-scrim-in,
   html[data-animations="off"] .animate-page-enter,
   .no-animations .animate-route-scrim-out,
+  .no-animations .animate-route-scrim-hold-zero,
   .no-animations .animate-route-scrim-in,
   .no-animations .animate-page-enter {
     animation: none !important;
     opacity: 1 !important;
   }
 
+  html[data-animations="off"] .siraj-transient-scrim,
+  .no-animations .siraj-transient-scrim {
+    display: none !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .animate-route-scrim-out,
+    .animate-route-scrim-hold-zero,
     .animate-route-scrim-in,
     .animate-page-enter {
       animation: none !important;
       opacity: 1 !important;
+    }
+    .siraj-transient-scrim {
+      display: none !important;
     }
   }
 

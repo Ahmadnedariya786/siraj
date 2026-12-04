@@ -1181,6 +1181,139 @@ export function scanDomOverflow(
   return { count: offending.length, items: offending, hasScreenShift };
 }
 
+function isCssColorOpaqueOrTinted(bgColor: string): boolean {
+  const raw = (bgColor || '').trim().toLowerCase();
+  if (!raw || raw === 'transparent' || raw === 'none') return false;
+  if (raw === 'rgba(0, 0, 0, 0)') return false;
+  const rgbaMatch = raw.match(/^rgba?\(([^)]+)\)$/);
+  if (rgbaMatch) {
+    const parts = rgbaMatch[1].split(/[\s,/]+/).filter(Boolean);
+    if (parts.length >= 4) {
+      const alpha = parseFloat(parts[3]);
+      return Number.isFinite(alpha) ? alpha > 0.001 : true;
+    }
+    return true;
+  }
+  return true;
+}
+
+function hasVisiblePaint(cs: CSSStyleDeclaration): boolean {
+  if (cs.backgroundImage && cs.backgroundImage !== 'none') return true;
+  return isCssColorOpaqueOrTinted(cs.backgroundColor);
+}
+
+/**
+ * Pattern Visibility & Veil Regression Guard:
+ * Asserts zero full-viewport elements (or pseudo-elements / persistent transition scrims)
+ * above `.theme-app-pattern` have computed opacity > 0 and non-transparent background while idle.
+ */
+export function scanPatternVisibilityVeil(): {
+  checked: boolean;
+  patternActive: boolean;
+  veils: string[];
+} {
+  if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return { checked: false, patternActive: true, veils: [] };
+  }
+  const vw = window.innerWidth || 0;
+  const vh = window.innerHeight || 0;
+  if (vw <= 0 || vh <= 0) {
+    return { checked: false, patternActive: true, veils: [] };
+  }
+
+  const rootContainer = document.getElementById('root');
+  if (!rootContainer) {
+    return { checked: false, patternActive: true, veils: [] };
+  }
+
+  const veils: string[] = [];
+  const patternEl = rootContainer.querySelector<HTMLElement>('.theme-app-pattern');
+  let patternActive = false;
+
+  if (!patternEl) {
+    veils.push('Missing .theme-app-pattern canvas layer inside #root');
+  } else {
+    const pcs = window.getComputedStyle(patternEl);
+    const pOpacity = parseFloat(pcs.opacity || '0');
+    const sigPattern = window.getComputedStyle(document.documentElement).getPropertyValue('--sig-pattern').trim();
+    patternActive = pcs.display !== 'none' && pOpacity > 0 && Boolean(sigPattern && sigPattern !== 'none');
+    if (!patternActive) {
+      veils.push(`.theme-app-pattern inactive (display=${pcs.display}, opacity=${pcs.opacity}, --sig-pattern=${sigPattern || 'empty'})`);
+    }
+  }
+
+  const routeWrapper = rootContainer.querySelector<HTMLElement>('.page-transition-wrapper');
+  const routePhase = routeWrapper?.getAttribute('data-route-phase') || 'idle';
+  const isIdle = routePhase === 'idle';
+
+  if (isIdle) {
+    const activeScrims = document.querySelectorAll<HTMLElement>('[data-transition-scrim]');
+    activeScrims.forEach((scrim) => {
+      const scs = window.getComputedStyle(scrim);
+      const sOpacity = parseFloat(scs.opacity || '1');
+      if (scs.display !== 'none' && scs.visibility !== 'hidden' && sOpacity > 0) {
+        veils.push(`Persistent [data-transition-scrim="${scrim.getAttribute('data-transition-scrim') || ''}"] visible while idle (opacity=${scs.opacity})`);
+      }
+    });
+  }
+
+  const allInRoot = rootContainer.querySelectorAll<HTMLElement>('*');
+  allInRoot.forEach((el) => {
+    if (el === patternEl || (patternEl && patternEl.contains(el))) return;
+    if (el.closest('[role="dialog"], [role="alertdialog"], [data-radix-portal]')) return;
+    if (el.matches('.theme-card, .card, [data-card], header, nav')) return;
+    if (!isIdle && el.hasAttribute('data-transition-scrim')) return;
+
+    const cs = window.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const opacity = parseFloat(cs.opacity || '1');
+    if (!(opacity > 0)) return;
+
+    const rect = el.getBoundingClientRect();
+    const isFullViewport = rect.width >= vw - 4 && rect.height >= vh - 4;
+    const isPageShellLayer =
+      el.classList.contains('page-transition-wrapper') ||
+      el.classList.contains('theme-top-aura') ||
+      el.hasAttribute('data-transition-scrim') ||
+      (typeof el.className === 'string' && el.className.includes('min-h-screen'));
+
+    if ((isFullViewport || isPageShellLayer) && hasVisiblePaint(cs)) {
+      const tag = el.tagName.toLowerCase();
+      const cls = typeof el.className === 'string'
+        ? '.' + el.className.split(' ').filter(Boolean).slice(0, 3).join('.')
+        : '';
+      veils.push(
+        `<${tag}${cls}> (${Math.round(rect.width)}x${Math.round(rect.height)}, pos=${cs.position}, z=${cs.zIndex}, opacity=${cs.opacity}, bg=${cs.backgroundColor})`
+      );
+    }
+  });
+
+  // Check pseudo-elements on #root, #main-content, and .page-transition-wrapper
+  const pseudoTargets: Array<{ label: string; el: HTMLElement | null }> = [
+    { label: '#root', el: rootContainer },
+    { label: '#main-content', el: document.getElementById('main-content') },
+    { label: '.page-transition-wrapper', el: routeWrapper },
+  ];
+  pseudoTargets.forEach(({ label, el }) => {
+    if (!el) return;
+    (['::before', '::after'] as const).forEach((pseudo) => {
+      const pcs = window.getComputedStyle(el, pseudo);
+      if (!pcs.content || pcs.content === 'none' || pcs.content === 'normal') return;
+      if (pcs.display === 'none' || pcs.visibility === 'hidden') return;
+      const pOpacity = parseFloat(pcs.opacity || '1');
+      if (pOpacity > 0 && hasVisiblePaint(pcs)) {
+        veils.push(`${label}${pseudo} overlay (opacity=${pcs.opacity}, bg=${pcs.backgroundColor})`);
+      }
+    });
+  });
+
+  return {
+    checked: true,
+    patternActive,
+    veils,
+  };
+}
+
 /**
  * Executes the active 8-point system health scan live.
  */
@@ -1229,21 +1362,30 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       });
     }
 
-    if (missingTokens.length === 0) {
+    const veilScan = scanPatternVisibilityVeil();
+
+    if (missingTokens.length === 0 && veilScan.veils.length === 0) {
       checks.push({
         id: 'theme-tokens',
         name: 'Theme Token Integrity',
         status: 'PASS',
-        summary: `All 17 root CSS tokens active on DOM • Theme: ${activeTheme}`,
-        details: `17/17 design system tokens verified non-empty on document.documentElement.\nTheme ID: ${activeTheme}\nVerified tokens: ${REQUIRED_THEME_TOKENS.join(', ')}`,
+        summary: `All 17 root CSS tokens active • 0 idle viewport veils • Theme: ${activeTheme}`,
+        details: `17/17 design system tokens verified non-empty on document.documentElement.\nPattern Visibility Guard: ${veilScan.checked ? 'PASS (0 full-viewport veils above .theme-app-pattern while idle)' : 'Skipped (no DOM viewport)'}\nTheme ID: ${activeTheme}\nVerified tokens: ${REQUIRED_THEME_TOKENS.join(', ')}`,
       });
     } else {
+      const failureParts: string[] = [];
+      if (missingTokens.length > 0) {
+        failureParts.push(`${missingTokens.length} missing root tokens`);
+      }
+      if (veilScan.veils.length > 0) {
+        failureParts.push(`${veilScan.veils.length} viewport veil(s) above pattern`);
+      }
       checks.push({
         id: 'theme-tokens',
         name: 'Theme Token Integrity',
         status: 'FAIL',
-        summary: `${missingTokens.length} missing root theme tokens on DOM`,
-        details: `Missing tokens: ${missingTokens.join(', ')}\nActive theme: ${activeTheme}`,
+        summary: failureParts.join(' • '),
+        details: `Active theme: ${activeTheme}\nMissing tokens: ${missingTokens.length > 0 ? missingTokens.join(', ') : 'none'}\nDetected veils above .theme-app-pattern:\n${veilScan.veils.length > 0 ? veilScan.veils.map((v, i) => `${i + 1}. ${v}`).join('\n') : 'none'}`,
       });
     }
   } catch (err) {
