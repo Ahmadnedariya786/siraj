@@ -674,6 +674,21 @@ function fetchJson(url) {
   });
 }
 
+class ChromeInfraError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'ChromeInfraError';
+  }
+}
+
+function isInfraError(err) {
+  if (!err) return false;
+  if (err instanceof ChromeInfraError) return true;
+  if (err.name === 'AssertionError' || err.code === 'ERR_ASSERTION') return false;
+  const msg = String(err.message || err);
+  return /ECONNREFUSED|ECONNRESET|ETIMEDOUT|CDP socket closed|WebSocket|spawn .* (ENOENT|EACCES|EPERM)|DevToolsActivePort/i.test(msg);
+}
+
 async function runHeadlessScreenshots(specMod) {
   if (process.env.SKIP_ICON_SCREENSHOTS === '1' || process.env.SKIP_ICON_SCREENSHOTS === 'true') {
     console.log('[3/4] SKIPPED (SKIP_ICON_SCREENSHOTS=1) - math-only mode: contrast & safe-zone assertions from [2/4] remain enforced');
@@ -699,41 +714,121 @@ async function runHeadlessScreenshots(specMod) {
 
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
-  const cdpPort = 9345;
   const tempProfile = path.join(os.tmpdir(), `siraj-legibility-${Date.now()}`);
   fs.mkdirSync(tempProfile, { recursive: true });
+
+  const stderrLines = [];
+  let stderrPartial = '';
+  let chromeExited = false;
+  let chromeExitInfo = '';
 
   const chromeProc = spawn(
     browserPath,
     [
       '--headless=new',
-      '--disable-gpu',
       '--no-sandbox',
-      `--remote-debugging-port=${cdpPort}`,
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--remote-debugging-port=0',
       `--user-data-dir=${tempProfile}`,
       '--window-size=360,800',
       'about:blank',
     ],
-    { stdio: 'ignore' }
+    { stdio: ['ignore', 'ignore', 'pipe'] }
   );
+
+  let stderrPort = null;
+  if (chromeProc.stderr) {
+    chromeProc.stderr.on('data', (chunk) => {
+      const text = stderrPartial + chunk.toString('utf8');
+      const parts = text.split(/\r?\n/);
+      stderrPartial = parts.pop() || '';
+      for (const line of parts) {
+        if (line.trim()) {
+          stderrLines.push(line.trim());
+          if (stderrLines.length > 30) stderrLines.shift();
+          const m = line.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//);
+          if (m) stderrPort = parseInt(m[1], 10);
+        }
+      }
+    });
+  }
+
+  chromeProc.on('error', (err) => {
+    chromeExited = true;
+    chromeExitInfo = `spawn error: ${err.message}`;
+  });
+  chromeProc.on('exit', (code, signal) => {
+    chromeExited = true;
+    chromeExitInfo = `exit code=${code} signal=${signal || 'none'}`;
+  });
+
+  const getStderrTail = () => {
+    const tail = stderrPartial.trim() ? [...stderrLines, stderrPartial.trim()] : [...stderrLines];
+    return tail.slice(-5);
+  };
 
   let cdp = null;
   try {
+    const activePortFile = path.join(tempProfile, 'DevToolsActivePort');
+    let cdpPort = null;
     let wsUrl = null;
-    for (let i = 0; i < 40; i++) {
-      await new Promise((r) => setTimeout(r, 150));
-      try {
-        const list = await fetchJson(`http://127.0.0.1:${cdpPort}/json`);
-        if (Array.isArray(list) && list[0]?.webSocketDebuggerUrl) {
-          wsUrl = list[0].webSocketDebuggerUrl;
-          break;
-        }
-      } catch {}
-    }
-    assert(wsUrl, 'Failed to connect to Headless Chrome CDP');
 
-    cdp = new CdpClient(wsUrl);
-    await cdp.connect();
+    for (let attempt = 1; attempt <= 10; attempt++) {
+      await new Promise((r) => setTimeout(r, 500));
+
+      if (!cdpPort && fs.existsSync(activePortFile)) {
+        try {
+          const rawPort = fs.readFileSync(activePortFile, 'utf8').trim().split(/\r?\n/)[0];
+          const parsed = parseInt(rawPort, 10);
+          if (Number.isFinite(parsed) && parsed > 0) cdpPort = parsed;
+        } catch {}
+      }
+      if (!cdpPort && stderrPort) {
+        cdpPort = stderrPort;
+      }
+
+      if (cdpPort) {
+        try {
+          const list = await fetchJson(`http://127.0.0.1:${cdpPort}/json`);
+          if (Array.isArray(list) && list[0]?.webSocketDebuggerUrl) {
+            wsUrl = list[0].webSocketDebuggerUrl;
+            break;
+          }
+        } catch {}
+      }
+
+      if (chromeExited && !wsUrl) {
+        break;
+      }
+    }
+
+    if (!wsUrl) {
+      const tail = getStderrTail();
+      if (tail.length > 0) {
+        console.warn('      Chrome stderr tail (last 5 lines):');
+        tail.forEach((l) => console.warn(`        ${l}`));
+      }
+      const reason = chromeExited
+        ? `Chrome exited (${chromeExitInfo})`
+        : cdpPort
+          ? `CDP /json unreachable on port ${cdpPort} after 10 retries`
+          : 'DevToolsActivePort not ready after 10 retries';
+      throw new ChromeInfraError(reason);
+    }
+
+    try {
+      cdp = new CdpClient(wsUrl);
+      await cdp.connect();
+    } catch (connErr) {
+      const tail = getStderrTail();
+      if (tail.length > 0) {
+        console.warn('      Chrome stderr tail (last 5 lines):');
+        tail.forEach((l) => console.warn(`        ${l}`));
+      }
+      throw new ChromeInfraError(`CDP WebSocket connect failed: ${connErr.message || connErr}`);
+    }
+
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -777,6 +872,12 @@ async function runHeadlessScreenshots(specMod) {
       fs.writeFileSync(shotPath, Buffer.from(shot.data, 'base64'));
       console.log(`      Saved ${mode} screenshot -> ${shotPath}`);
     }
+  } catch (err) {
+    if (isInfraError(err)) {
+      console.warn(`[3/4] DEGRADED (${err.message}) - math-only mode: contrast & safe-zone assertions from [2/4] remain enforced`);
+      return;
+    }
+    throw err;
   } finally {
     if (cdp) cdp.close();
     try {
