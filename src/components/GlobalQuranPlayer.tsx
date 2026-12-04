@@ -14,6 +14,7 @@ import { downloadManager } from "@/lib/download-manager";
 import { quranService } from "@/lib/quran-service";
 import { usePlayerInsetRef } from "@/lib/player-inset";
 import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
+import { recordBreadcrumb } from "@/lib/diagnostics-engine";
 
 const formatTime = (time: number): string => {
     if (!time || isNaN(time)) return "0:00";
@@ -113,14 +114,17 @@ export function GlobalQuranPlayer() {
 
         // Check availability — automatically fallback to a full reciter instead of failing
         if (reciter.surahList && reciter.surahList.length > 0 && !reciter.surahList.includes(surahNumber)) {
-            console.warn(`Surah ${surahNumber} not in current reciter's list, finding stream with full coverage`);
             const fallbackReciter = reciters.find(r => r.name.includes('Mishary') && (!r.surahList || r.surahList.includes(surahNumber)))
                 || reciters.find(r => !r.surahList || r.surahList.length === 0 || r.surahList.includes(surahNumber));
 
             if (fallbackReciter && fallbackReciter.id !== reciter.id) {
+                console.info(`[handled-fallback] [audio/reciter-resolver] Surah ${surahNumber} not in current reciter's list, auto-switching to ${fallbackReciter.name || fallbackReciter.id}`);
+                recordBreadcrumb('INFO', `[handled-fallback] [audio/reciter-resolver] Surah ${surahNumber} not in current reciter's list, auto-switching to full-coverage stream`);
                 updateState({ reciter: fallbackReciter });
                 return;
             }
+
+            console.warn(`Surah ${surahNumber} not in current reciter's list, and no full-coverage fallback stream was found`);
         }
 
         const loadAudio = async () => {
