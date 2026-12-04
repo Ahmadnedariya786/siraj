@@ -136,13 +136,15 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
       }}
     >
       <div
-        className="w-full max-w-md rounded-2xl p-5 sm:p-6 space-y-4 relative animate-in zoom-in-95 duration-200 sheet-scroll-contain"
+        className="w-full max-w-md rounded-2xl p-5 sm:p-6 space-y-4 relative animate-in zoom-in-95 duration-200 sheet-scroll-contain select-none"
         style={{
           background: 'var(--surface)',
           border: '1.5px solid var(--accent)',
           boxShadow: '0 20px 50px rgba(0, 0, 0, 0.85)',
           color: 'var(--text-primary)',
           overscrollBehavior: 'contain',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -170,8 +172,15 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
           <div>
             <h2
               id="owner-security-title"
-              className="font-bold tracking-tight flex items-center gap-1.5"
-              style={{ color: 'var(--text-primary)', fontSize: '0.96rem', whiteSpace: 'nowrap' }}
+              className="font-bold tracking-tight flex items-center gap-1.5 select-none"
+              style={{
+                color: 'var(--text-primary)',
+                fontSize: '0.96rem',
+                whiteSpace: 'nowrap',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+              }}
             >
               <span>🔒 {displayTitle}</span>
             </h2>
@@ -198,7 +207,7 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
                 }}
                 disabled={isVerifying || isCooldownActive}
                 placeholder={isCooldownActive ? 'Security cooldown active...' : 'Enter Owner Master Key'}
-                className="h-11 pr-12 text-sm rounded-xl font-mono"
+                className="h-11 pr-12 text-sm rounded-xl font-mono select-text"
                 style={{
                   background: 'var(--surface-2)',
                   borderColor: errorMessage ? 'var(--danger)' : 'var(--border)',

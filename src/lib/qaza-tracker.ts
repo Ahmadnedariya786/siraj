@@ -1,7 +1,7 @@
 import { getMenstrualModeData } from './haidh-tracker';
 import { type PrayerName, resolvePrayerTimes, type DailyPrayers } from './salah-tracker';
 import { safeSetLocalStorageItem } from './cache-manager';
-import { islamicCalendarService } from './islamic-calendar-service';
+import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
 
 export type { PrayerName };
 
@@ -630,73 +630,14 @@ export const getDetailedHijriDate = (dateStr: string): DetailedHijriDate => {
       const gregorian = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       const gregorianDay = d.toLocaleDateString('en-US', { weekday: 'long' });
 
-      // Apply regional/stored Hijri offset (-1d for India/Karachi preset default)
-      let offset = -1;
-      if (typeof localStorage !== 'undefined') {
-        const storedOffset = localStorage.getItem('hijri-date-offset');
-        if (storedOffset !== null) {
-          const parsed = parseInt(storedOffset, 10);
-          if (!isNaN(parsed)) offset = parsed;
-        }
-      }
-      const dOffset = new Date(year, month, day);
-      if (offset !== 0) {
-        dOffset.setDate(dOffset.getDate() + offset);
-      }
-
-      let hijriDay = 1;
-      let hijriMonth = 5;
-      let hijriYear = 1448;
-      let parsed = false;
-
-      try {
-        const intl = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
-          day: 'numeric',
-          month: 'numeric',
-          year: 'numeric',
-        });
-        const p = intl.formatToParts(dOffset);
-        for (const part of p) {
-          if (part.type === 'day') hijriDay = parseInt(part.value, 10);
-          else if (part.type === 'month') hijriMonth = parseInt(part.value, 10);
-          else if (part.type === 'year') {
-            const cleanYear = parseInt(part.value.replace(/[^0-9]/g, ''), 10);
-            if (!isNaN(cleanYear) && cleanYear >= 1300 && cleanYear <= 1600) {
-              hijriYear = cleanYear;
-            }
-          }
-        }
-        if (
-          hijriDay >= 1 &&
-          hijriDay <= 30 &&
-          hijriMonth >= 1 &&
-          hijriMonth <= 12 &&
-          hijriYear >= 1300 &&
-          hijriYear <= 1600
-        ) {
-          parsed = true;
-        }
-      } catch {
-        parsed = false;
-      }
-
-      if (!parsed) {
-        try {
-          const calc = islamicCalendarService.calculateIslamicDate(dOffset);
-          hijriDay = parseInt(calc.hijri.day, 10) || 1;
-          hijriMonth = calc.hijri.month.number || 5;
-          hijriYear = parseInt(calc.hijri.year, 10) || 1448;
-        } catch {
-          hijriDay = day;
-          hijriMonth = 5;
-          hijriYear = 1448;
-        }
-      }
-
+      const unified = convertGregorianToHijri(dateStr, getStoredHijriOffset());
+      const hijriDay = unified?.hijriDay ?? day;
+      const hijriMonth = unified?.hijriMonthNumber ?? 5;
+      const hijriYear = unified?.hijriYear ?? 1448;
       const mIdx = Math.max(0, Math.min(11, hijriMonth - 1));
-      const mNameEn = ISLAMIC_MONTH_NAMES_EN[mIdx];
+      const mNameEn = unified?.hijriMonthEn ?? ISLAMIC_MONTH_NAMES_EN[mIdx];
       const mNameArUr = ISLAMIC_MONTH_NAMES_AR_UR[mIdx];
-      const hijriEn = `${hijriDay} ${mNameEn} ${hijriYear} AH`;
+      const hijriEn = unified?.formattedHijri ?? `${hijriDay} ${mNameEn} ${hijriYear} AH`;
       const hijriArUr = `${toArabicDigits(hijriDay)} ${mNameArUr} ${toArabicDigits(hijriYear)} ھ`;
       const fullHijri = `🌙 ${hijriEn} • ${hijriArUr}`;
 

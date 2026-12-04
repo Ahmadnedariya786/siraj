@@ -16,6 +16,7 @@ import { evaluateMakruhState } from '@/lib/makruh-times';
 import { MakruhQazaConfirmationModal } from '@/components/MakruhQazaConfirmationModal';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { pluralize } from '@/lib/pluralize';
+import { useFadeThroughSwitch } from '@/hooks/useFadeThroughSwitch';
 
 /**
  * Single-source parameterized Qaza body template builder.
@@ -97,6 +98,7 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
   const { stats, dateRecords, undatedBacklogTotal, undatedBacklogSummary } = snapshot;
   const [rotationIdx, setRotationIdx] = useState(0);
   const [boundaryKey, setBoundaryKey] = useState(0);
+  const { phaseClassName: bodyPhaseClass, triggerSwitch: triggerBodySwitch } = useFadeThroughSwitch();
 
   const refreshData = useCallback(() => {
     setSnapshot({
@@ -122,14 +124,16 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
     };
   }, [refreshData]);
 
-  // Rotate reminder message every 10 seconds without forcing clock re-renders
+  // Rotate reminder message every 10 seconds using ghost-free fade-through-scrim (80ms out -> swap -> 140ms in)
   useEffect(() => {
     const interval = setInterval(() => {
-      setRotationIdx((prev) => (prev + 1) % 2);
+      triggerBodySwitch(() => {
+        setRotationIdx((prev) => (prev + 1) % 2);
+      });
     }, 10000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [triggerBodySwitch]);
 
   // Makruh time calculation updated on boundaries
   useEffect(() => {
@@ -325,7 +329,8 @@ export const TopQazaReminderBannerComponent: React.FC<TopQazaReminderBannerProps
       {/* ── Row 2: Dynamic Context Reminder Message ── */}
       <div className="mt-1.5 mb-2">
         <p
-          className="leading-snug transition-opacity duration-300"
+          data-testid="qaza-home-body"
+          className={`leading-snug ${bodyPhaseClass}`}
           style={{
             fontSize: '0.72rem',
             fontWeight: 600,

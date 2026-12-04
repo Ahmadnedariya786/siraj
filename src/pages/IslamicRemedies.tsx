@@ -465,7 +465,7 @@ export default function IslamicRemedies() {
               <p className={`text-sm font-bold text-[var(--text-primary)] truncate ${isUrdu ? "font-urdu" : ""}`}>
                 {moodTitle}
               </p>
-              <p className="text-xs text-[var(--text-secondary)] truncate" dir="ltr">
+              <p className={`text-xs text-[var(--text-secondary)] truncate ${switchPhaseClass}`} dir="ltr">
                 {currentItem.reference}
               </p>
             </div>
@@ -490,6 +490,7 @@ export default function IslamicRemedies() {
 
         {/* Tight Natural Flex Flow */}
         <div
+          data-testid="remedy-detail-body"
           className={`w-full max-w-lg mx-auto px-4 pt-3 space-y-4 overflow-x-hidden box-border ${switchPhaseClass}`}
           style={{ paddingBottom: "calc(24px + env(safe-area-inset-bottom, 0px))" }}
         >

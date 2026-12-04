@@ -80,6 +80,17 @@ export function useIslamicCalendar(): UseIslamicCalendarReturn {
       const offset = getStoredHijriOffset();
       const unified = convertGregorianToHijri(today, offset);
 
+      if (unified) {
+        const monthInfo = CANONICAL_HIJRI_MONTHS[unified.hijriMonthNumber - 1] || CANONICAL_HIJRI_MONTHS[0];
+        setHijriDay(String(unified.hijriDay));
+        setHijriMonthNum(unified.hijriMonthNumber);
+        setHijriMonthEn(normalizeHijriMonth(monthInfo.en, unified.hijriMonthNumber));
+        setHijriMonthAr(monthInfo.ar);
+        setHijriYear(String(unified.hijriYear));
+        setHijriWeekday(HIJRI_WEEKDAYS[today.getDay()]);
+        setIsLoading(false);
+      }
+
       let holidays: string[] = [];
       if (location.latitude && location.longitude) {
         const effectiveDate = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset, 12, 0, 0);
@@ -104,7 +115,7 @@ export function useIslamicCalendar(): UseIslamicCalendarReturn {
               location.longitude
             );
           } catch (fetchErr) {
-            console.warn('[useIslamicCalendar] Failed to fetch monthly data:', fetchErr);
+            console.debug('[useIslamicCalendar] Failed to fetch monthly data:', fetchErr);
           }
         }
 
@@ -114,13 +125,6 @@ export function useIslamicCalendar(): UseIslamicCalendarReturn {
       }
 
       if (unified) {
-        const monthInfo = CANONICAL_HIJRI_MONTHS[unified.hijriMonthNumber - 1] || CANONICAL_HIJRI_MONTHS[0];
-        setHijriDay(String(unified.hijriDay));
-        setHijriMonthNum(unified.hijriMonthNumber);
-        setHijriMonthEn(normalizeHijriMonth(monthInfo.en, unified.hijriMonthNumber));
-        setHijriMonthAr(monthInfo.ar);
-        setHijriYear(String(unified.hijriYear));
-        setHijriWeekday(HIJRI_WEEKDAYS[today.getDay()]);
         setHijriHolidays(holidays);
       } else {
         const info = await islamicCalendarService.getIslamicCalendarInfo(now);

@@ -674,7 +674,7 @@ export const quizEconomy = {
       return {
         ...p,
         uses: owned,
-        maxUses: Math.max(cap, owned),
+        maxUses: cap,
       };
     });
   },

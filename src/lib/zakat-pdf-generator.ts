@@ -12,7 +12,7 @@
 import type { ContentLang } from './content-translator';
 import { formatCurrencyAmount } from './zakat-market-api';
 import { getZakatUIStrings } from './zakat-i18n';
-import { islamicCalendarService } from './islamic-calendar-service';
+import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
 import {
   getSelectedLogoEdition,
   getLogoEditionStaticSvgString,
@@ -462,58 +462,20 @@ export const ISLAMIC_MONTH_NAMES: Record<ContentLang, readonly string[]> = {
 };
 
 /**
- * Returns an authentic, correctly formatted Hijri date (e.g. "22 Jumada al-Ula 1448 AH").
- * Safe against all Android WebView Intl quirks.
+ * Returns the authentic Umm al-Qura Hijri date from the single-source hijri-date service.
+ * Safe against all Android WebView Intl quirks with zero duplicated calculation logic.
  */
 export function getAuthenticHijriDate(date: Date = new Date(), lang: ContentLang = 'en'): string {
-  let day = 1;
-  let month = 1; // 1-based (1..12)
-  let year = 1448;
-  let parsedFromIntl = false;
-
-  try {
-    const intl = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    });
-    const parts = intl.formatToParts(date);
-    for (const part of parts) {
-      if (part.type === 'day') day = parseInt(part.value, 10);
-      else if (part.type === 'month') month = parseInt(part.value, 10);
-      else if (part.type === 'year') {
-        const cleanYear = parseInt(part.value.replace(/[^0-9]/g, ''), 10);
-        if (!isNaN(cleanYear) && cleanYear >= 1300 && cleanYear <= 1600) {
-          year = cleanYear;
-        }
-      }
-    }
-    if (day >= 1 && day <= 30 && month >= 1 && month <= 12 && year >= 1300 && year <= 1600) {
-      parsedFromIntl = true;
-    }
-  } catch {
-    parsedFromIntl = false;
+  const unified = convertGregorianToHijri(date, getStoredHijriOffset());
+  if (!unified) {
+    return lang === 'ur' ? '23 جمادی الثانی 1448 ھ' : '23 Jumādā al-ākhirah 1448 AH';
   }
-
-  // Pure-TS offline astronomical fallback if Intl is broken or returns anomalous values
-  if (!parsedFromIntl) {
-    try {
-      const calc = islamicCalendarService.calculateIslamicDate(date);
-      day = parseInt(calc.hijri.day, 10) || 1;
-      month = calc.hijri.month.number || 1;
-      year = parseInt(calc.hijri.year, 10) || 1448;
-    } catch {
-      day = 22;
-      month = 5;
-      year = 1448;
-    }
+  if (lang === 'ur') {
+    const monthIdx = Math.max(0, Math.min(11, unified.hijriMonthNumber - 1));
+    const monthName = ISLAMIC_MONTH_NAMES.ur?.[monthIdx] || unified.hijriMonthAr;
+    return `${unified.hijriDay} ${monthName} ${unified.hijriYear} ھ`;
   }
-
-  const monthIdx = Math.max(0, Math.min(11, month - 1));
-  const monthName = ISLAMIC_MONTH_NAMES[lang]?.[monthIdx] || ISLAMIC_MONTH_NAMES.en[monthIdx];
-  const ahSuffix = lang === 'ur' ? 'ھ' : 'AH';
-
-  return `${day} ${monthName} ${year} ${ahSuffix}`;
+  return unified.formattedHijri;
 }
 
 const logoImageCache = new Map<string, HTMLImageElement>();

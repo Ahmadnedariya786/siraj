@@ -17,6 +17,7 @@ import {
   getMaghribIhtiyatMin,
   setMaghribIhtiyatMin,
 } from "@/lib/prayer-times";
+import { getStoredHijriOffset } from "@/lib/hijri-date";
 import { AladhanAPI } from "@/lib/aladhan-api";
 
 export default function SettingsCalculationPage() {
@@ -27,7 +28,7 @@ export default function SettingsCalculationPage() {
   });
   const [madhab, setMadhabState] = useState<MadhabType>(() => getMadhab());
   const [hijriOffset, setHijriOffset] = useState<string>(() => {
-    return localStorage.getItem('hijri-date-offset') || '0';
+    return String(getStoredHijriOffset());
   });
   const [maghribIhtiyat, setMaghribIhtiyatState] = useState<number>(() => getMaghribIhtiyatMin());
 
@@ -43,7 +44,7 @@ export default function SettingsCalculationPage() {
     const handleOffsetsChange = () => {
       setMaghribIhtiyatState(getMaghribIhtiyatMin());
       setMadhabState(getMadhab());
-      setHijriOffset(localStorage.getItem('hijri-date-offset') || '0');
+      setHijriOffset(String(getStoredHijriOffset()));
     };
     window.addEventListener('prayer-offsets-changed', handleOffsetsChange);
     window.addEventListener('hijri-date-offset-changed', handleOffsetsChange);

@@ -5,7 +5,7 @@
  */
 
 import { gToHApiResponseSchema, safeParseApiResponse } from '@/lib/api-schemas';
-import { CANONICAL_HIJRI_MONTHS, HIJRI_WEEKDAYS, convertGregorianToHijri, normalizeHijriMonth } from '@/lib/hijri-date';
+import { CANONICAL_HIJRI_MONTHS, HIJRI_WEEKDAYS, convertGregorianToHijri, getStoredHijriOffset, normalizeHijriMonth } from '@/lib/hijri-date';
 
 export interface IslamicDate {
   hijri: {
@@ -209,7 +209,7 @@ class IslamicCalendarService {
    * (30-year cycle with 11 leap years). Accurate to within 1-2 days of the
    * moon-sighting calendar — suitable as an offline fallback.
    */
-  calculateIslamicDate(date: Date, offset: number = 0): IslamicDate {
+  calculateIslamicDate(date: Date, offset: number = getStoredHijriOffset()): IslamicDate {
     const unified = convertGregorianToHijri(date, offset);
     const hijriDay = unified?.hijriDay ?? 1;
     const hijriMonth = unified?.hijriMonthNumber ?? 1;

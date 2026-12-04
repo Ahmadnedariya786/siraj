@@ -89,6 +89,15 @@ export class IslamicRamadanAPI {
         return cached;
       }
 
+      // Skip network attempt entirely when no Islamic API key is configured (offline-first)
+      if (!METAL_PRICE_CONSTANTS.ISLAMIC_API_KEY) {
+        console.debug('[IslamicRamadanAPI] No Islamic API key configured; computing locally');
+        const fallbackData = await this.getFallbackRamadanData(latitude, longitude, method);
+        this.saveToCache(fallbackData, latitude, longitude, method);
+        this.cachedRamadanData = fallbackData;
+        return fallbackData;
+      }
+
       // Fetch from Islamic Ramadan API
       const apiData = await this.fetchFromRamadanAPI(latitude, longitude, method, options);
       this.saveToCache(apiData, latitude, longitude, method);
@@ -165,7 +174,8 @@ export class IslamicRamadanAPI {
     
     // Skip API call if no API key is configured
     if (!apiKey) {
-      throw new Error('Islamic API key not configured');
+      console.debug('[IslamicRamadanAPI] No Islamic API key configured; computing locally');
+      return this.getFallbackRamadanData(latitude, longitude, method);
     }
 
     const url = new URL(METAL_PRICE_CONSTANTS.RAMADAN_API);

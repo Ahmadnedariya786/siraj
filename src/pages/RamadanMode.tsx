@@ -275,7 +275,7 @@ export default function RamadanMode() {
           setDailyHadith(ramadanData.fullData.resource.hadith);
         }
       } catch (islamicErr) {
-        console.warn('Islamic Ramadan resource enrich skipped:', islamicErr);
+        console.debug('Islamic Ramadan resource enrich skipped:', islamicErr);
       }
 
       // Schedule Ramadan notifications if it's Ramadan

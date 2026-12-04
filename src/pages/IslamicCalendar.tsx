@@ -105,7 +105,7 @@ export default function IslamicCalendar() {
   useEffect(() => {
     const handleOffsetChange = () => {
       fetchMonthCalendar(currentMonth, currentYear);
-      setHijriOffset(parseInt(localStorage.getItem('hijri-date-offset') || '0', 10));
+      setHijriOffset(getStoredHijriOffset());
     };
     window.addEventListener('hijri-date-offset-changed', handleOffsetChange);
     return () => window.removeEventListener('hijri-date-offset-changed', handleOffsetChange);
@@ -127,7 +127,7 @@ export default function IslamicCalendar() {
     const key = `${year}-${month}`;
     try {
       setLoading(true);
-      const offset = parseInt(localStorage.getItem('hijri-date-offset') || '0', 10);
+      const offset = getStoredHijriOffset();
       const response = await fetch(
         `https://api.aladhan.com/v1/gToHCalendar/${month}/${year}`
       );

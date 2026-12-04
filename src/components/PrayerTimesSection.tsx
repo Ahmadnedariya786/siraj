@@ -19,7 +19,7 @@ import { evaluateMakruhState, formatCountdownRemaining, type MakruhWindowInfo } 
 import { evaluateNaflPrayers } from '@/lib/nafl-prayers';
 import { computeFullPrayerSchedule, type FullPrayerSchedule } from '@/lib/prayer-times';
 import { getPrimaryMasjid, type MosqueItem } from '@/lib/mosque-service';
-import { islamicCalendarService } from '@/lib/islamic-calendar-service';
+import { convertGregorianToHijri, getStoredHijriOffset } from '@/lib/hijri-date';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
@@ -462,43 +462,10 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
     const dayNum = viewedDate.getDate();
     let hijriPart = '';
 
-    let offset = 0;
-    try {
-      offset = parseInt(localStorage.getItem('hijri-date-offset') || '0', 10);
-      if (isNaN(offset)) offset = 0;
-    } catch {
-      offset = 0;
-    }
-
-    if (offsetSchedule?.date?.hijri) {
-      const h = offsetSchedule.date.hijri;
-      let dayVal = parseInt(h.day, 10);
-      if (!isNaN(dayVal) && offset !== 0) {
-        dayVal = Math.max(1, dayVal + offset);
-      }
-      const rawMonth = h.month?.en || '';
-      const m = rawMonth
-        .replace(/[\u014d\u014c\u00f4\u00d4]/g, 'ū')
-        .replace(/al-ola/gi, 'al-ūlā')
-        .replace(/al-ōlā/gi, 'al-ūlā')
-        .replace(/ō/g, 'ū')
-        .replace(/Jumada al-Thani|Jumada al-akhir|Jumada II/gi, 'Jumādā al-ākhirah')
-        .replace(/Jumada al-Awwal|Jumada al-ūlā|Jumādā I/gi, 'Jumādā al-ūlā');
-      hijriPart = ` • ${dayVal} ${m}`;
-    } else {
-      const effDate = new Date(viewedDate);
-      if (offset !== 0) effDate.setDate(effDate.getDate() + offset);
-      try {
-        const calc = islamicCalendarService.calculateIslamicDate(effDate);
-        if (calc?.hijri) {
-          const m = (calc.hijri.month.en || '')
-            .replace(/Jumada al-Thani|Jumada al-akhir|Jumada II/gi, 'Jumādā al-ākhirah')
-            .replace(/Jumada al-Awwal|Jumada al-ūlā|Jumādā I/gi, 'Jumādā al-ūlā');
-          hijriPart = ` • ${calc.hijri.day} ${m}`;
-        }
-      } catch {
-        // Fallback gracefully
-      }
+    const offset = getStoredHijriOffset();
+    const unified = convertGregorianToHijri(viewedDate, offset);
+    if (unified) {
+      hijriPart = ` • ${unified.hijriDay} ${unified.hijriMonthEn}`;
     }
 
     if (selectedDateOffset === 0) return `${ui.today}, ${monthShort} ${dayNum}${hijriPart}`;

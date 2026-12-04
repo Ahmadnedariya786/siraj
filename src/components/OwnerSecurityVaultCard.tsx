@@ -205,7 +205,7 @@ export const OwnerSecurityVaultCard: React.FC<OwnerSecurityVaultCardProps> = ({
 
   return (
     <div
-      className="p-4 space-y-3.5 rounded-2xl border w-full max-w-full box-border overflow-hidden transition-all duration-300"
+      className="p-4 space-y-3.5 rounded-2xl border w-full max-w-full box-border overflow-hidden transition-all duration-300 select-none"
       style={{
         background: 'var(--surface)',
         borderColor: isUnlocked ? 'var(--accent)' : 'var(--border)',
@@ -229,12 +229,14 @@ export const OwnerSecurityVaultCard: React.FC<OwnerSecurityVaultCardProps> = ({
               <Shield className="w-3.5 h-3.5" />
             </div>
             <Label
-              className="font-extrabold uppercase tracking-wider block shrink-0 text-[var(--text-primary)]"
+              className="font-extrabold uppercase tracking-wider block shrink-0 text-[var(--text-primary)] select-none"
               style={{
                 fontSize: '0.72rem',
                 fontWeight: 800,
                 letterSpacing: '0.04em',
                 whiteSpace: 'nowrap',
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
               }}
             >
               Owner Vault
@@ -501,7 +503,7 @@ export const OwnerSecurityVaultCard: React.FC<OwnerSecurityVaultCardProps> = ({
                     value={currentKeyInput}
                     onChange={(e) => setCurrentKeyInput(e.target.value)}
                     placeholder="Enter current key"
-                    className="h-10 text-xs font-mono pr-11"
+                    className="h-10 text-xs font-mono pr-11 select-text"
                     style={{
                       background: 'var(--bg-base)',
                       borderColor: 'var(--border)',
@@ -532,7 +534,7 @@ export const OwnerSecurityVaultCard: React.FC<OwnerSecurityVaultCardProps> = ({
                     value={newKeyInput}
                     onChange={(e) => setNewKeyInput(e.target.value)}
                     placeholder="At least 4 characters"
-                    className="h-10 text-xs font-mono pr-11"
+                    className="h-10 text-xs font-mono pr-11 select-text"
                     style={{
                       background: 'var(--bg-base)',
                       borderColor: 'var(--border)',
@@ -563,7 +565,7 @@ export const OwnerSecurityVaultCard: React.FC<OwnerSecurityVaultCardProps> = ({
                     value={confirmKeyInput}
                     onChange={(e) => setConfirmKeyInput(e.target.value)}
                     placeholder="Repeat new secret key"
-                    className="h-10 text-xs font-mono pr-11"
+                    className="h-10 text-xs font-mono pr-11 select-text"
                     style={{
                       background: 'var(--bg-base)',
                       borderColor: 'var(--border)',

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { getStoredHijriOffset } from '@/lib/hijri-date';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
   ArrowLeft,
@@ -502,8 +503,7 @@ const SettingsSubPage: React.FC = () => {
     setMadhabState(getMadhab());
     setNotificationPrefs(notificationManager.getPreferences());
 
-    const savedOffset = localStorage.getItem('hijri-date-offset');
-    if (savedOffset) setHijriOffset(savedOffset);
+    setHijriOffset(String(getStoredHijriOffset()));
 
     getStorageStats().then(setStorageStats);
     getStorageBreakdown().then(setStorageBreakdown).catch(() => {});

@@ -17,7 +17,7 @@ import {
   STORAGE_KEYS,
   ActiveBooster,
 } from '@/data/quiz-store-data';
-import { ALL_STORE_ITEMS, getStoreItemById, meetsRequirements } from '@/data/store-catalog';
+import { ALL_STORE_ITEMS, POWERUP_MAX_CAPS, getPowerUpMaxCap, getStoreItemById, meetsRequirements } from '@/data/store-catalog';
 import { quizEconomy } from '@/lib/quiz-economy';
 
 function safeParseJson<T>(raw: string | null): T | null {
@@ -99,9 +99,12 @@ export class QuizStore {
       const owned = state.powerups[item.id] || 0;
       const canAfford = currentXP >= item.cost;
       const unlocked = meetsRequirements(item, state.level, achievements, state.categoryMastery);
+      const maxInventory =
+        item.id in POWERUP_MAX_CAPS ? getPowerUpMaxCap(item.id) : item.maxInventory;
 
       return {
         ...item,
+        maxInventory,
         owned,
         canAfford,
         unlocked,

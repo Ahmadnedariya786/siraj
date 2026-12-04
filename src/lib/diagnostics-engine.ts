@@ -259,6 +259,8 @@ function hydrateStore(): void {
               msg.includes('[updatechecker] check failed') ||
               msg.includes('failed to fetch monthly calendar') ||
               msg.includes('error fetching islamic date') ||
+              msg.includes('failed to fetch ramadan data from islamic api') ||
+              msg.includes('islamic api key not configured') ||
               msg.includes('resource failed to load: <img>');
 
             if (isResolvedStartupIssue) {

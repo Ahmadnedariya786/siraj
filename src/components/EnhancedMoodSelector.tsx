@@ -9,6 +9,7 @@ import { useGlobalQuran } from "@/lib/global-quran";
 import { useToast } from "@/hooks/use-toast";
 import { pickNonRepeatingIndex } from "@/lib/non-repeating-picker";
 import { remedyGamification } from "@/lib/remedy-gamification";
+import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 
 const storageKeyForMood = (moodId: string) => `dashboard-mood-remedy-${moodId}`;
 
@@ -35,6 +36,7 @@ export function EnhancedMoodSelector() {
 
   const { playSurah, reciter } = useGlobalQuran();
   const { toast } = useToast();
+  const { phaseClassName: switchPhaseClass, triggerSwitch } = useFadeThroughSwitch();
 
   useEffect(() => {
     setSelectedMood(initialMood);
@@ -45,20 +47,24 @@ export function EnhancedMoodSelector() {
   const remedyId = currentItem ? `${selectedMood?.id}-${currentIndex}` : '';
 
   const handleMoodClick = (mood: Mood) => {
-    setSelectedMood(mood);
-    setActiveIndexes((prev) => {
-      if (typeof prev[mood.id] === "number") return prev;
-      return { ...prev, [mood.id]: pickMoodIndex(mood) };
+    triggerSwitch(() => {
+      setSelectedMood(mood);
+      setActiveIndexes((prev) => {
+        if (typeof prev[mood.id] === "number") return prev;
+        return { ...prev, [mood.id]: pickMoodIndex(mood) };
+      });
     });
   };
 
   const handleNext = () => {
     if (!selectedMood) return;
     const nextIndex = pickMoodIndex(selectedMood, [currentIndex]);
-    setActiveIndexes((prev) => ({ ...prev, [selectedMood.id]: nextIndex }));
-    if (currentItem) {
-      remedyGamification.updateStats(selectedMood.id, currentItem.type);
-    }
+    triggerSwitch(() => {
+      setActiveIndexes((prev) => ({ ...prev, [selectedMood.id]: nextIndex }));
+      if (currentItem) {
+        remedyGamification.updateStats(selectedMood.id, currentItem.type);
+      }
+    });
   };
 
   const handlePlaySurah = () => {
@@ -184,6 +190,7 @@ export function EnhancedMoodSelector() {
 
       {selectedMood && currentItem ? (
         <Card className="border-border/60 bg-gradient-to-br from-card via-card to-primary/5 p-6 shadow-sm overflow-hidden">
+          <div className={switchPhaseClass}>
           <div className="flex items-start justify-between gap-4 mb-4">
             <div className="flex items-center gap-4">
               <div className={`rounded-2xl p-3 transition-all duration-300 ${selectedMood.gradient} shadow-lg`}>
@@ -240,6 +247,7 @@ export function EnhancedMoodSelector() {
               <ArrowRight className="me-2 h-4 w-4" />
               Next
             </Button>
+          </div>
           </div>
         </Card>
       ) : (

@@ -61,6 +61,7 @@ export class ZakatNisabService {
       }
 
       if (!this.hasConfiguredApiKey()) {
+        console.debug('[ZakatNisabService] No Islamic API key configured; computing locally');
         return this.getFallbackNisab(currency, standard, unit);
       }
 

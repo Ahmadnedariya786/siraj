@@ -55,10 +55,10 @@ export const REGIONAL_PRESETS: Record<string, RegionalPrayerPreset> = {
     madhab: 'hanafi',
     dhuhrZawaalSafetyMin: 5,
     maghribIhtiyatMin: 3,
-    hijriOffset: -1,
+    hijriOffset: 0,
     fajrAngle: 18,
     ishaAngle: 18,
-    summary: 'Karachi (18°/18°) • Hanafi • Dhuhr +5m • Maghrib +3m • -1d Hijri',
+    summary: 'Karachi (18°/18°) • Hanafi • Dhuhr +5m • Maghrib +3m • 0d Hijri',
   },
   saudi_arabia: {
     id: 'saudi_arabia',
@@ -363,6 +363,15 @@ export function autoApplyRegionalPresetIfFirstMigration(
   try {
     const alreadyApplied = localStorage.getItem(REGIONAL_PRESET_APPLIED_FLAG);
     if (alreadyApplied === 'true') {
+      if (localStorage.getItem('noor_hijri_umalqura_v5_aligned') !== 'true') {
+        if (localStorage.getItem('hijri-date-offset') === '-1') {
+          localStorage.setItem('hijri-date-offset', '0');
+          localStorage.removeItem('cached_prayer_times');
+          localStorage.removeItem('noor_cached_dashboard_prayers');
+          window.dispatchEvent(new Event('hijri-date-offset-changed'));
+        }
+        localStorage.setItem('noor_hijri_umalqura_v5_aligned', 'true');
+      }
       return false;
     }
     const preset = getRegionalPrayerPreset(countryCodeOrName, lat, lng);

@@ -1808,6 +1808,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
 
             {/* ── STICKY / PROMINENT LIVE ZAKAT SUMMARY & ACTION CARD ── */}
             <div
+              data-testid="zakat-summary-card"
               className="rounded-[22px] p-4 sm:p-5 bg-[var(--surface)] border border-[var(--border)] space-y-4 shadow-md"
               style={{
                 boxShadow: '0 8px 32px -8px var(--accent-glow), inset 0 1px 0 var(--card-sheen-line, var(--card-sheen))',
@@ -1820,7 +1821,8 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
                   style={{ flex: 1, minWidth: 0, lineHeight: isUrdu ? 1.85 : 1.5 }}
                 >
                   <span
-                    className="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 border"
+                    data-testid="zakat-summary-seal"
+                    className="min-w-[22px] h-[22px] px-1 rounded-full inline-flex items-center justify-center text-[11px] font-bold shrink-0 border box-border"
                     style={{
                       background: 'var(--accent-soft)',
                       borderColor: 'var(--border)',

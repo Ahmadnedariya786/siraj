@@ -38,6 +38,16 @@ export const HIJRI_WEEKDAYS = [
 export function getStoredHijriOffset(): number {
   try {
     if (typeof localStorage === 'undefined') return 0;
+    // One-time v5 alignment: clear legacy -1d South Asia auto-offset so app aligns with Umm al-Qura
+    if (
+      localStorage.getItem('noor_prayer_precision_v3_migrated') === 'true' &&
+      localStorage.getItem('noor_hijri_umalqura_v5_aligned') !== 'true'
+    ) {
+      if (localStorage.getItem('hijri-date-offset') === '-1') {
+        localStorage.setItem('hijri-date-offset', '0');
+      }
+      localStorage.setItem('noor_hijri_umalqura_v5_aligned', 'true');
+    }
     const raw = parseInt(localStorage.getItem('hijri-date-offset') || '0', 10);
     if (!Number.isFinite(raw)) return 0;
     return Math.max(-2, Math.min(2, raw));
@@ -103,7 +113,7 @@ function calculateTabularFallback(date: Date): { day: number; month: number; yea
     Math.floor(y / 400) -
     32045;
 
-  const hijriEpoch = 1948439.5;
+  const hijriEpoch = 1948438.5;
   const daysSinceEpoch = Math.floor(julianDay - hijriEpoch);
   const yearLength = (yr: number) => (isTabularHijriLeapYear(yr) ? 355 : 354);
 
@@ -131,25 +141,27 @@ function calculateTabularFallback(date: Date): { day: number; month: number; yea
 }
 
 function computeUmmAlQuraParts(effectiveDate: Date): { day: number; month: number; year: number } {
-  try {
-    const fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-      day: 'numeric',
-      month: 'numeric',
-      year: 'numeric',
-    });
-    const parts = fmt.formatToParts(effectiveDate);
-    const day = parseInt(parts.find((p) => p.type === 'day')?.value || '', 10);
-    const month = parseInt(parts.find((p) => p.type === 'month')?.value || '', 10);
-    const year = parseInt(parts.find((p) => p.type === 'year')?.value || '', 10);
-    if (
-      Number.isFinite(day) && day >= 1 && day <= 30 &&
-      Number.isFinite(month) && month >= 1 && month <= 12 &&
-      Number.isFinite(year) && year >= 1
-    ) {
-      return { day, month, year };
+  for (const locale of ['en-u-ca-islamic-umalqura-nu-latn', 'en-u-ca-islamic-umalqura']) {
+    try {
+      const fmt = new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'numeric',
+        year: 'numeric',
+      });
+      const parts = fmt.formatToParts(effectiveDate);
+      const day = parseInt((parts.find((p) => p.type === 'day')?.value || '').replace(/[^0-9]/g, ''), 10);
+      const month = parseInt((parts.find((p) => p.type === 'month')?.value || '').replace(/[^0-9]/g, ''), 10);
+      const year = parseInt((parts.find((p) => p.type === 'year')?.value || '').replace(/[^0-9]/g, ''), 10);
+      if (
+        Number.isFinite(day) && day >= 1 && day <= 30 &&
+        Number.isFinite(month) && month >= 1 && month <= 12 &&
+        Number.isFinite(year) && year >= 1300 && year <= 1600
+      ) {
+        return { day, month, year };
+      }
+    } catch {
+      // Try next locale or tabular fallback
     }
-  } catch {
-    // Fallback to tabular calculation when Intl islamic-umalqura is unavailable
   }
   return calculateTabularFallback(effectiveDate);
 }
@@ -251,7 +263,7 @@ export function convertHijriToGregorian(
     days += m % 2 === 1 ? 30 : 29;
   }
   days += safeDay - 1;
-  const epoch = 1948439.5;
+  const epoch = 1948438.5;
   const jdn = Math.round(epoch + days);
   const l = jdn + 68569;
   const n = Math.floor((4 * l) / 146097);

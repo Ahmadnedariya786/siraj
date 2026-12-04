@@ -963,6 +963,25 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* Select-lock all modal and section headings so long-press never opens OS copy menu */
+  h1,
+  h2,
+  h3,
+  h4,
+  [role="dialog"] h1,
+  [role="dialog"] h2,
+  [role="dialog"] h3,
+  [role="dialog"] h4,
+  [role="alertdialog"] h1,
+  [role="alertdialog"] h2,
+  [role="alertdialog"] h3,
+  [role="alertdialog"] h4,
+  #owner-security-title {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
   :focus-visible,
   *:focus-visible {
     outline: 1px solid var(--accent) !important;

@@ -7,6 +7,7 @@ import { useGlobalQuran } from "@/lib/global-quran";
 import { useToast } from "@/hooks/use-toast";
 import { pickNonRepeatingIndex } from "@/lib/non-repeating-picker";
 import { remedyGamification } from "@/lib/remedy-gamification";
+import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 import { cn } from "@/lib/utils";
 
 const storageKeyForMood = (moodId: string) => `dashboard-mood-remedy-${moodId}`;
@@ -33,6 +34,7 @@ export function MoodSelector() {
   const [copied, setCopied] = useState(false);
   const { playSurah, reciter } = useGlobalQuran();
   const { toast } = useToast();
+  const { phaseClassName: switchPhaseClass, triggerSwitch } = useFadeThroughSwitch();
 
   const currentIndex = selectedMood ? activeIndexes[selectedMood.id] ?? 0 : 0;
   const currentItem = selectedMood ? selectedMood.content[currentIndex] ?? selectedMood.content[0] : null;
@@ -44,20 +46,24 @@ export function MoodSelector() {
   const isFavorite = currentItem && selectedMood ? remedyGamification.isFavorite(remedyId) : false;
 
   const handleMoodClick = (mood: Mood) => {
-    setSelectedMood(mood);
-    setActiveIndexes((prev) => {
-      if (typeof prev[mood.id] === "number") return prev;
-      return { ...prev, [mood.id]: pickMoodIndex(mood) };
+    triggerSwitch(() => {
+      setSelectedMood(mood);
+      setActiveIndexes((prev) => {
+        if (typeof prev[mood.id] === "number") return prev;
+        return { ...prev, [mood.id]: pickMoodIndex(mood) };
+      });
     });
   };
 
   const handleAnotherRemedy = () => {
     if (!selectedMood) return;
     const nextIndex = pickMoodIndex(selectedMood, [currentIndex]);
-    setActiveIndexes((prev) => ({ ...prev, [selectedMood.id]: nextIndex }));
-    if (currentItem) {
-      remedyGamification.updateStats(selectedMood.id, currentItem.type);
-    }
+    triggerSwitch(() => {
+      setActiveIndexes((prev) => ({ ...prev, [selectedMood.id]: nextIndex }));
+      if (currentItem) {
+        remedyGamification.updateStats(selectedMood.id, currentItem.type);
+      }
+    });
   };
 
   const handlePlaySurah = () => {
@@ -178,6 +184,7 @@ export function MoodSelector() {
 
       {selectedMood && currentItem ? (
         <Card className="space-y-3 border-border/60 bg-background/80 p-4">
+          <div className={cn("space-y-3", switchPhaseClass)}>
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={cn("rounded-xl bg-gradient-to-br p-2", selectedMood.gradient)}>
@@ -225,6 +232,7 @@ export function MoodSelector() {
             <button onClick={handleAnotherRemedy} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold transition-colors ml-auto">
               Next <ArrowRight className="h-3 w-3" />
             </button>
+          </div>
           </div>
         </Card>
       ) : (
