@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  clampHijriOffset,
   convertGregorianToHijri,
   convertHijriToGregorian,
+  detectDefaultHijriOffset,
+  detectDeviceHijriRegion,
   dismissHijriBasisNudge,
   getHijriBasisInfo,
   getStoredHijriOffset,
@@ -78,45 +81,65 @@ describe('Hijri Single Source — Umm al-Qura & Jantri Basis Fixtures', () => {
     assert.equal(dec10_jn.hijriMonthEn, 'Jumādā al-ākhirah');
   });
 
-  it('manual offset +1 wins over preset and updates basis label', () => {
+  it('manual offset +2 wins over Jantri preset and supports -5..+5 range', () => {
     createMockStorage();
     setStoredHijriBasis(-1, true);
     assert.equal(getStoredHijriOffset(), -1);
     assert.equal(getHijriBasisInfo(-1, 'en').label, 'Jantri');
     assert.equal(getHijriBasisInfo(-1, 'ur').label, 'جنتری');
 
-    setStoredHijriBasis(1, true);
-    assert.equal(getStoredHijriOffset(), 1);
-    assert.equal(getHijriBasisInfo(1, 'en').label, 'Custom +1');
-    assert.equal(getHijriBasisInfo(1, 'ur').label, 'کسٹم +1');
+    setStoredHijriBasis(2, true);
+    assert.equal(getStoredHijriOffset(), 2);
+    assert.equal(getHijriBasisInfo(2, 'en').label, 'Custom +2');
+    assert.equal(getHijriBasisInfo(2, 'ur').label, 'کسٹم +2');
 
     const dec05_custom = convertGregorianToHijri('2026-12-05', getStoredHijriOffset());
     assert.ok(dec05_custom);
-    assert.equal(dec05_custom.formattedHijri, '26 Jumādā al-ākhirah 1448 AH');
+    assert.equal(dec05_custom.formattedHijri, '27 Jumādā al-ākhirah 1448 AH');
+
+    assert.equal(clampHijriOffset(-5), -5);
+    assert.equal(clampHijriOffset(5), 5);
+    assert.equal(clampHijriOffset(-8), -5);
+    assert.equal(clampHijriOffset(8), 5);
+    assert.equal(getHijriBasisInfo(-5, 'en').label, 'Custom -5');
+    assert.equal(getHijriBasisInfo(5, 'en').label, 'Custom +5');
   });
 
-  it('shows one-time nudge for India/Pakistan only until chosen or dismissed', () => {
+  it('auto-detects regional defaults for IN/PK/BD/SA/AE/US/GB locales', () => {
+    assert.equal(detectDefaultHijriOffset({ locale: 'en-IN' }), -1);
+    assert.equal(detectDefaultHijriOffset({ locale: 'hi-IN' }), -1);
+    assert.equal(detectDefaultHijriOffset({ locale: 'ur-PK' }), -1);
+    assert.equal(detectDefaultHijriOffset({ locale: 'bn-BD' }), -1);
+    assert.equal(detectDefaultHijriOffset({ locale: 'ar-SA' }), 0);
+    assert.equal(detectDefaultHijriOffset({ locale: 'ar-AE' }), 0);
+    assert.equal(detectDefaultHijriOffset({ locale: 'en-US' }), 0);
+    assert.equal(detectDefaultHijriOffset({ locale: 'en-GB' }), 0);
+    assert.equal(detectDeviceHijriRegion({ locale: 'en-IN' }).region, 'south_asia_jantri');
+    assert.equal(detectDeviceHijriRegion({ locale: 'ar-SA' }).region, 'saudi_gulf');
+    assert.equal(detectDeviceHijriRegion({ locale: 'en-US' }).region, 'rest_of_world');
+  });
+
+  it('shows one-time nudge for India/Pakistan/Bangladesh only until chosen or dismissed and preserves Jantri default on dismiss', () => {
     createMockStorage();
     assert.equal(shouldShowHijriBasisNudge('India', 'Mumbai, India'), true);
     assert.equal(shouldShowHijriBasisNudge('Pakistan', 'Lahore, Pakistan'), true);
+    assert.equal(shouldShowHijriBasisNudge('Bangladesh', 'Dhaka, Bangladesh'), true);
     assert.equal(shouldShowHijriBasisNudge('Saudi Arabia', 'Makkah, Saudi Arabia'), false);
 
+    // Simulating preset-applied Jantri (-1) without explicit user choice: nudge still appears
+    setStoredHijriBasis(-1, false);
+    assert.equal(shouldShowHijriBasisNudge('India', 'Mumbai, India'), true);
+    assert.equal(getStoredHijriOffset(), -1);
+
+    // Dismissing nudge hides it forever and keeps Jantri (-1)
     dismissHijriBasisNudge();
     assert.equal(shouldShowHijriBasisNudge('India', 'Mumbai, India'), false);
+    assert.equal(getStoredHijriOffset(), -1);
 
+    // Explicit choice also hides nudge forever
     createMockStorage();
-    setStoredHijriBasis(-1, true);
+    setStoredHijriBasis(0, true);
     assert.equal(shouldShowHijriBasisNudge('Pakistan', 'Karachi, Pakistan'), false);
-  });
-
-  it('auto-heals legacy -1d South Asia auto-offset on v5 migration', () => {
-    const store = createMockStorage([
-      ['noor_prayer_precision_v3_migrated', 'true'],
-      ['hijri-date-offset', '-1'],
-    ]);
-
     assert.equal(getStoredHijriOffset(), 0);
-    assert.equal(store.get('hijri-date-offset'), '0');
-    assert.equal(store.get('noor_hijri_umalqura_v5_aligned'), 'true');
   });
 });

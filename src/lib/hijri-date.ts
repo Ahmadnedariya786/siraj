@@ -43,7 +43,150 @@ export interface HijriBasisInfo {
 
 export function clampHijriOffset(offset: number): number {
   if (!Number.isFinite(offset)) return 0;
-  return Math.max(-2, Math.min(2, Math.trunc(offset)));
+  return Math.max(-5, Math.min(5, Math.trunc(offset)));
+}
+
+export type HijriRegionBucket = 'south_asia_jantri' | 'saudi_gulf' | 'rest_of_world';
+
+export interface LocaleDetectionInput {
+  locale?: string;
+  languages?: readonly string[];
+  timeZone?: string;
+  country?: string;
+  locationName?: string;
+}
+
+const SOUTH_ASIA_JANTRI_COUNTRIES = new Set(['IN', 'PK', 'BD']);
+const SAUDI_GULF_COUNTRIES = new Set(['SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'YE']);
+
+function extractLocaleRegion(tag?: string): string | null {
+  if (!tag || typeof tag !== 'string') return null;
+  const cleaned = tag.trim();
+  if (!cleaned) return null;
+  const match = cleaned.match(/[-_]([A-Za-z]{2})(?:$|[-_])/);
+  if (match) return match[1].toUpperCase();
+  if (/^[A-Za-z]{2}$/.test(cleaned)) return cleaned.toUpperCase();
+  return null;
+}
+
+export function detectDeviceHijriRegion(input?: LocaleDetectionInput): {
+  region: HijriRegionBucket;
+  defaultOffset: number;
+  basisId: HijriBasisId;
+} {
+  const hasExplicitInput = Boolean(
+    input &&
+      (input.locale !== undefined ||
+        input.languages !== undefined ||
+        input.timeZone !== undefined ||
+        input.country !== undefined ||
+        input.locationName !== undefined)
+  );
+
+  const countryText = `${input?.country || ''} ${input?.locationName || ''}`.trim().toLowerCase();
+  if (countryText) {
+    if (
+      /\bindia\b/.test(countryText) ||
+      /\bpakistan\b/.test(countryText) ||
+      /\bbangladesh\b/.test(countryText) ||
+      /\bin\b/.test(countryText) ||
+      /\bpk\b/.test(countryText) ||
+      /\bbd\b/.test(countryText)
+    ) {
+      return { region: 'south_asia_jantri', defaultOffset: -1, basisId: 'jantri' };
+    }
+    if (
+      /\bsaudi\b/.test(countryText) ||
+      /\bmakkah\b/.test(countryText) ||
+      /\briyadh\b/.test(countryText) ||
+      /\bjeddah\b/.test(countryText) ||
+      /\bemirates\b/.test(countryText) ||
+      /\bdubai\b/.test(countryText) ||
+      /\babu dhabi\b/.test(countryText) ||
+      /\bkuwait\b/.test(countryText) ||
+      /\bqatar\b/.test(countryText) ||
+      /\bdoha\b/.test(countryText) ||
+      /\bbahrain\b/.test(countryText) ||
+      /\boman\b/.test(countryText) ||
+      /\bmuscat\b/.test(countryText) ||
+      /\byemen\b/.test(countryText) ||
+      /\b(?:sa|ae|kw|qa|bh|om|ye)\b/.test(countryText)
+    ) {
+      return { region: 'saudi_gulf', defaultOffset: 0, basisId: 'umalqura' };
+    }
+  }
+
+  const candidateTags: string[] = [];
+  if (input?.languages?.length) candidateTags.push(...input.languages);
+  if (input?.locale) candidateTags.push(input.locale);
+
+  if (!hasExplicitInput) {
+    if (typeof navigator !== 'undefined') {
+      if (Array.isArray(navigator.languages)) candidateTags.push(...navigator.languages);
+      if (navigator.language) candidateTags.push(navigator.language);
+    }
+    try {
+      if (typeof Intl !== 'undefined') {
+        const resolvedLocale = Intl.DateTimeFormat().resolvedOptions().locale;
+        if (resolvedLocale) candidateTags.push(resolvedLocale);
+      }
+    } catch {
+      // Ignore Intl fallback errors
+    }
+  }
+
+  for (const tag of candidateTags) {
+    const region = extractLocaleRegion(tag);
+    if (!region) continue;
+    if (SOUTH_ASIA_JANTRI_COUNTRIES.has(region)) {
+      return { region: 'south_asia_jantri', defaultOffset: -1, basisId: 'jantri' };
+    }
+    if (SAUDI_GULF_COUNTRIES.has(region)) {
+      return { region: 'saudi_gulf', defaultOffset: 0, basisId: 'umalqura' };
+    }
+    return { region: 'rest_of_world', defaultOffset: 0, basisId: 'umalqura' };
+  }
+
+  let tz = input?.timeZone;
+  if (!tz && !hasExplicitInput) {
+    try {
+      if (typeof Intl !== 'undefined') {
+        tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      }
+    } catch {
+      // Ignore Intl fallback errors
+    }
+  }
+
+  if (tz) {
+    const tzLower = tz.toLowerCase();
+    if (
+      tzLower === 'asia/kolkata' ||
+      tzLower === 'asia/calcutta' ||
+      tzLower === 'asia/karachi' ||
+      tzLower === 'asia/dhaka' ||
+      tzLower === 'asia/dacca'
+    ) {
+      return { region: 'south_asia_jantri', defaultOffset: -1, basisId: 'jantri' };
+    }
+    if (
+      tzLower === 'asia/riyadh' ||
+      tzLower === 'asia/dubai' ||
+      tzLower === 'asia/kuwait' ||
+      tzLower === 'asia/qatar' ||
+      tzLower === 'asia/bahrain' ||
+      tzLower === 'asia/muscat' ||
+      tzLower === 'asia/aden'
+    ) {
+      return { region: 'saudi_gulf', defaultOffset: 0, basisId: 'umalqura' };
+    }
+  }
+
+  return { region: 'rest_of_world', defaultOffset: 0, basisId: 'umalqura' };
+}
+
+export function detectDefaultHijriOffset(input?: LocaleDetectionInput): number {
+  return detectDeviceHijriRegion(input).defaultOffset;
 }
 
 export const HIJRI_WEEKDAYS = [
@@ -58,20 +201,7 @@ export const HIJRI_WEEKDAYS = [
 
 export function getStoredHijriOffset(): number {
   try {
-    if (typeof localStorage === 'undefined') return 0;
-    // One-time v5 alignment: clear legacy -1d South Asia auto-offset so app aligns with Umm al-Qura
-    if (
-      localStorage.getItem('noor_prayer_precision_v3_migrated') === 'true' &&
-      localStorage.getItem('noor_hijri_umalqura_v5_aligned') !== 'true'
-    ) {
-      if (localStorage.getItem(LEGACY_HIJRI_OFFSET_KEY) === '-1') {
-        localStorage.setItem(LEGACY_HIJRI_OFFSET_KEY, '0');
-      }
-      if (localStorage.getItem(HIJRI_BASIS_STORAGE_KEY) === '-1') {
-        localStorage.setItem(HIJRI_BASIS_STORAGE_KEY, '0');
-      }
-      localStorage.setItem('noor_hijri_umalqura_v5_aligned', 'true');
-    }
+    if (typeof localStorage === 'undefined') return detectDefaultHijriOffset();
 
     const basisRaw = localStorage.getItem(HIJRI_BASIS_STORAGE_KEY);
     if (basisRaw !== null && basisRaw !== '') {
@@ -88,9 +218,9 @@ export function getStoredHijriOffset(): number {
         return clampHijriOffset(parsedLegacy);
       }
     }
-    return 0;
+    return detectDefaultHijriOffset();
   } catch {
-    return 0;
+    return detectDefaultHijriOffset();
   }
 }
 
@@ -119,11 +249,6 @@ export function hasExplicitHijriBasisChoice(): boolean {
     if (typeof localStorage === 'undefined') return true;
     if (localStorage.getItem(HIJRI_BASIS_CHOSEN_KEY) === 'true') return true;
     if (localStorage.getItem(HIJRI_NUDGE_DISMISSED_KEY) === 'true') return true;
-    // Respect pre-existing manual non-zero offset (e.g. -1 set before update)
-    const basisRaw = localStorage.getItem(HIJRI_BASIS_STORAGE_KEY);
-    if (basisRaw !== null && basisRaw !== '' && basisRaw !== '0') return true;
-    const legacyRaw = localStorage.getItem(LEGACY_HIJRI_OFFSET_KEY);
-    if (legacyRaw !== null && legacyRaw !== '' && legacyRaw !== '0') return true;
     return false;
   } catch {
     return true;
@@ -132,13 +257,17 @@ export function hasExplicitHijriBasisChoice(): boolean {
 
 export function isSouthAsianJantriRegion(country?: string, locationName?: string): boolean {
   const haystack = `${country || ''} ${locationName || ''}`.trim().toLowerCase();
-  if (!haystack) return false;
-  return (
-    /\bindia\b/.test(haystack) ||
-    /\bpakistan\b/.test(haystack) ||
-    /\bin\b/.test(haystack) ||
-    /\bpk\b/.test(haystack)
-  );
+  if (haystack) {
+    return (
+      /\bindia\b/.test(haystack) ||
+      /\bpakistan\b/.test(haystack) ||
+      /\bbangladesh\b/.test(haystack) ||
+      /\bin\b/.test(haystack) ||
+      /\bpk\b/.test(haystack) ||
+      /\bbd\b/.test(haystack)
+    );
+  }
+  return detectDeviceHijriRegion().region === 'south_asia_jantri';
 }
 
 export function shouldShowHijriBasisNudge(country?: string, locationName?: string): boolean {

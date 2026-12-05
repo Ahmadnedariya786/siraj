@@ -17,15 +17,24 @@ import {
   setMaghribIhtiyatMin,
 } from "@/lib/prayer-times";
 import { HijriBasisControl } from "@/components/HijriBasisControl";
+import { getHijriBasisInfo, getStoredHijriOffset } from "@/lib/hijri-date";
+import { useLanguage } from "@/contexts/LanguageContext-new";
 
 export default function SettingsCalculationPage() {
   const { toast } = useToast();
   const location = useLocationState();
+  const { language } = useLanguage();
   const [timeFormat, setTimeFormat] = useState<'12h' | '24h'>(() => {
     return (localStorage.getItem('time-format') as '12h' | '24h') || '12h';
   });
   const [madhab, setMadhabState] = useState<MadhabType>(() => getMadhab());
   const [maghribIhtiyat, setMaghribIhtiyatState] = useState<number>(() => getMaghribIhtiyatMin());
+  const [hijriOffset, setHijriOffsetState] = useState<number>(() => getStoredHijriOffset());
+  const hijriBasisInfo = useMemo(
+    () => getHijriBasisInfo(hijriOffset, language === 'ur' ? 'ur' : 'en'),
+    [hijriOffset, language]
+  );
+  const signedHijriOffset = hijriOffset > 0 ? `+${hijriOffset}` : `${hijriOffset}`;
 
   const regionalPreset = useMemo(() => {
     return getRegionalPrayerPreset(
@@ -39,6 +48,7 @@ export default function SettingsCalculationPage() {
     const handleOffsetsChange = () => {
       setMaghribIhtiyatState(getMaghribIhtiyatMin());
       setMadhabState(getMadhab());
+      setHijriOffsetState(getStoredHijriOffset());
     };
     window.addEventListener('prayer-offsets-changed', handleOffsetsChange);
     window.addEventListener('hijri-date-offset-changed', handleOffsetsChange);
@@ -77,11 +87,24 @@ export default function SettingsCalculationPage() {
               borderColor: 'var(--accent)',
             }}
           >
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
-                Regional Calculation Standard
-              </h3>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-[var(--accent-text)] shrink-0" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)]">
+                  Regional Calculation Standard
+                </h3>
+              </div>
+              <span
+                data-testid="settings-header-hijri-basis"
+                className="text-[10px] font-bold px-2.5 py-0.5 rounded-full whitespace-nowrap"
+                style={{
+                  background: 'var(--accent-soft)',
+                  color: 'var(--accent-text)',
+                  border: '1px solid var(--accent)',
+                }}
+              >
+                Hijri: {hijriBasisInfo.label} ({signedHijriOffset}d)
+              </span>
             </div>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
               Detected region: <strong className="text-[var(--text-primary)]">{regionalPreset.regionLabel}</strong>.

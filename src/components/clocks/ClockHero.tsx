@@ -325,7 +325,7 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
                 border: '1px solid var(--border)',
               }}
             >
-              {basisInfo.label}
+              ({basisInfo.label})
             </span>
           </div>
         )}

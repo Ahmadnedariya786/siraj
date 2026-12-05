@@ -77,17 +77,13 @@ export function readHomeLastStateSync(): HomeLastStateSnapshot | null {
     if (!parsed || parsed.version !== 1 || !Array.isArray(parsed.prayers)) {
       return null;
     }
-    const staleLegacyHijriOffset =
-      localStorage.getItem('noor_prayer_precision_v3_migrated') === 'true' &&
-      localStorage.getItem('noor_hijri_umalqura_v5_aligned') !== 'true' &&
-      localStorage.getItem('hijri-date-offset') === '-1';
     inMemoryHomeSnapshot = {
       version: 1,
       updatedAt: Number(parsed.updatedAt || Date.now()),
       dateKey: typeof parsed.dateKey === 'string' ? parsed.dateKey : getLocalDateKey(),
       theme: typeof parsed.theme === 'string' ? parsed.theme : 'oxford-gold',
       locationLabel: typeof parsed.locationLabel === 'string' ? parsed.locationLabel : '',
-      hijriDate: staleLegacyHijriOffset ? '' : typeof parsed.hijriDate === 'string' ? parsed.hijriDate : '',
+      hijriDate: typeof parsed.hijriDate === 'string' ? parsed.hijriDate : '',
       prayers: parsed.prayers,
       nextPrayer: parsed.nextPrayer ?? { name: '', time: '--:--', targetTimeIso: null },
       suhoorIftaar: parsed.suhoorIftaar,

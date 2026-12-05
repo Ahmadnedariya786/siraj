@@ -349,7 +349,7 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
                   border: '1px solid var(--border)',
                 }}
               >
-                {basisInfo.label}
+                ({basisInfo.label})
               </span>
             </div>
             <h2 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight truncate mt-0.5">

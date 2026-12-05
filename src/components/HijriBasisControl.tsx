@@ -83,47 +83,52 @@ export const HijriBasisControl: React.FC = () => {
       </div>
 
       {/* Basis Preset Chips (Starting Points) */}
-      <div
-        className="grid grid-cols-2 gap-2 p-1 rounded-xl"
-        style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
-      >
-        <button
-          type="button"
-          onClick={() => applyOffset(0)}
-          className="py-2.5 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer min-w-0"
-          style={{
-            background:
-              offset === 0
-                ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
-                : 'transparent',
-            color: offset === 0 ? 'var(--on-accent)' : 'var(--text-secondary)',
-            boxShadow: offset === 0 ? '0 2px 8px rgba(0,0,0,0.2)' : 'none',
-          }}
+      <div className="space-y-1.5">
+        <div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] px-0.5">
+          {isUr ? 'ابتدائی انتخاب — ضرورت کے مطابق ایڈجسٹ کریں' : 'Starting point — adjust if needed'}
+        </div>
+        <div
+          className="grid grid-cols-2 gap-2 p-1 rounded-xl"
+          style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}
         >
-          <span className="leading-tight">
-            {isUr ? 'ام القریٰ (سعودی)' : 'Umm al-Qura (Saudi)'}
-          </span>
-          <span className="text-[10px] font-normal opacity-80">0d</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => applyOffset(0)}
+            className="py-2.5 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer min-w-0"
+            style={{
+              background:
+                offset === 0
+                  ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
+                  : 'transparent',
+              color: offset === 0 ? 'var(--on-accent)' : 'var(--text-secondary)',
+              boxShadow: offset === 0 ? '0 2px 8px rgba(0,0,0,0.2)' : 'none',
+            }}
+          >
+            <span className="leading-tight">
+              {isUr ? 'ام القریٰ (سعودی)' : 'Umm al-Qura (Saudi)'}
+            </span>
+            <span className="text-[10px] font-normal opacity-80">0d</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => applyOffset(-1)}
-          className="py-2.5 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer min-w-0"
-          style={{
-            background:
-              offset === -1
-                ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
-                : 'transparent',
-            color: offset === -1 ? 'var(--on-accent)' : 'var(--text-secondary)',
-            boxShadow: offset === -1 ? '0 2px 8px rgba(0,0,0,0.2)' : 'none',
-          }}
-        >
-          <span className="leading-tight">
-            {isUr ? 'مقامی جنتری / رویتِ ہلال' : 'Local Jantri / Moon-sighting'}
-          </span>
-          <span className="text-[10px] font-normal opacity-80">-1d</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => applyOffset(-1)}
+            className="py-2.5 px-2 rounded-lg text-xs font-bold transition-all flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer min-w-0"
+            style={{
+              background:
+                offset === -1
+                  ? 'linear-gradient(135deg, var(--accent), var(--accent-2))'
+                  : 'transparent',
+              color: offset === -1 ? 'var(--on-accent)' : 'var(--text-secondary)',
+              boxShadow: offset === -1 ? '0 2px 8px rgba(0,0,0,0.2)' : 'none',
+            }}
+          >
+            <span className="leading-tight">
+              {isUr ? 'مقامی جنتری' : 'Local Jantri'}
+            </span>
+            <span className="text-[10px] font-normal opacity-80">-1d</span>
+          </button>
+        </div>
       </div>
 
       {/* Explanation String */}
@@ -151,7 +156,7 @@ export const HijriBasisControl: React.FC = () => {
           <button
             type="button"
             aria-label="Decrease Hijri offset"
-            disabled={offset <= -2}
+            disabled={offset <= -5}
             onClick={() => applyOffset(clampHijriOffset(offset - 1))}
             className="w-9 h-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
             style={{
@@ -173,7 +178,7 @@ export const HijriBasisControl: React.FC = () => {
           <button
             type="button"
             aria-label="Increase Hijri offset"
-            disabled={offset >= 2}
+            disabled={offset >= 5}
             onClick={() => applyOffset(clampHijriOffset(offset + 1))}
             className="w-9 h-9 rounded-lg border flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed active:scale-95"
             style={{
