@@ -97,6 +97,13 @@
         var splashEnabled = localStorage.getItem('splash_enabled');
         if (splashEnabled === 'false') {
           document.documentElement.classList.remove('splash-active');
+          if (document.body) {
+            document.body.classList.remove('splash-active');
+          } else {
+            document.addEventListener('DOMContentLoaded', function () {
+              if (document.body) document.body.classList.remove('splash-active');
+            }, { once: true });
+          }
           var style = document.createElement('style');
           style.id = 'splash-off-style';
           style.textContent = '#initial-splash, #static-splash { display: none !important; }';
@@ -203,7 +210,7 @@
     })();
   </script>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <!-- PWA Manifest and Icons -->
   <link rel="icon" type="image/png" href="/favicon.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
@@ -738,8 +745,8 @@
           document.body.classList.remove('splash-active');
           document.documentElement.style.overflow = 'auto';
           document.body.style.overflow = 'auto';
-          document.documentElement.style.touchAction = 'auto';
-          document.body.style.touchAction = 'auto';
+          document.documentElement.style.touchAction = 'manipulation';
+          document.body.style.touchAction = 'manipulation';
 
           if (root) {
             root.style.minHeight = '100vh';

@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, BookOpen, ChevronRight, Bookmark } from "lucide-react";
+import { Search, BookOpen, ChevronRight, Bookmark } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -569,49 +570,42 @@ export function HadithBookContent() {
   return (
     <div className="min-h-screen bg-transparent relative z-10 safe-top">
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {/* Header with Row 1 (Back + Title + Aa + Badge) and Row 2 (Full-Width Language Bar) */}
-        <div className="space-y-3 mb-6">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate(`/hadith/collections/${collection}`)}
-                className="rounded-xl shrink-0"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div className="flex-1 min-w-0">
-                <h1
-                  dir="auto"
-                  style={{ unicodeBidi: 'plaintext' }}
-                  className={`text-base sm:text-lg font-bold text-[var(--text-primary)] line-clamp-2 leading-snug ${contentLang === 'ur' ? 'font-urdu' : ''}`}
-                >
-                  <MixedBidiTitle latin={translatedBookName || (bookInfo?.name ?? sanitizeHadithBookTitle(book, undefined, 0))} />
-                </h1>
-                {bookInfo?.arabicName && (
-                  <p className="text-[var(--text-secondary)] font-arabic truncate" dir="rtl" style={{ unicodeBidi: 'isolate' }}>
-                    <bdi dir="rtl">{bookInfo.arabicName}</bdi>
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
-              <AaReaderControlsButton />
-              <Badge variant="secondary" className="text-xs shrink-0">
-                {loading && hadithData.length === 0
-                  ? (contentLang === 'ur' ? 'لوڈ...' : 'Loading...')
-                  : `${hadithData.length > 0 ? hadithData.length : (bookInfo?.hadithCount || 0)}`}
-              </Badge>
-            </div>
-          </div>
-          <ContentLanguageBar fullWidth />
-          {!continueDismissed && savedBookScrollY > 120 && (
-            <div>
-              <ReaderContinueChip onContinue={handleContinueBookScroll} />
-            </div>
-          )}
-        </div>
+        {/* Shared Full-Width PageHeader (<=2 lines at 360px, actions on compact row) */}
+        {(() => {
+          const displayBookTitle = translatedBookName || (bookInfo?.name ?? sanitizeHadithBookTitle(book, undefined, 0));
+          return (
+            <PageHeader
+              className="mb-6"
+              onBack={() => navigate(`/hadith/collections/${collection}`)}
+              backAriaLabel="Back to Collection"
+              isUrdu={contentLang === 'ur'}
+              isRtl={contentLang === 'ur'}
+              title={<MixedBidiTitle latin={displayBookTitle} />}
+              titleTextLength={displayBookTitle.length}
+              arabicSubtitle={bookInfo?.arabicName}
+              actions={
+                <>
+                  <AaReaderControlsButton />
+                  <Badge variant="secondary" className="text-xs shrink-0">
+                    {loading && hadithData.length === 0
+                      ? (contentLang === 'ur' ? 'لوڈ...' : 'Loading...')
+                      : `${hadithData.length > 0 ? hadithData.length : (bookInfo?.hadithCount || 0)}`}
+                  </Badge>
+                </>
+              }
+              belowRow={
+                <div className="space-y-2.5">
+                  <ContentLanguageBar fullWidth />
+                  {!continueDismissed && savedBookScrollY > 120 && (
+                    <div>
+                      <ReaderContinueChip onContinue={handleContinueBookScroll} />
+                    </div>
+                  )}
+                </div>
+              }
+            />
+          );
+        })()}
 
         {/* Book Info */}
         <Card className="border-border/50">

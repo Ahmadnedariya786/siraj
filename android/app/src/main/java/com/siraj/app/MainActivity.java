@@ -27,10 +27,12 @@ import android.webkit.GeolocationPermissions;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
 import android.webkit.WebView;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.WindowCompat;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
@@ -160,9 +162,21 @@ public class MainActivity extends BridgeActivity {
         // First-launch permission sequence (Step A: background dialog -> Step B: exact alarm settings)
         // is now explicitly coordinated by runFirstLaunchPermissionOnboarding() in the UI layer.
 
+        // Ensure window & WebView respect system status-bar bounds (fitsSystemWindows)
+        try {
+            WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+        } catch (Throwable t) {
+            Log.w(TAG, "Failed to set decorFitsSystemWindows(true)", t);
+        }
+
         // Enable Motion Event Splitting and allow immediate audio playback on the WebView
         WebView webView = (this.getBridge() != null) ? this.getBridge().getWebView() : null;
         if (webView != null) {
+            try {
+                webView.setFitsSystemWindows(true);
+            } catch (Throwable t) {
+                Log.w(TAG, "Failed to set webView.setFitsSystemWindows(true)", t);
+            }
             try {
                 String bgHex = getSharedPreferences("noor_native_theme", MODE_PRIVATE).getString("bg_hex", "#050914");
                 final int color = android.graphics.Color.parseColor(bgHex);
@@ -217,9 +231,13 @@ public class MainActivity extends BridgeActivity {
                 Log.w(TAG, "Failed to set BridgeWebChromeClient with console logging", t);
             }
             try {
-                webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                WebSettings webSettings = webView.getSettings();
+                webSettings.setMediaPlaybackRequiresUserGesture(false);
+                webSettings.setSupportZoom(false);
+                webSettings.setBuiltInZoomControls(false);
+                webSettings.setDisplayZoomControls(false);
             } catch (Throwable t) {
-                Log.w(TAG, "Failed to set setMediaPlaybackRequiresUserGesture(false)", t);
+                Log.w(TAG, "Failed to configure WebView playback/zoom settings", t);
             }
             try {
                 webView.setMotionEventSplittingEnabled(true);
@@ -400,7 +418,7 @@ public class MainActivity extends BridgeActivity {
                                 byte[] pdfBytes = android.util.Base64.decode(pureBase64, android.util.Base64.DEFAULT);
                                 String targetName = (fileName != null && !fileName.trim().isEmpty())
                                         ? fileName.trim()
-                                        : "Siraj_Zakat_Report.pdf";
+                                        : "Siraj-Zakat-Report.pdf";
                                 if (!targetName.toLowerCase().endsWith(".pdf")) {
                                     targetName += ".pdf";
                                 }

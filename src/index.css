@@ -151,7 +151,13 @@
     box-sizing: border-box;
   }
 
+  html,
+  body {
+    touch-action: manipulation;
+  }
+
   :root {
+    --env-safe-top: env(safe-area-inset-top, 0px);
     --safe-top: max(env(safe-area-inset-top, 0px), 34px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --player-inset: 0px;
@@ -882,6 +888,7 @@
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    touch-action: manipulation;
     min-height: 100%;
     /* Transition suppressed on low-end tier via [data-animation-tier] below */
     transition: background-color 0.3s ease, color 0.3s ease;

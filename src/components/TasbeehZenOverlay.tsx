@@ -176,7 +176,7 @@ export function TasbeehZenOverlay({
         backgroundImage:
           "radial-gradient(circle at 50% 44%, var(--accent-soft, rgba(212,175,55,0.14)) 0%, rgba(6,7,10,0.98) 65%)",
         color: "var(--text-primary, #FFFFFF)",
-        paddingTop: "calc(16px + env(safe-area-inset-top, 0px))",
+        paddingTop: "calc(16px + max(env(safe-area-inset-top, 0px), var(--safe-top, 34px)))",
         paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))",
         userSelect: "none",
         WebkitUserSelect: "none",
@@ -220,6 +220,7 @@ export function TasbeehZenOverlay({
 
       {/* Top Subtle Header */}
       <div
+        data-testid="tasbeeh-zen-top-row"
         className="shrink-0 flex items-center justify-between gap-2 px-4 w-full max-w-md mx-auto relative z-10"
         onClick={(e) => e.stopPropagation()}
       >

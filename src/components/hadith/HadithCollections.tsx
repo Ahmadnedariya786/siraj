@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, BookOpen, Sparkles, RefreshCw, Bookmark } from "lucide-react";
+import { Search, BookOpen, Sparkles, RefreshCw, Bookmark } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -133,32 +134,15 @@ export function HadithCollections() {
   return (
     <div className="min-h-screen bg-transparent relative z-10 safe-top">
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {/* Header with Row 1 (Back + 2-Line Clamped Title + One-Row Actions) and Row 2 (Full-Width Language Bar) */}
-        <div className="space-y-3 mb-6">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => goBackOrFallback(navigate, '/hadith')}
-                className="rounded-xl shrink-0"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div className="flex-1 min-w-0">
-                <h1
-                  dir="auto"
-                  style={{ unicodeBidi: 'plaintext', fontSize: '22px' }}
-                  className="font-bold text-[var(--text-primary)] line-clamp-2 leading-tight"
-                >
-                  Hadith Collections
-                </h1>
-                <p className="text-[var(--text-secondary)] text-xs sm:text-sm leading-snug line-clamp-2">
-                  Authentic Prophetic traditions
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+        {/* Shared Full-Width PageHeader (<=2 lines at 360px, actions on compact row) */}
+        <PageHeader
+          className="mb-6"
+          onBack={() => goBackOrFallback(navigate, '/hadith')}
+          backAriaLabel="Back to Hadith"
+          title="Hadith Collections"
+          subtitle="Authentic Prophetic traditions"
+          actions={
+            <>
               <AaReaderControlsButton />
               <Button
                 variant="ghost"
@@ -169,10 +153,10 @@ export function HadithCollections() {
               >
                 <Bookmark className="w-4 h-4" />
               </Button>
-            </div>
-          </div>
-          <ContentLanguageBar fullWidth />
-        </div>
+            </>
+          }
+          belowRow={<ContentLanguageBar fullWidth />}
+        />
 
         {/* Daily Hadith Card - Refined Dark Jewel Manuscript */}
         <div

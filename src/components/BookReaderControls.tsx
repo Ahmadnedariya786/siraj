@@ -465,6 +465,7 @@ export function ReaderHeading({
         textAlign,
         unicodeBidi,
         fontFamily,
+        ...(clampTwoLines ? { textWrap: 'balance' as const } : {}),
         ...spacingStyle,
       }}
     >

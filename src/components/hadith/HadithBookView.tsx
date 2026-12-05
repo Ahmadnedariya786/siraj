@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ArrowLeft, Search, BookOpen, Users, ChevronRight, Loader2 } from "lucide-react";
+import { Search, BookOpen, Users, ChevronRight, Loader2 } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -268,40 +269,24 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
   return (
     <div className={`min-h-screen bg-transparent relative z-10 safe-top ${collectionEnterClass} ${motionAllowed ? 'animate-route-scrim-in' : ''}`}>
       <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-        {/* Header with Row 1 (Back + Title + Aa + Authenticity) and Row 2 (Full-Width Language Bar) */}
-        <div className="space-y-3 mb-6">
-          <div className="flex items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => navigate("/hadith/collections")}
-                className="rounded-xl shrink-0"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div className="flex-1 min-w-0">
-                <h1
-                  dir="auto"
-                  style={{ unicodeBidi: 'plaintext', fontSize: '22px' }}
-                  className="font-bold text-[var(--text-primary)] line-clamp-2 leading-tight"
-                >
-                  {collectionData.title}
-                </h1>
-                <p className="text-[var(--text-secondary)] font-arabic truncate" dir="rtl">
-                  {collectionData.arabicTitle}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
+        {/* Shared Full-Width PageHeader (<=2 lines at 360px, actions on compact row) */}
+        <PageHeader
+          className="mb-6"
+          onBack={() => navigate("/hadith/collections")}
+          backAriaLabel="Back to Hadith Collections"
+          title={collectionData.title}
+          titleTextLength={collectionData.title.length}
+          arabicSubtitle={collectionData.arabicTitle}
+          actions={
+            <>
               <AaReaderControlsButton />
-              <Badge variant="secondary" className="text-xs shrink-0 max-w-[110px] truncate">
+              <Badge variant="secondary" className="text-xs shrink-0 max-w-[140px] truncate">
                 {collectionData.authenticity}
               </Badge>
-            </div>
-          </div>
-          <ContentLanguageBar fullWidth />
-        </div>
+            </>
+          }
+          belowRow={<ContentLanguageBar fullWidth />}
+        />
 
         {/* Collection Info */}
         <Card className="border-border/50">

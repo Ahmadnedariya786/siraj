@@ -13,6 +13,10 @@ const assert = require('assert');
 const esbuild = require('esbuild');
 
 const ROOT = path.resolve(__dirname, '..');
+setTimeout(() => {
+  console.error('[verify-sweep-v5] TIMEOUT after 5m');
+  process.exit(1);
+}, 5 * 60 * 1000).unref();
 const readText = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 // ─── Static Assertions ────────────────────────────────────────────────────────

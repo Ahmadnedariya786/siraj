@@ -24,6 +24,7 @@ import { translateIslamicText, useContentLanguage } from "@/lib/content-translat
 import { ContentLanguageBar } from "@/components/ContentLanguageBar";
 import { goBackOrFallback } from "@/lib/navigation";
 import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
+import { PageHeader } from "@/components/PageHeader";
 
 const storageKeyForMood = (moodId: string) => `dashboard-mood-remedy-${moodId}`;
 
@@ -635,30 +636,20 @@ export default function IslamicRemedies() {
     >
       {scopedStyles}
 
-      {/* Locked 360px Safe Header */}
-      <header
-        className="sticky top-0 z-30 w-full border-b border-[var(--border)]"
-        style={{
-          paddingTop: "calc(12px + env(safe-area-inset-top, 0px))",
+      {/* Locked 360px Safe Header via shared PageHeader */}
+      <PageHeader
+        sticky
+        onBack={() => goBackOrFallback(navigate, "/dashboard")}
+        backAriaLabel="Back"
+        isUrdu={isUrdu}
+        isRtl={isRtl}
+        title={strings.title}
+        titleClassName={isUrdu ? "font-urdu" : "font-serif italic"}
+        stickyStyle={{
+          paddingTop: "max(env(safe-area-inset-top, 0px), var(--safe-top, 34px))",
           background: "var(--bg-base)",
         }}
-      >
-        <div className="max-w-lg mx-auto w-full px-4 pb-3 flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            onClick={() => goBackOrFallback(navigate, "/dashboard")}
-            aria-label="Back"
-            className="siraj-remedy-chip w-9 h-9 rounded-full flex items-center justify-center text-[var(--text-primary)] shrink-0 active:scale-95 transition-transform"
-          >
-            <ArrowLeft className={`w-4 h-4 ${isRtl ? "rotate-180" : ""}`} />
-          </button>
-          <h1
-            className={`flex-1 min-w-0 text-base font-bold text-[var(--text-primary)] leading-snug break-words ${
-              isUrdu ? "font-urdu" : "font-serif italic"
-            }`}
-          >
-            {strings.title}
-          </h1>
+        actions={
           <button
             type="button"
             onClick={() => navigate("/remedy-favorites")}
@@ -678,8 +669,8 @@ export default function IslamicRemedies() {
               </span>
             ) : null}
           </button>
-        </div>
-      </header>
+        }
+      />
 
       <div
         className="w-full max-w-lg mx-auto px-4 pt-3 space-y-4 overflow-x-hidden box-border"

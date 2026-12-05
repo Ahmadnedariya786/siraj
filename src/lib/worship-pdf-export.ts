@@ -253,7 +253,13 @@ export async function generateYearJournalPdf(year: number, printMode?: PdfPrintM
   // Convert to JPEG bytes & Wrap in Spec-Compliant %PDF-1.4 with pure vector header & footer watermark
   const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.93);
   const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
-  return jpegBytesToA4PdfBlob(jpegBytes, width, height, vectorOverlayOps);
+  return jpegBytesToA4PdfBlob(jpegBytes, width, height, vectorOverlayOps, {
+    title: `Siraj - Annual Worship & Prayer Journal (${year})`,
+    author: 'Siraj Islamic Companion',
+    subject: `Siraj Annual Salah Consistency & Fasting Report ${year}`,
+    creator: 'Siraj',
+    producer: 'Siraj PDF Engine',
+  });
 }
 
 export async function shareYearJournalPdf(

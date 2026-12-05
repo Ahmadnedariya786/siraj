@@ -1,6 +1,7 @@
 import { initThemeEngine } from "@/lib/theme-engine";
 import { initCrashLogger } from "@/lib/crash-logger";
 import { freeUpLocalStorageQuota } from "@/lib/cache-manager";
+import { installGlobalZoomLock } from "@/lib/zoom-lock";
 import {
   checkAndRecordStartupCrash,
   markStartupStep,
@@ -24,11 +25,16 @@ if (typeof window !== 'undefined' && window.history && typeof window.history.rep
   }
 }
 
-// 0. Initialize theme engine and apply tokens before React mounts
+// 0. Initialize theme engine and global pinch/double-tap zoom lock before React mounts
 try {
   initThemeEngine();
 } catch {
   // Silent fallback for theme engine bootstrap
+}
+try {
+  installGlobalZoomLock();
+} catch (zoomErr) {
+  console.warn("Global zoom lock initialization skipped:", zoomErr);
 }
 
 // 1. Initialize crash loggers and inspect breadcrumb from previous launch BEFORE anything else

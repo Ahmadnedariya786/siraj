@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft,
   ArrowUp,
   BookMarked,
   Bookmark,
@@ -9,6 +8,7 @@ import {
   ChevronRight,
   Share2,
 } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -507,35 +507,19 @@ export default function QisasReader() {
           />
         </div>
 
-        {/* 2-line Clamped Sticky Top Bar — actions strictly on one row */}
-        <header
-          className="sticky top-0 z-40 bg-[var(--surface)] border-b border-[var(--border)] safe-top"
-          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
-        >
-          <div className="max-w-3xl mx-auto px-3 min-h-[56px] py-1.5 flex items-center justify-between gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => goBackOrFallback(navigate, "/qisas")}
-              className="rounded-xl h-8 w-8 shrink-0"
-              aria-label="Back to Prophets"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-
-            <div className="min-w-0 flex-1">
-              <h2
-                dir="auto"
-                style={{ unicodeBidi: "plaintext", textAlign: actualLang === "ur" ? "right" : "left" }}
-                className={`text-sm sm:text-base font-bold text-[var(--text-primary)] line-clamp-2 leading-snug ${
-                  actualLang === "ur" ? "font-urdu" : ""
-                }`}
-              >
-                <FormattedIslamicText text={headerName} />
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-1 shrink-0 flex-nowrap">
+        {/* 2-line Clamped Sticky Top Bar via shared PageHeader — full-width title, actions on compact row */}
+        <PageHeader
+          sticky
+          compact
+          as="h2"
+          onBack={() => goBackOrFallback(navigate, "/qisas")}
+          backAriaLabel="Back to Prophets"
+          isUrdu={actualLang === "ur"}
+          isRtl={actualLang === "ur"}
+          title={<FormattedIslamicText text={headerName} />}
+          titleTextLength={headerName.length}
+          actions={
+            <>
               <AaReaderControlsButton />
               <Button
                 variant="ghost"
@@ -559,9 +543,9 @@ export default function QisasReader() {
                   <Bookmark className="w-4 h-4" />
                 )}
               </Button>
-            </div>
-          </div>
-        </header>
+            </>
+          }
+        />
 
         {/* Scrollable Calligraphy Hero & Metadata */}
         <div className="max-w-3xl mx-auto px-4 pt-4 pb-3 space-y-3 border-b border-[var(--border)]/60">

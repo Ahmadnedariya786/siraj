@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Share2, RefreshCw, Library, Bookmark } from "lucide-react";
+import { Share2, RefreshCw, Library, Bookmark } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
@@ -260,32 +261,19 @@ const Hadith = () => {
     <div className="min-h-screen bg-transparent pb-4 relative overflow-hidden safe-top z-10" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
       <div className="max-w-2xl mx-auto px-4 py-6 space-y-6 relative z-10">
         {/* Header */}
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => navigate("/hadith/collections")}
-            className="rounded-full bg-[var(--surface)] border border-[var(--border)] shadow-sm shrink-0"
-          >
-            <ArrowLeft className="w-4 h-4 text-[var(--text-primary)]" />
-          </Button>
-          <div className="flex-1 min-w-0">
-            <h1
-              dir="auto"
-              style={{ unicodeBidi: 'plaintext', fontSize: '22px' }}
-              className="font-bold text-[var(--text-primary)] font-arabic tracking-tight line-clamp-2 leading-tight"
-            >
-              حديث اليوم
-            </h1>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--text-secondary)] mt-0.5 line-clamp-2">
-              Daily Hadith
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
-            <AaReaderControlsButton />
-            {hadith && <CopyHadithMenuButton compact onCopyMode={handleCopyMode} />}
-          </div>
-        </div>
+        <PageHeader
+          onBack={() => navigate("/hadith/collections")}
+          backAriaLabel="Back to Hadith Collections"
+          title="حديث اليوم"
+          titleClassName="font-arabic tracking-tight"
+          subtitle="Daily Hadith"
+          actions={
+            <>
+              <AaReaderControlsButton />
+              {hadith && <CopyHadithMenuButton compact onCopyMode={handleCopyMode} />}
+            </>
+          }
+        />
 
         {/* 4-Language Selector Bar */}
         <ContentLanguageBar fullWidth />

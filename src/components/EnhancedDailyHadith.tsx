@@ -470,6 +470,7 @@ export function EnhancedDailyHadith() {
     <Card
       className="relative overflow-hidden rounded-[22px] border border-[var(--border)] transition-all duration-300"
       style={{
+        overflow: 'clip',
         background: 'linear-gradient(145deg, var(--surface) 0%, var(--surface-2) 100%)',
         boxShadow: '0 12px 32px rgba(0,0,0,0.35), inset 0 1px 0 var(--card-sheen-line, var(--card-sheen))',
       }}
@@ -479,7 +480,7 @@ export function EnhancedDailyHadith() {
       
       {/* Ambient Top-Right Gold Radial Aura */}
       <div
-        className="pointer-events-none absolute -top-10 -right-10 w-44 h-44 rounded-full blur-3xl"
+        className="pointer-events-none absolute top-0 right-0 w-36 h-36 rounded-full blur-3xl"
         style={{
           background: 'radial-gradient(circle, var(--accent-soft) 0%, transparent 70%)',
         }}

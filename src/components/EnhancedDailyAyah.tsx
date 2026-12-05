@@ -407,7 +407,7 @@ export function EnhancedDailyAyah() {
       
       {/* Ambient Top-Right Emerald/Gold Radial Aura */}
       <div
-        className="pointer-events-none absolute -top-10 -right-10 w-44 h-44 rounded-full blur-3xl"
+        className="pointer-events-none absolute top-0 right-0 w-36 h-36 rounded-full blur-3xl"
         style={{
           background: 'radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, var(--accent-soft) 50%, transparent 75%)',
         }}

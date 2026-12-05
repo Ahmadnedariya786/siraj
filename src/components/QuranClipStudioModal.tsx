@@ -844,7 +844,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
   // Share & Export Handlers with Auto-Attached Viral Social Caption
   const handleShareVideo = async () => {
     if (!videoResult) return;
-    const filename = `noor-clip-s${surahNumber}-a${fromAyah}-${toAyah}${videoResult.extension}`;
+    const filename = `siraj-clip-s${surahNumber}-a${fromAyah}-${toAyah}${videoResult.extension}`;
     const cleanSurahName = surahNameEnglish.replace(/[^a-zA-Z0-9]/g, '');
     const firstTranslation = selectedAyahsList[0]?.translation ? `"${selectedAyahsList[0].translation}"\n\n` : '';
     const cite = fromAyah === toAyah ? `${fromAyah}` : `${fromAyah}–${toAyah}`;
@@ -940,7 +940,7 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
 
   const handleDownloadVideo = async () => {
     if (!videoResult) return;
-    const filename = `noor-clip-s${surahNumber}-a${fromAyah}-${toAyah}${videoResult.extension}`;
+    const filename = `siraj-clip-s${surahNumber}-a${fromAyah}-${toAyah}${videoResult.extension}`;
     const sanitizedMime = cleanMimeType(videoResult.mimeType);
 
     if (Capacitor.isNativePlatform()) {
@@ -1004,7 +1004,7 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
     }
 
     if (!currentBlob) return;
-    const filename = `noor-ayah-s${surahNumber}-a${fromAyah}.png`;
+    const filename = `siraj-ayah-s${surahNumber}-a${fromAyah}.png`;
 
     if (Capacitor.isNativePlatform()) {
       try {

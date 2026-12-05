@@ -38,6 +38,12 @@ const MOOD_LABELS: Record<string, string> = {
 async function generatePDFReport(data: HaidhTrackerData) {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF();
+  doc.setProperties({
+    title: "Siraj Cycle - Health Report",
+    author: "Siraj Islamic Companion",
+    subject: "Siraj Cycle Health Analytics",
+    creator: "Siraj",
+  });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const ptPerMm = 72 / 25.4;
@@ -126,7 +132,7 @@ async function generatePDFReport(data: HaidhTrackerData) {
     });
   }
 
-  doc.save(`noor-cycle-report-${new Date().toISOString().split("T")[0]}.pdf`);
+  doc.save(`siraj-cycle-report-${new Date().toISOString().split("T")[0]}.pdf`);
 }
 
 export function HaidhAnalyticsTab({ data }: Props) {

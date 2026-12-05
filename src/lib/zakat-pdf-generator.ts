@@ -122,6 +122,42 @@ export function blobToBase64(blob: Blob): Promise<string> {
   });
 }
 
+export const ZAKAT_VERSE_REF = 'Surah At-Tawbah 9:103';
+export const ZAKAT_VERSE_REF_UR = 'سورہ التوبہ 9:103';
+
+export interface PdfDocumentMetadata {
+  title: string;
+  author: string;
+  subject: string;
+  creator: string;
+  producer: string;
+}
+
+export function getZakatPdfFilename(currency: string, lang: ContentLang): string {
+  const cleanCcy = String(currency || 'USD').trim().toUpperCase().replace(/[^A-Z0-9]/g, '') || 'USD';
+  const langLabel = lang === 'ur' ? 'Urdu' : 'English';
+  return `Siraj-Zakat-Report-${cleanCcy}-${langLabel}.pdf`;
+}
+
+export function getZakatPdfMetadata(lang: ContentLang): PdfDocumentMetadata {
+  const langLabel = lang === 'ur' ? 'Urdu' : 'English';
+  return {
+    title: `Siraj Zakat Al-Mal Assessment Report (${langLabel})`,
+    author: 'Siraj Islamic Companion',
+    subject: `Siraj Shariah Wealth & Zakat Al-Mal Certificate (${ZAKAT_VERSE_REF})`,
+    creator: 'Siraj',
+    producer: 'Siraj PDF Engine',
+  };
+}
+
+function escapePdfLiteral(value: string): string {
+  return String(value || '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
 /**
  * Wraps raw JPEG bytes into a 100% spec-compliant %PDF-1.4 single-page A4 PDF binary.
  * A4 Standard Dimensions in PDF points (72 DPI): 595.28 × 841.89 pt
@@ -130,7 +166,8 @@ export function jpegBytesToA4PdfBlob(
   jpegBytes: Uint8Array,
   imagePixelWidth: number,
   imagePixelHeight: number,
-  vectorOverlayOps = ''
+  vectorOverlayOps = '',
+  metadata?: Partial<PdfDocumentMetadata>
 ): Blob {
   const a4Width = 595.28;
   const a4Height = 841.89;
@@ -162,6 +199,15 @@ export function jpegBytesToA4PdfBlob(
   const contentBytes = encoder.encode(contentStream);
   const obj5Str = `5 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n${contentStream}endstream\nendobj\n`;
 
+  // Object 6: Document Info Metadata (Siraj brand)
+  const metaTitle = escapePdfLiteral(metadata?.title || 'Siraj Zakat Al-Mal Assessment Report');
+  const metaAuthor = escapePdfLiteral(metadata?.author || 'Siraj Islamic Companion');
+  const metaSubject = escapePdfLiteral(metadata?.subject || `Siraj Shariah Certificate (${ZAKAT_VERSE_REF})`);
+  const metaCreator = escapePdfLiteral(metadata?.creator || 'Siraj');
+  const metaProducer = escapePdfLiteral(metadata?.producer || 'Siraj PDF Engine');
+  const obj6Str =
+    `6 0 obj\n<< /Title (${metaTitle}) /Author (${metaAuthor}) /Subject (${metaSubject}) /Creator (${metaCreator}) /Producer (${metaProducer}) >>\nendobj\n`;
+
   // Compute exact byte offsets for xref table
   let currentOffset = headerBytes.length;
 
@@ -186,20 +232,25 @@ export function jpegBytesToA4PdfBlob(
   const obj5Bytes = encoder.encode(obj5Str);
   currentOffset += obj5Bytes.length;
 
+  const offset6 = currentOffset;
+  const obj6Bytes = encoder.encode(obj6Str);
+  currentOffset += obj6Bytes.length;
+
   const xrefOffset = currentOffset;
   const formatOffset = (off: number) => off.toString().padStart(10, '0') + ' 00000 n \n';
 
   const xrefStr =
     'xref\n' +
-    '0 6\n' +
+    '0 7\n' +
     '0000000000 65535 f \n' +
     formatOffset(offset1) +
     formatOffset(offset2) +
     formatOffset(offset3) +
     formatOffset(offset4) +
     formatOffset(offset5) +
+    formatOffset(offset6) +
     'trailer\n' +
-    '<< /Size 6 /Root 1 0 R >>\n' +
+    '<< /Size 7 /Root 1 0 R /Info 6 0 R >>\n' +
     'startxref\n' +
     xrefOffset.toString() +
     '\n%%EOF\n';
@@ -218,6 +269,7 @@ export function jpegBytesToA4PdfBlob(
   pdfBuffer.set(jpegBytes, pos); pos += jpegBytes.length;
   pdfBuffer.set(obj4TailBytes, pos); pos += obj4TailBytes.length;
   pdfBuffer.set(obj5Bytes, pos); pos += obj5Bytes.length;
+  pdfBuffer.set(obj6Bytes, pos); pos += obj6Bytes.length;
   pdfBuffer.set(xrefBytes, pos);
 
   return new Blob([pdfBuffer], { type: 'application/pdf' });
@@ -577,7 +629,7 @@ const PDF_STRINGS: Record<ContentLang, ZakatPdfStrings> = {
     ushrDuePrefix: '🌾 Ushr Due:',
     livestockPrefix: '🐑 Livestock:',
     ayahArabic: 'خُذْ مِنْ أَمْوَالِهِمْ صَدَقَةً تُطَهِّرُهُمْ وَتُزَكِّيهِمْ بِهَا',
-    ayahTranslation: '“Take from their wealth a charity by which you purify them and cause them increase.” (Surah At-Tawbah 9:103)',
+    ayahTranslation: `“Take from their wealth a charity by which you purify them and cause them increase.” (${ZAKAT_VERSE_REF})`,
     securityNote1: 'Calculated locally on your device according to authentic Islamic Shariah (Hawl & Nisab) • Siraj',
     securityNote2: 'Personal data never leaves your device • 100% Private, Secure & Offline-First',
   },
@@ -602,11 +654,83 @@ const PDF_STRINGS: Record<ContentLang, ZakatPdfStrings> = {
     ushrDuePrefix: '🌾 واجب الادا عشر:',
     livestockPrefix: '🐑 مویشی:',
     ayahArabic: 'خُذْ مِنْ أَمْوَالِهِمْ صَدَقَةً تُطَهِّرُهُمْ وَتُزَكِّيهِمْ بِهَا',
-    ayahTranslation: '”ان کے اموال میں سے صدقہ لیجیے جس کے ذریعے آپ انہیں پاک اور بابرکت بنائیں گے۔“ (سورہ التوبہ 9:103)',
+    ayahTranslation: `”ان کے اموال میں سے صدقہ لیجیے جس کے ذریعے آپ انہیں پاک اور بابرکت بنائیں گے۔“ (${ZAKAT_VERSE_REF_UR})`,
     securityNote1: 'آپ کے آلے پر مستند اسلامی شریعت (حول اور نصاب) کے مطابق حساب کیا گیا • سِراج',
     securityNote2: 'ذاتی معلومات کبھی آپ کے آلے سے باہر نہیں جاتی • 100٪ نجی، محفوظ اور آف لائن',
   },
 };
+
+export interface ZakatPdfTextLayer {
+  lang: ContentLang;
+  printMode: PdfPrintMode;
+  filename: string;
+  metadata: PdfDocumentMetadata;
+  verseRef: string;
+  ayahArabic: string;
+  ayahTranslation: string;
+  gregDateStr: string;
+  hijriDateStr: string;
+  metaText: string;
+  reportMainTitle: string;
+  securityNote1: string;
+  securityNote2: string;
+  lines: string[];
+}
+
+/**
+ * Single-source text layer builder for ALL 4 Zakat PDF combinations
+ * (Royal Color + B&W Mono-Gold) × (English + Urdu).
+ * Consumed directly by both `generateZakatReportPdf` and automated guard tests.
+ */
+export function buildZakatPdfTextLayer(
+  data: ZakatPdfData,
+  now: Date = new Date()
+): ZakatPdfTextLayer {
+  const ui = getZakatUIStrings(data.lang);
+  const pdfUi = PDF_STRINGS[data.lang] || PDF_STRINGS.en;
+  const printMode: PdfPrintMode = data.printMode ?? getSavedPdfPrintMode();
+  const filename = getZakatPdfFilename(data.currency, data.lang);
+  const metadata = getZakatPdfMetadata(data.lang);
+  const gregDateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  const hijriDateStr = getAuthenticHijriDate(now, data.lang);
+  const currencySymbol =
+    data.currency === 'INR' ? '₹' :
+    data.currency === 'USD' ? '$' :
+    data.currency === 'GBP' ? '£' :
+    data.currency === 'EUR' ? '€' :
+    data.currency === 'AED' ? 'د.إ' :
+    data.currency === 'SAR' ? '﷼' : data.currency;
+  const reportMainTitle = `${ui.reportTitle} • زكاة المال`;
+  const metaText = `📅 ${gregDateStr}  •  🌙 ${hijriDateStr}  •  🪙 ${pdfUi.currencyLabel}: ${data.currency} (${currencySymbol})`;
+  const verseRef = data.lang === 'ur' ? ZAKAT_VERSE_REF_UR : ZAKAT_VERSE_REF;
+
+  return {
+    lang: data.lang,
+    printMode,
+    filename,
+    metadata,
+    verseRef,
+    ayahArabic: pdfUi.ayahArabic,
+    ayahTranslation: pdfUi.ayahTranslation,
+    gregDateStr,
+    hijriDateStr,
+    metaText,
+    reportMainTitle,
+    securityNote1: pdfUi.securityNote1,
+    securityNote2: pdfUi.securityNote2,
+    lines: [
+      'SIRAJ • SHARIAH WEALTH & ZAKAT AL-MĀL CERTIFICATE',
+      reportMainTitle,
+      metaText,
+      pdfUi.itemizedBreakdown,
+      pdfUi.shariahAssessmentVerdict,
+      pdfUi.ayahArabic,
+      pdfUi.ayahTranslation,
+      pdfUi.securityNote1,
+      pdfUi.securityNote2,
+    ],
+  };
+}
 
 /**
  * Generates the 1-Page A4 Zakat Report PDF Blob via High-DPI Offscreen Canvas
@@ -635,10 +759,12 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
 
   const ui = getZakatUIStrings(data.lang);
   const pdfUi = PDF_STRINGS[data.lang] || PDF_STRINGS.en;
+  const now = new Date();
+  const textLayer = buildZakatPdfTextLayer(data, now);
 
   // Retrieve active selected logo edition (0..4) & print mode (color vs monochrome-gold grayscale)
   const activeEdition: NoorLogoEditionId = data.edition !== undefined ? data.edition : getSelectedLogoEdition();
-  const printMode: PdfPrintMode = data.printMode ?? getSavedPdfPrintMode();
+  const printMode: PdfPrintMode = textLayer.printMode;
   const isGrayscalePrint = printMode === 'grayscale';
 
   // 1. Royal Warm Parchment (or Crisp Monochrome-Gold Ink Paper in Grayscale Print Mode)
@@ -752,20 +878,12 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   // y = 162: Bold localized main title + زكاة المال
   ctx.fillStyle = '#FFFFFF';
   ctx.font = getPdfFont(data.lang, 28, true);
-  const reportMainTitle = `${ui.reportTitle} • زكاة المال`;
+  const reportMainTitle = textLayer.reportMainTitle;
   ctx.fillText(reportMainTitle, 620, 162, 780);
 
   // Gregorian + Authentic Hijri Date
-  const now = new Date();
-  const gregDateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  const hijriDateStr = getAuthenticHijriDate(now, data.lang);
-  const currencySymbol =
-    data.currency === 'INR' ? '₹' :
-    data.currency === 'USD' ? '$' :
-    data.currency === 'GBP' ? '£' :
-    data.currency === 'EUR' ? '€' :
-    data.currency === 'AED' ? 'د.إ' :
-    data.currency === 'SAR' ? '﷼' : data.currency;
+  const gregDateStr = textLayer.gregDateStr;
+  const hijriDateStr = textLayer.hijriDateStr;
 
   // y = 192..228: Compact Centered Metadata Pill — STRICT WIDTH 760px (x = 240..1000)
   // Guaranteed 52px clearance from left logo (x = 84..188) and right logo (x = 1052..1156)!
@@ -785,7 +903,7 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
 
   ctx.fillStyle = '#FFF7D6';
   ctx.font = getPdfFont(data.lang, 12, true);
-  const metaText = `📅 ${gregDateStr}  •  🌙 ${hijriDateStr}  •  🪙 ${pdfUi.currencyLabel}: ${data.currency} (${currencySymbol})`;
+  const metaText = textLayer.metaText;
   ctx.fillText(metaText, 620, 215, 730);
 
   // 5. 3-Column Luxury Bullion & Nisab Reference Cards (y = 294, height = 118)
@@ -1162,8 +1280,8 @@ export async function generateZakatReportPdf(data: ZakatPdfData): Promise<Blob> 
   const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.93);
   const jpegBytes = dataUrlToUint8Array(jpegDataUrl);
 
-  // 9. Wrap in Spec-Compliant %PDF-1.4 Single-Page Binary with Embedded Vector Logos
-  return jpegBytesToA4PdfBlob(jpegBytes, width, height, vectorOverlayOps);
+  // 9. Wrap in Spec-Compliant %PDF-1.4 Single-Page Binary with Embedded Vector Logos & Siraj Metadata
+  return jpegBytesToA4PdfBlob(jpegBytes, width, height, vectorOverlayOps, textLayer.metadata);
 }
 
 /**
@@ -1176,7 +1294,7 @@ export async function shareZakatPdfReport(
   data: ZakatPdfData,
   summaryText: string
 ): Promise<{ success: boolean; method: string }> {
-  const fileName = `Noor_Connect_Zakat_Report_${data.currency}_${new Date().toISOString().slice(0, 10)}.pdf`;
+  const fileName = getZakatPdfFilename(data.currency, data.lang);
   const pdfBlob = await generateZakatReportPdf(data);
 
   // Priority 1: Native AndroidBridge (via MainActivity.java)

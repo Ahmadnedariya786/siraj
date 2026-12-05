@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { ArrowLeft, BookOpen, Share2, ChevronLeft, ChevronRight, Bookmark } from "lucide-react";
+import { BookOpen, Share2, ChevronLeft, ChevronRight, Bookmark } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -313,64 +314,46 @@ export function HadithDetail() {
       {...swipeHandlers}
     >
       <div className="max-w-3xl mx-auto px-4 py-5 space-y-4">
-        {/* 2-line clamped header; actions stay strictly on one row */}
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex items-start gap-2.5 min-w-0 flex-1">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => navigate(`/hadith/collections/${collection}/${book}`)}
-              className="rounded-xl shrink-0 mt-0.5"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <div className="flex-1 min-w-0">
-              <h1
-                dir="auto"
-                style={{ unicodeBidi: 'plaintext', fontSize: '22px' }}
-                className="font-bold text-[var(--text-primary)] line-clamp-2 leading-tight"
-              >
-                Hadith #{hadith.hadithNumber}
-              </h1>
-              <p
-                dir="auto"
-                style={{ unicodeBidi: 'plaintext' }}
-                className="text-xs text-[var(--text-secondary)] line-clamp-2 leading-snug mt-0.5"
-              >
-                <MixedBidiTitle
-                  latin={`${collectionMeta?.title ?? hadith.collection ?? collection} — ${cleanBookTitle}`}
-                />
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-1 shrink-0 flex-nowrap">
-            <AaReaderControlsButton />
-            <Button
-              variant="ghost"
-              size="icon"
-              title={bookmarked ? "Remove bookmark" : "Bookmark this hadith"}
-              onClick={() => toggleBookmark({
-                collection: collection!,
-                bookNumber: book!,
-                hadithNumber: hadith.hadithNumber,
-                arabic: hadith.arabic,
-                englishTranslation: hadith.englishTranslation,
-                bookName: hadith.bookName,
-              })}
-              className="rounded-xl h-8 w-8"
-            >
-              <Bookmark className={`w-4 h-4 ${bookmarked ? "fill-primary text-primary" : "text-[var(--text-secondary)]"}`} />
-            </Button>
-            <CopyHadithMenuButton
-              compact
-              copied={copied}
-              onCopyMode={handleCopyMode}
+        {/* Shared Full-Width PageHeader (<=2 lines at 360px, actions on compact row) */}
+        <PageHeader
+          onBack={() => navigate(`/hadith/collections/${collection}/${book}`)}
+          backAriaLabel="Back to Book"
+          title={`Hadith #${hadith.hadithNumber}`}
+          subtitle={
+            <MixedBidiTitle
+              latin={`${collectionMeta?.title ?? hadith.collection ?? collection} — ${cleanBookTitle}`}
             />
-            <Button variant="ghost" size="icon" title="Share hadith" onClick={handleShare} className="rounded-xl h-8 w-8">
-              <Share2 className="w-4 h-4" />
-            </Button>
-          </div>
-        </div>
+          }
+          actions={
+            <>
+              <AaReaderControlsButton />
+              <Button
+                variant="ghost"
+                size="icon"
+                title={bookmarked ? "Remove bookmark" : "Bookmark this hadith"}
+                onClick={() => toggleBookmark({
+                  collection: collection!,
+                  bookNumber: book!,
+                  hadithNumber: hadith.hadithNumber,
+                  arabic: hadith.arabic,
+                  englishTranslation: hadith.englishTranslation,
+                  bookName: hadith.bookName,
+                })}
+                className="rounded-xl h-8 w-8"
+              >
+                <Bookmark className={`w-4 h-4 ${bookmarked ? "fill-primary text-primary" : "text-[var(--text-secondary)]"}`} />
+              </Button>
+              <CopyHadithMenuButton
+                compact
+                copied={copied}
+                onCopyMode={handleCopyMode}
+              />
+              <Button variant="ghost" size="icon" title="Share hadith" onClick={handleShare} className="rounded-xl h-8 w-8">
+                <Share2 className="w-4 h-4" />
+              </Button>
+            </>
+          }
+        />
 
         {/* Previous / Next Navigation */}
         <div className="flex gap-2">

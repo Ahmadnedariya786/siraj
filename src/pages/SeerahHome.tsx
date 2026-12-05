@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, BookOpen, Search, Bookmark } from "lucide-react";
+import { BookOpen, Search, Bookmark } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -170,32 +171,15 @@ export default function SeerahHome() {
     <PageTransition>
       <div className="min-h-screen bg-transparent pb-4 safe-top relative z-10" style={{ paddingTop: 'calc(var(--safe-top) + 12px)' }}>
         <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
-          {/* Header with Row 1 (Back + Title) and Row 2 (Full-Width Language Bar) */}
-          <div className="space-y-3 mb-6">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => goBackOrFallback(navigate, '/services')}
-                className="rounded-xl shrink-0"
-              >
-                <ArrowLeft className="w-5 h-5" />
-              </Button>
-              <div className="flex-1 min-w-0">
-                <h1
-                  dir="auto"
-                  style={{ unicodeBidi: 'plaintext', fontSize: '22px' }}
-                  className="font-bold text-[var(--text-primary)] line-clamp-2 leading-tight"
-                >
-                  {t("seerah")}
-                </h1>
-                <p className="text-[var(--text-secondary)] text-xs sm:text-sm line-clamp-2 leading-snug">
-                  {t("seerahDescription")}
-                </p>
-              </div>
-            </div>
-            <ContentLanguageBar fullWidth />
-          </div>
+          {/* Shared Full-Width PageHeader (<=2 lines at 360px) */}
+          <PageHeader
+            className="mb-6"
+            onBack={() => goBackOrFallback(navigate, '/services')}
+            backAriaLabel="Back to Services"
+            title={t("seerah")}
+            subtitle={t("seerahDescription")}
+            belowRow={<ContentLanguageBar fullWidth />}
+          />
 
           <motion.div
             initial={{ opacity: 0, y: 20 }}

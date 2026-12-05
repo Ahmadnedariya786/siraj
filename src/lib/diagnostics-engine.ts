@@ -1065,16 +1065,32 @@ export const VALID_CLOCK_STYLES = [
 const CLIPPING_OVERFLOW_RE = /^(hidden|clip|auto|scroll)$/i;
 
 /**
+ * Resolve the active OS status-bar / safe-area top inset height in CSS pixels.
+ */
+export function getStatusBarInsetHeight(): number {
+  if (typeof document === 'undefined' || typeof window === 'undefined') return 0;
+  try {
+    const cs = window.getComputedStyle(document.documentElement);
+    const envTop = parseFloat(cs.getPropertyValue('--env-safe-top')) || 0;
+    const safeTop = parseFloat(cs.getPropertyValue('--safe-top')) || 0;
+    return Math.max(envTop, safeTop);
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Scan DOM for interactive horizontal overflows and viewport clipping.
  * Ancestor-clip aware: elements clipped by an `overflow-x: hidden|clip|auto|scroll`
  * ancestor inside #root use their effective visible rect, and decorative overlays
  * (`aria-hidden="true"` / `[data-decorative-clip="true"]`) inside bounded cards
  * are skipped while real unclipped overflows remain strictly detected.
+ * Also asserts Tasbih fullscreen top chip row clears the status-bar inset height.
  */
 export function scanDomOverflow(
   rootContainerOverride?: HTMLElement | null,
   winWidthOverride?: number,
-): { count: number; items: string[]; hasScreenShift: boolean } {
+): { count: number; items: string[]; hasScreenShift: boolean; tasbihSafeAreaOk?: boolean } {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
     return { count: 0, items: [], hasScreenShift: false };
   }
@@ -1082,15 +1098,49 @@ export function scanDomOverflow(
   const offending: string[] = [];
   const winWidth = winWidthOverride ?? window.innerWidth;
   const docScrollWidth = document.documentElement?.scrollWidth ?? winWidth;
-  const hasScreenShift = docScrollWidth > winWidth + 1;
+  let hasScreenShift = docScrollWidth > winWidth + 1;
 
   if (hasScreenShift) {
     offending.push(`document.documentElement (scrollWidth=${docScrollWidth}px > innerWidth=${winWidth}px) [Screen shifting detected]`);
   }
 
+  // Tasbih fullscreen / Zen mode status-bar clearance assertion
+  let tasbihSafeAreaOk: boolean | undefined;
+  const statusBarInset = getStatusBarInsetHeight();
+  const tasbihFsRoot = document.querySelector<HTMLElement>('[data-tasbeeh-fullscreen="true"]');
+  if (tasbihFsRoot) {
+    const topChipRow = tasbihFsRoot.querySelector<HTMLElement>('[data-testid="tasbeeh-top-chip-row"]');
+    if (topChipRow) {
+      const rect = topChipRow.getBoundingClientRect();
+      const ok = rect.top >= statusBarInset - 0.5;
+      tasbihSafeAreaOk = ok;
+      if (!ok) {
+        hasScreenShift = true;
+        offending.push(
+          `[data-testid="tasbeeh-top-chip-row"] top=${Math.round(rect.top)}px < statusBarInset=${Math.round(statusBarInset)}px [Status-bar overlap]`
+        );
+      }
+    }
+  }
+  const zenPortal = document.querySelector<HTMLElement>('[data-testid="tasbeeh-zen-portal"]');
+  if (zenPortal) {
+    const zenTopRow = zenPortal.querySelector<HTMLElement>('[data-testid="tasbeeh-zen-top-row"]');
+    if (zenTopRow) {
+      const rect = zenTopRow.getBoundingClientRect();
+      const ok = rect.top >= statusBarInset - 0.5;
+      tasbihSafeAreaOk = (tasbihSafeAreaOk ?? true) && ok;
+      if (!ok) {
+        hasScreenShift = true;
+        offending.push(
+          `[data-testid="tasbeeh-zen-top-row"] top=${Math.round(rect.top)}px < statusBarInset=${Math.round(statusBarInset)}px [Status-bar overlap]`
+        );
+      }
+    }
+  }
+
   const rootContainer = rootContainerOverride ?? document.getElementById('root') ?? document.body;
   if (!rootContainer) {
-    return { count: offending.length, items: offending, hasScreenShift };
+    return { count: offending.length, items: offending, hasScreenShift, tasbihSafeAreaOk };
   }
 
   // 1. Scan interactive candidates for scrollWidth > clientWidth
@@ -1179,7 +1229,7 @@ export function scanDomOverflow(
     }
   });
 
-  return { count: offending.length, items: offending, hasScreenShift };
+  return { count: offending.length, items: offending, hasScreenShift, tasbihSafeAreaOk };
 }
 
 function isCssColorOpaqueOrTinted(bgColor: string): boolean {

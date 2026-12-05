@@ -43,8 +43,8 @@ export class AppErrorBoundary extends Component<Props, State> {
         document.body.classList.remove('splash-active');
         document.documentElement.style.overflow = 'auto';
         document.body.style.overflow = 'auto';
-        document.documentElement.style.touchAction = 'auto';
-        document.body.style.touchAction = 'auto';
+        document.documentElement.style.touchAction = 'manipulation';
+        document.body.style.touchAction = 'manipulation';
         document.documentElement.style.overscrollBehavior = 'auto';
         document.body.style.overscrollBehavior = 'auto';
         const elInitial = document.getElementById('initial-splash');

@@ -459,10 +459,12 @@ const Tasbeeh = () => {
   return (
     <PageTransition>
       <div
-        className={`min-h-screen pb-4 transition-all select-none relative z-10 ${isFullscreen ? 'fixed inset-0 z-40 overflow-y-auto' : ''}`}
+        data-tasbeeh-fullscreen={isFullscreen ? "true" : "false"}
+        className={`min-h-screen pb-4 transition-all select-none relative z-10 ${isFullscreen ? 'fixed inset-0 z-40 overflow-y-auto safe-top' : ''}`}
         style={{
           background: 'transparent',
           color: 'var(--text-primary)',
+          paddingTop: isFullscreen ? 'max(env(safe-area-inset-top, 0px), var(--safe-top, 34px))' : undefined,
           paddingBottom: isFullscreen ? '112px' : '96px',
           userSelect: 'none',
           WebkitUserSelect: 'none',
@@ -474,7 +476,10 @@ const Tasbeeh = () => {
         <div className="max-w-md mx-auto px-4 pt-2.5 sm:pt-4 space-y-2.5">
 
           {/* 1. Top Instrument Status Bar */}
-          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+          <div
+            data-testid="tasbeeh-top-chip-row"
+            className="flex items-center justify-between gap-1.5 flex-wrap"
+          >
             {/* Left pills: Set # & Session Timer */}
             <div className="flex items-center gap-1.5">
               <div
@@ -520,6 +525,7 @@ const Tasbeeh = () => {
 
               <button
                 type="button"
+                data-testid="tasbeeh-fullscreen-toggle"
                 onClick={toggleFullscreen}
                 className="flex items-center justify-center w-8 h-8 rounded-full transition-transform active:scale-95"
                 style={{

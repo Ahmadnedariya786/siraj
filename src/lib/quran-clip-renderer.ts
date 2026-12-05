@@ -3584,7 +3584,7 @@ export async function exportAndShareClip(params: {
   onToast?: (message: string) => void;
 }): Promise<void> {
   const { blob, title, text, onToast } = params;
-  const fileName = params.fileName || params.filename || 'noor-clip.mp4';
+  const fileName = params.fileName || params.filename || 'siraj-clip.mp4';
   const rawMime = params.mimeType || (fileName.endsWith('.png') ? 'image/png' : 'video/mp4');
   const sanitizedMime = cleanMimeType(rawMime);
 
