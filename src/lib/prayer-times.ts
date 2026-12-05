@@ -12,6 +12,7 @@
 
 import { Coordinates, CalculationMethod, PrayerTimes, CalculationParameters, Madhab, Rounding, HighLatitudeRule } from 'adhan';
 import { getMadhab, setMadhab, type MadhabType } from './storage';
+import { setStoredHijriBasis } from './hijri-date';
 import {
   type CalculationMethodName,
   getCalculationMethod,
@@ -326,8 +327,8 @@ export function applyRegionalPreset(preset: RegionalPrayerPreset): void {
     // 2. Madhab
     setMadhab(preset.madhab);
 
-    // 3. Hijri offset
-    localStorage.setItem('hijri-date-offset', preset.hijriOffset.toString());
+    // 3. Hijri offset (preset only, do not mark explicit user choice so regional nudge can still inform user)
+    setStoredHijriBasis(preset.hijriOffset, false);
 
     // 4. Dhuhr safety min
     localStorage.setItem(STORAGE_DHUHR_ZAWAAL_SAFETY, preset.dhuhrZawaalSafetyMin.toString());

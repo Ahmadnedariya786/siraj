@@ -9,7 +9,8 @@ import {
   type QazaPrayerName,
   type DateWiseQazaRecord,
 } from '@/lib/qaza-tracker';
-import { convertGregorianToHijri, getStoredHijriOffset } from '@/lib/hijri-date';
+import { convertGregorianToHijri, getHijriBasisInfo, getStoredHijriOffset } from '@/lib/hijri-date';
+import { useLanguage } from '@/contexts/LanguageContext-new';
 
 const PRAYERS: { name: QazaPrayerName; label: string; arabicLabel: string }[] = [
   { name: 'fajr', label: 'Fajr', arabicLabel: 'الفجر' },
@@ -43,6 +44,17 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
   mode = 'qaza',
 }) => {
   const isCalendarMode = mode === 'calendar';
+  const { language } = useLanguage();
+  const langKey = language === 'ur' ? 'ur' : 'en';
+  const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
+
+  useEffect(() => {
+    const syncOffset = () => setHijriOffset(getStoredHijriOffset());
+    window.addEventListener('hijri-date-offset-changed', syncOffset);
+    return () => window.removeEventListener('hijri-date-offset-changed', syncOffset);
+  }, []);
+
+  const basisInfo = useMemo(() => getHijriBasisInfo(hijriOffset, langKey), [hijriOffset, langKey]);
   useBodyScrollLock(isOpen);
 
   const [activeDate, setActiveDate] = useState<string>(selectedDate);
@@ -126,29 +138,27 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
 
   // Detailed Hijri Date for the currently highlighted active date
   const detailedDate = useMemo(() => {
-    if (isCalendarMode) {
-      const converted = convertGregorianToHijri(activeDate, getStoredHijriOffset());
-      if (converted) {
-        return {
-          gregorianDay: converted.weekday,
-          gregorian: converted.gregorianDate.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          hijriEn: converted.formattedHijri,
-          hijriArUr: `${converted.hijriDay} ${converted.hijriMonthAr} ${converted.hijriYear}`,
-        };
-      }
+    const converted = convertGregorianToHijri(activeDate, hijriOffset);
+    if (converted) {
+      return {
+        gregorianDay: converted.weekday,
+        gregorian: converted.gregorianDate.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        hijriEn: converted.formattedHijri,
+        hijriArUr: converted.formattedHijriUr,
+      };
     }
     return getDetailedHijriDate(activeDate);
-  }, [activeDate, isCalendarMode]);
+  }, [activeDate, hijriOffset]);
 
   // Calendar matrix calculation
   const calendarDays = useMemo(() => {
     const firstDayIndex = new Date(viewYear, viewMonth, 1).getDay();
     const totalDays = new Date(viewYear, viewMonth + 1, 0).getDate();
-    const offset = isCalendarMode ? getStoredHijriOffset() : 0;
+    const offset = hijriOffset;
 
     const days: {
       day: number | null;
@@ -181,7 +191,7 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
     }
 
     return days;
-  }, [viewYear, viewMonth, isCalendarMode]);
+  }, [viewYear, viewMonth, isCalendarMode, hijriOffset]);
 
   // Check if a date has pending Qaza
   const hasPendingQaza = useCallback(
@@ -330,6 +340,17 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
             <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               <Calendar className="w-3 h-3 text-[var(--accent)] shrink-0" />
               <span id="royal-date-picker-title" className="truncate">Royal Islamic Date Picker</span>
+              <span
+                data-testid="picker-hijri-basis-chip"
+                className="text-[9px] font-bold normal-case px-1.5 py-0.5 rounded-full shrink-0 whitespace-nowrap"
+                style={{
+                  background: 'var(--accent-soft)',
+                  color: 'var(--accent-text)',
+                  border: '1px solid var(--border)',
+                }}
+              >
+                {basisInfo.label}
+              </span>
             </div>
             <h2 className="text-sm font-extrabold text-[var(--text-primary)] leading-tight truncate mt-0.5">
               {detailedDate.gregorianDay}, {detailedDate.gregorian}

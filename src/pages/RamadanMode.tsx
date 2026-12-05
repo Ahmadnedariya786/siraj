@@ -154,9 +154,21 @@ export default function RamadanMode() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const location = useLocationState();
+  const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
+
+  useEffect(() => {
+    const syncOffset = () => {
+      const next = getStoredHijriOffset();
+      setHijriOffset(next);
+      setHijriDate(getSyncLocalHijriFormatted());
+    };
+    window.addEventListener('hijri-date-offset-changed', syncOffset);
+    return () => window.removeEventListener('hijri-date-offset-changed', syncOffset);
+  }, []);
+
   const syncRamadanSummary = useMemo(
-    () => computeRamadanWidgetSummary(new Date(), { hijriOffset: getStoredHijriOffset() }),
-    []
+    () => computeRamadanWidgetSummary(new Date(), { hijriOffset }),
+    [hijriOffset]
   );
   const initialOfflineTimes = useMemo(() => {
     try {
@@ -192,7 +204,7 @@ export default function RamadanMode() {
   const effectiveRamadanDay = syncRamadanSummary.isRamadan ? syncRamadanSummary.ramadanDay : ramadanDay;
   const effectiveDaysUntilRamadan = effectiveIsRamadan
     ? 0
-    : getCanonicalDaysUntilRamadan(new Date(), getStoredHijriOffset());
+    : getCanonicalDaysUntilRamadan(new Date(), hijriOffset);
   const nextRamadanBanner = formatRamadanStartBanner(
     effectiveDaysUntilRamadan,
     syncRamadanSummary.ramadanStartMonthYear

@@ -43,6 +43,8 @@ const PROTECTED_KEY_PATTERNS: RegExp[] = [
   /^(?:prayer[_-])?calculation[_-]method(?:[_-]name)?$/,
   /^prayer[_-]method$/,
   /^hijri[_-]date[_-]offset$/,
+  /^siraj[_-]hijri[_-]basis(?:[_-]chosen)?$/,
+  /^siraj[_-]hijri[_-]nudge[_-]dismissed$/,
   /^prayer[_-]reminder[_-]minutes$/,
   /^prayer[_-]alarm[_-]enabled$/,
   /^adhan[_-](?:preferences|config)$/,

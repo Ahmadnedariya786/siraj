@@ -24,6 +24,7 @@ import {
   healPermissionOnboardingFlags,
 } from '@/lib/onboarding-permissions';
 import { getOtaLogTail } from '@/lib/app-updater';
+import { convertGregorianToHijri, getHijriBasisInfo, getStoredHijriOffset } from '@/lib/hijri-date';
 import { getCachedUpdateInfo } from '@/lib/update-checker';
 import { KNOWN_STORAGE_KEYS } from '@/lib/backup-service';
 import { isProtectedPersonalKey } from '@/lib/cache-manager';
@@ -1444,13 +1445,21 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       formattedMaghrib.includes('NaN') ||
       formattedMaghrib.includes('undefined');
 
-    if (isClockValid && validDates && !hasInvalidString) {
+    const hijriOffset = getStoredHijriOffset();
+    const basisInfo = getHijriBasisInfo(hijriOffset, 'en');
+    const todayHijri = convertGregorianToHijri(new Date(), hijriOffset);
+    const signedOffset = hijriOffset > 0 ? `+${hijriOffset}` : `${hijriOffset}`;
+    const hijriLine = todayHijri
+      ? `${todayHijri.formattedHijri} [${basisInfo.label} (${signedOffset}d)]`
+      : `Unavailable [${basisInfo.label} (${signedOffset}d)]`;
+
+    if (isClockValid && validDates && !hasInvalidString && Boolean(todayHijri)) {
       checks.push({
         id: 'clock-prayer',
         name: 'Clock & Prayer Engine Integrity',
         status: 'PASS',
-        summary: `Clock: ${currentClock} • Prayer times calculated OK (${locName})`,
-        details: `Clock Style: ${currentClock} (valid: ${isClockValid})\nLocation: ${locName} (${lat.toFixed(4)}, ${lon.toFixed(4)})\nCalculated Prayer Times:\n- Fajr: ${formattedFajr}\n- Sunrise: ${formatPrayerTime(times.sunrise, '12h')}\n- Dhuhr: ${formatPrayerTime(times.dhuhr, '12h')}\n- Asr: ${formatPrayerTime(times.asr, '12h')}\n- Maghrib: ${formattedMaghrib}\n- Isha: ${formatPrayerTime(times.isha, '12h')}`,
+        summary: `Clock: ${currentClock} • Hijri: ${hijriLine} • Prayer times OK (${locName})`,
+        details: `Clock Style: ${currentClock} (valid: ${isClockValid})\nHijri Basis: ${basisInfo.label} (${signedOffset}d)\nHijri Date: ${todayHijri?.formattedHijri || 'N/A'}\nHijri Urdu: ${todayHijri?.formattedHijriUr || 'N/A'}\nLocation: ${locName} (${lat.toFixed(4)}, ${lon.toFixed(4)})\nCalculated Prayer Times:\n- Fajr: ${formattedFajr}\n- Sunrise: ${formatPrayerTime(times.sunrise, '12h')}\n- Dhuhr: ${formatPrayerTime(times.dhuhr, '12h')}\n- Asr: ${formatPrayerTime(times.asr, '12h')}\n- Maghrib: ${formattedMaghrib}\n- Isha: ${formatPrayerTime(times.isha, '12h')}`,
       });
     } else {
       checks.push({

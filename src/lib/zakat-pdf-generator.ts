@@ -12,7 +12,7 @@
 import type { ContentLang } from './content-translator';
 import { formatCurrencyAmount } from './zakat-market-api';
 import { getZakatUIStrings } from './zakat-i18n';
-import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
+import { convertGregorianToHijri, getHijriBasisInfo, getStoredHijriOffset } from './hijri-date';
 import {
   getSelectedLogoEdition,
   getLogoEditionStaticSvgString,
@@ -466,16 +466,19 @@ export const ISLAMIC_MONTH_NAMES: Record<ContentLang, readonly string[]> = {
  * Safe against all Android WebView Intl quirks with zero duplicated calculation logic.
  */
 export function getAuthenticHijriDate(date: Date = new Date(), lang: ContentLang = 'en'): string {
-  const unified = convertGregorianToHijri(date, getStoredHijriOffset());
+  const offset = getStoredHijriOffset();
+  const basisInfo = getHijriBasisInfo(offset, lang === 'ur' ? 'ur' : 'en');
+  const unified = convertGregorianToHijri(date, offset);
   if (!unified) {
-    return lang === 'ur' ? '23 جمادی الثانی 1448 ھ' : '23 Jumādā al-ākhirah 1448 AH';
+    const fallback = lang === 'ur' ? '23 جمادی الثانی 1448 ھ' : '23 Jumādā al-ākhirah 1448 AH';
+    return `${fallback} (${basisInfo.label})`;
   }
   if (lang === 'ur') {
     const monthIdx = Math.max(0, Math.min(11, unified.hijriMonthNumber - 1));
     const monthName = ISLAMIC_MONTH_NAMES.ur?.[monthIdx] || unified.hijriMonthAr;
-    return `${unified.hijriDay} ${monthName} ${unified.hijriYear} ھ`;
+    return `${unified.hijriDay} ${monthName} ${unified.hijriYear} ھ (${basisInfo.label})`;
   }
-  return unified.formattedHijri;
+  return `${unified.formattedHijri} (${basisInfo.label})`;
 }
 
 const logoImageCache = new Map<string, HTMLImageElement>();

@@ -11,6 +11,7 @@ import { calculatePrayerTimes, type PrayerTimesResult } from './prayer-calculato
 import { prayerMethods } from './prayer-methods';
 import { getMadhab } from './storage';
 import { getPrayerMinuteOffsets, applyOffsetsToTimings } from './prayer-offsets';
+import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
 
 export interface LivePrayerTiming {
   [key: string]: string;
@@ -195,18 +196,7 @@ export class OnlinePrayerAPI {
    * Resolve user Hijri day adjustment offset (-2 to +2)
    */
   static getResolvedHijriAdjustment(): number {
-    try {
-      const stored = localStorage.getItem('hijri-date-offset');
-      if (stored) {
-        const val = parseInt(stored, 10);
-        if (!isNaN(val) && val >= -2 && val <= 2) {
-          return val;
-        }
-      }
-    } catch {
-      // Return 0 if not set
-    }
-    return 0;
+    return getStoredHijriOffset();
   }
 
   /**
@@ -508,30 +498,11 @@ export class OnlinePrayerAPI {
     const mNum = date.getMonth() + 1;
     const yNum = date.getFullYear();
 
-    // Calculate approximate Hijri date
-    let hijriDay = dNum.toString();
-    let hijriMonthNum = 5;
-    let hijriYear = '1448';
-    try {
-      const hijriFmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
-        day: 'numeric',
-        month: 'numeric',
-        year: 'numeric'
-      });
-      const parts = hijriFmt.formatToParts(date);
-      hijriDay = parts.find(p => p.type === 'day')?.value || String(dNum);
-      hijriMonthNum = parseInt(parts.find(p => p.type === 'month')?.value || '5', 10);
-      hijriYear = parts.find(p => p.type === 'year')?.value || '1448';
-    } catch {
-      // Ignore Intl format fallback safely
-    }
-
-    const HIJRI_MONTHS = [
-      'Muharram', 'Safar', 'Rabīʿ al-Awwal', 'Rabīʿ al-Thānī',
-      'Jumādā al-ūlā', 'Jumādā al-ākhirah', 'Rajab', 'Shaʿbān',
-      'Ramaḍān', 'Shawwāl', 'Dhū al-Qaʿdah', 'Dhū al-Ḥijjah'
-    ];
-    const hijriMonthEn = HIJRI_MONTHS[(hijriMonthNum - 1) % 12] || 'Jumādā al-ūlā';
+    const unifiedHijri = convertGregorianToHijri(date, getStoredHijriOffset());
+    const hijriDay = unifiedHijri ? String(unifiedHijri.hijriDay) : dNum.toString();
+    const hijriMonthNum = unifiedHijri ? unifiedHijri.hijriMonthNumber : 5;
+    const hijriYear = unifiedHijri ? String(unifiedHijri.hijriYear) : '1448';
+    const hijriMonthEn = unifiedHijri ? unifiedHijri.hijriMonthEn : 'Jumādā al-ūlā';
 
     const baseTimings: LivePrayerTiming = {
       Fajr: formatT(times.fajr),

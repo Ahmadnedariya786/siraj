@@ -8,22 +8,43 @@ export interface CanonicalHijriMonth {
   number: number;
   en: string;
   ar: string;
+  ur: string;
 }
 
 export const CANONICAL_HIJRI_MONTHS: readonly CanonicalHijriMonth[] = [
-  { number: 1, en: 'Muharram', ar: 'محرم' },
-  { number: 2, en: 'Safar', ar: 'صفر' },
-  { number: 3, en: 'Rabīʿ al-Awwal', ar: 'ربيع الأول' },
-  { number: 4, en: 'Rabīʿ al-Thānī', ar: 'ربيع الثاني' },
-  { number: 5, en: 'Jumādā al-ūlā', ar: 'جمادى الأولى' },
-  { number: 6, en: 'Jumādā al-ākhirah', ar: 'جمادى الثانية' },
-  { number: 7, en: 'Rajab', ar: 'رجب' },
-  { number: 8, en: 'Shaʿbān', ar: 'شعبان' },
-  { number: 9, en: 'Ramaḍān', ar: 'رمضان' },
-  { number: 10, en: 'Shawwāl', ar: 'شوال' },
-  { number: 11, en: 'Dhū al-Qaʿdah', ar: 'ذو القعدة' },
-  { number: 12, en: 'Dhū al-Ḥijjah', ar: 'ذو الحجة' },
+  { number: 1, en: 'Muharram', ar: 'محرم', ur: 'محرم' },
+  { number: 2, en: 'Safar', ar: 'صفر', ur: 'صفر' },
+  { number: 3, en: 'Rabīʿ al-Awwal', ar: 'ربيع الأول', ur: 'ربیع الاول' },
+  { number: 4, en: 'Rabīʿ al-Thānī', ar: 'ربيع الثاني', ur: 'ربیع الثانی' },
+  { number: 5, en: 'Jumādā al-ūlā', ar: 'جمادى الأولى', ur: 'جمادی الاولیٰ' },
+  { number: 6, en: 'Jumādā al-ākhirah', ar: 'جمادى الثانية', ur: 'جمادی الثانی' },
+  { number: 7, en: 'Rajab', ar: 'رجب', ur: 'رجب' },
+  { number: 8, en: 'Shaʿbān', ar: 'شعبان', ur: 'شعبان' },
+  { number: 9, en: 'Ramaḍān', ar: 'رمضان', ur: 'رمضان' },
+  { number: 10, en: 'Shawwāl', ar: 'شوال', ur: 'شوال' },
+  { number: 11, en: 'Dhū al-Qaʿdah', ar: 'ذو القعدة', ur: 'ذوالقعدہ' },
+  { number: 12, en: 'Dhū al-Ḥijjah', ar: 'ذو الحجة', ur: 'ذوالحجہ' },
 ] as const;
+
+export const HIJRI_BASIS_STORAGE_KEY = 'siraj_hijri_basis';
+export const LEGACY_HIJRI_OFFSET_KEY = 'hijri-date-offset';
+export const HIJRI_BASIS_CHOSEN_KEY = 'siraj_hijri_basis_chosen';
+export const HIJRI_NUDGE_DISMISSED_KEY = 'siraj_hijri_nudge_dismissed';
+
+export type HijriBasisId = 'umalqura' | 'jantri' | 'custom';
+
+export interface HijriBasisInfo {
+  id: HijriBasisId;
+  offset: number;
+  label: string;
+  labelEn: string;
+  labelUr: string;
+}
+
+export function clampHijriOffset(offset: number): number {
+  if (!Number.isFinite(offset)) return 0;
+  return Math.max(-2, Math.min(2, Math.trunc(offset)));
+}
 
 export const HIJRI_WEEKDAYS = [
   { en: 'Al-Ahad', ar: 'الأحد' },
@@ -43,17 +64,128 @@ export function getStoredHijriOffset(): number {
       localStorage.getItem('noor_prayer_precision_v3_migrated') === 'true' &&
       localStorage.getItem('noor_hijri_umalqura_v5_aligned') !== 'true'
     ) {
-      if (localStorage.getItem('hijri-date-offset') === '-1') {
-        localStorage.setItem('hijri-date-offset', '0');
+      if (localStorage.getItem(LEGACY_HIJRI_OFFSET_KEY) === '-1') {
+        localStorage.setItem(LEGACY_HIJRI_OFFSET_KEY, '0');
+      }
+      if (localStorage.getItem(HIJRI_BASIS_STORAGE_KEY) === '-1') {
+        localStorage.setItem(HIJRI_BASIS_STORAGE_KEY, '0');
       }
       localStorage.setItem('noor_hijri_umalqura_v5_aligned', 'true');
     }
-    const raw = parseInt(localStorage.getItem('hijri-date-offset') || '0', 10);
-    if (!Number.isFinite(raw)) return 0;
-    return Math.max(-2, Math.min(2, raw));
+
+    const basisRaw = localStorage.getItem(HIJRI_BASIS_STORAGE_KEY);
+    if (basisRaw !== null && basisRaw !== '') {
+      const parsedBasis = parseInt(basisRaw, 10);
+      if (Number.isFinite(parsedBasis)) {
+        return clampHijriOffset(parsedBasis);
+      }
+    }
+
+    const legacyRaw = localStorage.getItem(LEGACY_HIJRI_OFFSET_KEY);
+    if (legacyRaw !== null && legacyRaw !== '') {
+      const parsedLegacy = parseInt(legacyRaw, 10);
+      if (Number.isFinite(parsedLegacy)) {
+        return clampHijriOffset(parsedLegacy);
+      }
+    }
+    return 0;
   } catch {
     return 0;
   }
+}
+
+export function setStoredHijriBasis(offset: number, markExplicit: boolean = true): number {
+  const clamped = clampHijriOffset(offset);
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(HIJRI_BASIS_STORAGE_KEY, String(clamped));
+      localStorage.setItem(LEGACY_HIJRI_OFFSET_KEY, String(clamped));
+      if (markExplicit) {
+        localStorage.setItem(HIJRI_BASIS_CHOSEN_KEY, 'true');
+        localStorage.setItem(HIJRI_NUDGE_DISMISSED_KEY, 'true');
+      }
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new Event('hijri-date-offset-changed'));
+    }
+  } catch {
+    // Safe storage fallback
+  }
+  return clamped;
+}
+
+export function hasExplicitHijriBasisChoice(): boolean {
+  try {
+    if (typeof localStorage === 'undefined') return true;
+    if (localStorage.getItem(HIJRI_BASIS_CHOSEN_KEY) === 'true') return true;
+    if (localStorage.getItem(HIJRI_NUDGE_DISMISSED_KEY) === 'true') return true;
+    // Respect pre-existing manual non-zero offset (e.g. -1 set before update)
+    const basisRaw = localStorage.getItem(HIJRI_BASIS_STORAGE_KEY);
+    if (basisRaw !== null && basisRaw !== '' && basisRaw !== '0') return true;
+    const legacyRaw = localStorage.getItem(LEGACY_HIJRI_OFFSET_KEY);
+    if (legacyRaw !== null && legacyRaw !== '' && legacyRaw !== '0') return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function isSouthAsianJantriRegion(country?: string, locationName?: string): boolean {
+  const haystack = `${country || ''} ${locationName || ''}`.trim().toLowerCase();
+  if (!haystack) return false;
+  return (
+    /\bindia\b/.test(haystack) ||
+    /\bpakistan\b/.test(haystack) ||
+    /\bin\b/.test(haystack) ||
+    /\bpk\b/.test(haystack)
+  );
+}
+
+export function shouldShowHijriBasisNudge(country?: string, locationName?: string): boolean {
+  return isSouthAsianJantriRegion(country, locationName) && !hasExplicitHijriBasisChoice();
+}
+
+export function dismissHijriBasisNudge(): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(HIJRI_NUDGE_DISMISSED_KEY, 'true');
+    }
+  } catch {
+    // Safe storage fallback
+  }
+}
+
+export function getHijriBasisInfo(
+  offset: number = getStoredHijriOffset(),
+  lang: 'en' | 'ur' = 'en'
+): HijriBasisInfo {
+  const safeOffset = clampHijriOffset(offset);
+  if (safeOffset === 0) {
+    return {
+      id: 'umalqura',
+      offset: 0,
+      labelEn: 'Umm al-Qura',
+      labelUr: 'ام القریٰ',
+      label: lang === 'ur' ? 'ام القریٰ' : 'Umm al-Qura',
+    };
+  }
+  if (safeOffset === -1) {
+    return {
+      id: 'jantri',
+      offset: -1,
+      labelEn: 'Jantri',
+      labelUr: 'جنتری',
+      label: lang === 'ur' ? 'جنتری' : 'Jantri',
+    };
+  }
+  const signed = safeOffset > 0 ? `+${safeOffset}` : `${safeOffset}`;
+  return {
+    id: 'custom',
+    offset: safeOffset,
+    labelEn: `Custom ${signed}`,
+    labelUr: `کسٹم ${signed}`,
+    label: lang === 'ur' ? `کسٹم ${signed}` : `Custom ${signed}`,
+  };
 }
 
 export function normalizeHijriMonth(val: string, monthNumber?: number): string {
@@ -175,8 +307,10 @@ export interface UnifiedHijriResult {
   hijriMonthNumber: number;
   hijriMonthEn: string;
   hijriMonthAr: string;
+  hijriMonthUr: string;
   hijriYear: number;
   formattedHijri: string;
+  formattedHijriUr: string;
   isAyyamAlBeed: boolean;
   isSunnahFastingDay: boolean;
   isRamadan: boolean;
@@ -232,8 +366,10 @@ export function convertGregorianToHijri(
     hijriMonthNumber,
     hijriMonthEn: monthInfo.en,
     hijriMonthAr: monthInfo.ar,
+    hijriMonthUr: monthInfo.ur,
     hijriYear,
     formattedHijri: `${hijriDay} ${monthInfo.en} ${hijriYear} AH`,
+    formattedHijriUr: `${hijriDay} ${monthInfo.ur} ${hijriYear} ھ`,
     isAyyamAlBeed: hijriDay >= 13 && hijriDay <= 15,
     isSunnahFastingDay: d.getDay() === 1 || d.getDay() === 4,
     isRamadan: hijriMonthNumber === 9,
@@ -320,8 +456,10 @@ export function convertHijriToGregorian(
     hijriMonthNumber: safeMonth,
     hijriMonthEn: monthInfo.en,
     hijriMonthAr: monthInfo.ar,
+    hijriMonthUr: monthInfo.ur,
     hijriYear: safeYear,
     formattedHijri: `${safeDay} ${monthInfo.en} ${safeYear} AH`,
+    formattedHijriUr: `${safeDay} ${monthInfo.ur} ${safeYear} ھ`,
     isAyyamAlBeed: safeDay >= 13 && safeDay <= 15,
     isSunnahFastingDay: approx.getDay() === 1 || approx.getDay() === 4,
     isRamadan: safeMonth === 9,

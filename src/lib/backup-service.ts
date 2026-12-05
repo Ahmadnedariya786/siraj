@@ -112,7 +112,7 @@ export interface RestoreOpportunity {
 const KNOWN_STORAGE_KEYS: readonly string[] = [
   // Core settings
   'theme', 'madhab', 'time-format', 'calculation-method', 'prayer-method',
-  'hijri-date-offset', 'prayer-reminder-minutes', 'language', 'app-language',
+  'hijri-date-offset', 'siraj_hijri_basis', 'siraj_hijri_basis_chosen', 'siraj_hijri_nudge_dismissed', 'prayer-reminder-minutes', 'language', 'app-language',
   'i18nextLng', 'salam-greeting-enabled', 'user-gender', 'gender-settings',
   'user-onboarded', 'permissions-granted', 'location-storage', 'user-location-data',
   'selected-reciter', 'mp3quran-selected-reciter', 'quran-font-size', 'quran-font',
@@ -187,7 +187,7 @@ const KNOWN_STORAGE_KEYS: readonly string[] = [
 /** Pref keys that survive snapshot compaction when storage pressure is extreme. */
 const CRITICAL_PREF_KEYS: readonly string[] = [
   'theme', 'time-format', 'calculation-method', 'prayer-method', 'madhab',
-  'hijri-date-offset', 'language', 'selected-reciter', 'quran-font-size',
+  'hijri-date-offset', 'siraj_hijri_basis', 'language', 'selected-reciter', 'quran-font-size',
   'quran-font', 'preferred-currency', 'salam-greeting-enabled',
   'show-extra-prayers', 'prayer-reminder-minutes',
   'siraj_selected_logo_edition', 'siraj_follow_themed_icons',

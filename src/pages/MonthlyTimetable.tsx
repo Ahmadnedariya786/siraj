@@ -24,6 +24,8 @@ import { PageTransition } from "@/components/PageTransition";
 import { useToast } from "@/hooks/use-toast";
 import { useLocationState } from "@/lib/location-state";
 import { useSettings } from "@/contexts/SettingsContext";
+import { getHijriBasisInfo, getStoredHijriOffset } from "@/lib/hijri-date";
+import { useLanguage } from "@/contexts/LanguageContext-new";
 import { prayerMethods } from "@/lib/prayer-methods";
 import { getMadhab } from "@/lib/storage";
 import {
@@ -113,7 +115,13 @@ export default function MonthlyTimetable() {
   const { toast } = useToast();
   const location = useLocationState();
   const { timeFormat } = useSettings();
+  const { language } = useLanguage();
   const is24h = timeFormat === "24h";
+  const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
+  const basisInfo = useMemo(
+    () => getHijriBasisInfo(hijriOffset, language === "ur" ? "ur" : "en"),
+    [hijriOffset, language]
+  );
 
   const [currentYear, setCurrentYear] = useState<number>(() => new Date().getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(() => new Date().getMonth() + 1);
@@ -200,6 +208,17 @@ export default function MonthlyTimetable() {
 
   useEffect(() => {
     loadCalendar(currentYear, currentMonth);
+  }, [currentYear, currentMonth, loadCalendar]);
+
+  useEffect(() => {
+    const handleHijriOffsetChange = () => {
+      setHijriOffset(getStoredHijriOffset());
+      loadCalendar(currentYear, currentMonth, true);
+    };
+    window.addEventListener("hijri-date-offset-changed", handleHijriOffsetChange);
+    return () => {
+      window.removeEventListener("hijri-date-offset-changed", handleHijriOffsetChange);
+    };
   }, [currentYear, currentMonth, loadCalendar]);
 
   const handlePrevMonth = () => {
@@ -330,7 +349,7 @@ export default function MonthlyTimetable() {
 
       ctx.fillStyle = "#94A3B8";
       ctx.font = `${13 * scale}px sans-serif`;
-      ctx.fillText(`📅 ${monthName} ${currentYear}  •  🌙 ${hijriMonthSpan}`, 40 * scale, 146 * scale);
+      ctx.fillText(`📅 ${monthName} ${currentYear}  •  🌙 ${hijriMonthSpan} (${basisInfo.label})`, 40 * scale, 146 * scale);
 
       ctx.font = `${12 * scale}px sans-serif`;
       ctx.fillText(`⚖️ Method: ${selectedMethod.name}  •  Fiqh: ${madhab === "hanafi" ? "Hanafi" : "Shafi/Standard"}`, 40 * scale, 170 * scale);
@@ -578,7 +597,7 @@ export default function MonthlyTimetable() {
           >
             <span>📍 {location.locationName || "Current Location"}</span>
             <span>•</span>
-            <span>📅 {monthName} {currentYear} • 🌙 {hijriMonthSpan}</span>
+            <span>📅 {monthName} {currentYear} • 🌙 {hijriMonthSpan} ({basisInfo.label})</span>
           </div>
           <div
             style={{
@@ -918,7 +937,7 @@ export default function MonthlyTimetable() {
                   }}
                   title={hijriMonthSpan}
                 >
-                  {hijriMonthSpan}
+                  {hijriMonthSpan} ({basisInfo.label})
                 </p>
               </div>
 

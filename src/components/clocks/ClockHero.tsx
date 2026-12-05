@@ -6,6 +6,8 @@ import { ClockRenderer } from './ClockRenderer';
 import { getPrayerDisplayName } from '@/lib/prayer-utils';
 import { LivingSkyAura } from './LivingSkyAura';
 import { evaluateMakruhState, type MakruhWindowInfo, formatCountdownRemaining } from '@/lib/makruh-times';
+import { useLanguage } from '@/contexts/LanguageContext-new';
+import { convertGregorianToHijri, getHijriBasisInfo, getStoredHijriOffset } from '@/lib/hijri-date';
 
 interface ClockHeroProps {
   hijriDate: string;
@@ -107,7 +109,16 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
   prayers,
 }) => {
   const { clockStyle } = useClockStyle();
+  const { language } = useLanguage();
+  const langKey = language === 'ur' ? 'ur' : 'en';
   const [boundaryKey, setBoundaryKey] = useState(0);
+  const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
+
+  useEffect(() => {
+    const syncOffset = () => setHijriOffset(getStoredHijriOffset());
+    window.addEventListener('hijri-date-offset-changed', syncOffset);
+    return () => window.removeEventListener('hijri-date-offset-changed', syncOffset);
+  }, []);
 
   const normalizedTimeFormat: '12h' | '24h' =
     timeFormat === '24' || timeFormat === '24h' ? '24h' : '12h';
@@ -244,6 +255,12 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
     [prayers, renderNow, normalizedTimeFormat]
   );
 
+  const basisInfo = useMemo(() => getHijriBasisInfo(hijriOffset, langKey), [hijriOffset, langKey]);
+  const unifiedHijri = useMemo(
+    () => convertGregorianToHijri(renderNow, hijriOffset),
+    [renderNow, hijriOffset]
+  );
+
   return (
     <div
       className="w-full flex flex-col justify-center items-center relative overflow-hidden theme-hero-card"
@@ -280,6 +297,38 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
           nextPrayer={normalizedNext}
           previousPrayer={normalizedPrev}
         />
+
+        {/* Hijri Urdu Script Line + Visible Basis Suffix Chip */}
+        {unifiedHijri && (
+          <div
+            data-testid="home-hijri-urdu-basis-row"
+            className="flex items-center justify-center gap-2 px-3 pb-2.5 pt-0.5 flex-wrap max-w-full"
+          >
+            <span
+              dir="rtl"
+              data-testid="home-hijri-urdu-line"
+              className="text-xs font-semibold"
+              style={{
+                fontFamily: 'var(--font-urdu), sans-serif',
+                color: 'var(--accent-text)',
+                lineHeight: 1.4,
+              }}
+            >
+              {unifiedHijri.formattedHijriUr}
+            </span>
+            <span
+              data-testid="home-hijri-basis-chip"
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap shrink-0"
+              style={{
+                background: 'var(--accent-soft)',
+                color: 'var(--accent-text)',
+                border: '1px solid var(--border)',
+              }}
+            >
+              {basisInfo.label}
+            </span>
+          </div>
+        )}
 
         {/* Real-Time Makruh Prohibited Waqt Blinking Pill Indicator */}
         {makruhState.isMakruhNow && makruhState.activeWindow && (

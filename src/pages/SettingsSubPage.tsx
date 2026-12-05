@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
-import { getStoredHijriOffset } from '@/lib/hijri-date';
+import { HijriBasisControl } from '@/components/HijriBasisControl';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
   ArrowLeft,
@@ -419,7 +419,6 @@ const SettingsSubPage: React.FC = () => {
     recitersCount: number;
     topReciters: ReciterStorageMeta[];
   } | null>(null);
-  const [hijriOffset, setHijriOffset] = useState('0');
   const [showClearCacheDialog, setShowClearCacheDialog] = useState(false);
   const [showClearQuranDialog, setShowClearQuranDialog] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
@@ -502,8 +501,6 @@ const SettingsSubPage: React.FC = () => {
   useEffect(() => {
     setMadhabState(getMadhab());
     setNotificationPrefs(notificationManager.getPreferences());
-
-    setHijriOffset(String(getStoredHijriOffset()));
 
     getStorageStats().then(setStorageStats);
     getStorageBreakdown().then(setStorageBreakdown).catch(() => {});
@@ -1977,30 +1974,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               </div>
             </Card>
 
-            <Card className="p-4 space-y-3 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <Label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Hijri Date Offset</Label>
-              <Select
-                value={hijriOffset}
-                onValueChange={(val) => {
-                  setHijriOffset(val);
-                  localStorage.setItem('hijri-date-offset', val);
-                  AladhanAPI.clearCachedData();
-                  window.dispatchEvent(new Event('hijri-date-offset-changed'));
-                  toast({ title: 'Hijri offset updated' });
-                }}
-              >
-                <SelectTrigger className="w-full h-11 rounded-xl">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="-2">-2 Days</SelectItem>
-                  <SelectItem value="-1">-1 Day</SelectItem>
-                  <SelectItem value="0">0 Days (Standard)</SelectItem>
-                  <SelectItem value="1">+1 Day</SelectItem>
-                  <SelectItem value="2">+2 Days</SelectItem>
-                </SelectContent>
-              </Select>
-            </Card>
+            <HijriBasisControl />
           </div>
         )}
 

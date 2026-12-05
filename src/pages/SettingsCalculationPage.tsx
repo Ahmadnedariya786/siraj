@@ -2,9 +2,8 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Clock, ShieldCheck, Sparkles, CheckCircle, RefreshCw, Compass } from "lucide-react";
+import { Sparkles, RefreshCw } from "lucide-react";
 import { AppBar } from "@/components/AppBar";
 import { LayoutManager } from "@/components/LayoutManager";
 import { PrayerMethodSelector } from "@/components/PrayerMethodSelector";
@@ -17,8 +16,7 @@ import {
   getMaghribIhtiyatMin,
   setMaghribIhtiyatMin,
 } from "@/lib/prayer-times";
-import { getStoredHijriOffset } from "@/lib/hijri-date";
-import { AladhanAPI } from "@/lib/aladhan-api";
+import { HijriBasisControl } from "@/components/HijriBasisControl";
 
 export default function SettingsCalculationPage() {
   const { toast } = useToast();
@@ -27,9 +25,6 @@ export default function SettingsCalculationPage() {
     return (localStorage.getItem('time-format') as '12h' | '24h') || '12h';
   });
   const [madhab, setMadhabState] = useState<MadhabType>(() => getMadhab());
-  const [hijriOffset, setHijriOffset] = useState<string>(() => {
-    return String(getStoredHijriOffset());
-  });
   const [maghribIhtiyat, setMaghribIhtiyatState] = useState<number>(() => getMaghribIhtiyatMin());
 
   const regionalPreset = useMemo(() => {
@@ -44,7 +39,6 @@ export default function SettingsCalculationPage() {
     const handleOffsetsChange = () => {
       setMaghribIhtiyatState(getMaghribIhtiyatMin());
       setMadhabState(getMadhab());
-      setHijriOffset(String(getStoredHijriOffset()));
     };
     window.addEventListener('prayer-offsets-changed', handleOffsetsChange);
     window.addEventListener('hijri-date-offset-changed', handleOffsetsChange);
@@ -62,7 +56,6 @@ export default function SettingsCalculationPage() {
     applyRegionalPreset(regionalPreset);
     setMadhab(regionalPreset.madhab);
     setMadhabState(regionalPreset.madhab);
-    setHijriOffset(regionalPreset.hijriOffset.toString());
     setMaghribIhtiyatState(regionalPreset.maghribIhtiyatMin);
     toast({
       title: "Regional Standard Applied",
@@ -249,31 +242,8 @@ export default function SettingsCalculationPage() {
             </div>
           </Card>
 
-          {/* Hijri Date Offset */}
-          <Card className="p-4 space-y-3 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-            <Label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">Hijri Date Offset</Label>
-            <Select
-              value={hijriOffset}
-              onValueChange={(val) => {
-                setHijriOffset(val);
-                localStorage.setItem('hijri-date-offset', val);
-                AladhanAPI.clearCachedData();
-                window.dispatchEvent(new Event('hijri-date-offset-changed'));
-                toast({ title: 'Hijri offset updated' });
-              }}
-            >
-              <SelectTrigger className="w-full h-11 rounded-xl">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="rounded-xl">
-                <SelectItem value="-2">-2 Days</SelectItem>
-                <SelectItem value="-1">-1 Day (South Asia Hilal)</SelectItem>
-                <SelectItem value="0">0 Days (Standard Umm Al-Qura)</SelectItem>
-                <SelectItem value="1">+1 Day</SelectItem>
-                <SelectItem value="2">+2 Days</SelectItem>
-              </SelectContent>
-            </Select>
-          </Card>
+          {/* Hijri Calendar Basis & Manual Stepper */}
+          <HijriBasisControl />
         </div>
       </div>
     </LayoutManager>

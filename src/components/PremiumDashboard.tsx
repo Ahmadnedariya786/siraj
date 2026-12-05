@@ -21,6 +21,7 @@ import { globalTimerManager } from "@/lib/timer-manager";
 import { useAnimationTier } from "@/hooks/useAnimationTier";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { ClockHero } from "@/components/clocks/ClockHero";
+import { HijriBasisNudgeCard } from "@/components/HijriBasisNudgeCard";
 import { TopQazaReminderBanner } from "@/components/TopQazaReminderBanner";
 import { hasHomeEntranceCompleted } from "@/lib/home-entrance";
 import { subscribeP1SlowSync } from "@/lib/boot-scheduler";
@@ -869,6 +870,9 @@ function PremiumDashboardInner({
           previousPrayer={previousPrayer}
           prayers={prayers}
         />
+
+        {/* ── Region-Aware One-Time Hijri Basis Nudge (IN/PK) ── */}
+        <HijriBasisNudgeCard />
 
         {/* ── High-Visibility Top-of-Screen Persistent Qaza Reminder & 1-Tap Makeup Banner ── */}
         <TopQazaReminderBanner
