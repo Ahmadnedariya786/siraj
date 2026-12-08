@@ -30,6 +30,7 @@ import { PrayerTimesSection } from "@/components/PrayerTimesSection";
 import { getDayWorshipLog, formatDateKey } from "@/lib/worship-log";
 import { getPrayerHistory } from "@/lib/salah-tracker";
 import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { LOCATION_RESET_DETECTED_KEY } from "@/lib/location-config";
 
 // Lazy load widget components to reduce initial bundle size
 const EnhancedDailyAyah = lazy(() => import("@/components/EnhancedDailyAyah"));
@@ -537,6 +538,29 @@ function PremiumDashboardInner({
     });
   }, [isRamadan]);
 
+  const [showLocationResetCard, setShowLocationResetCard] = useState<boolean>(() => {
+    try {
+      return typeof localStorage !== 'undefined' && localStorage.getItem(LOCATION_RESET_DETECTED_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    if (location && !location.isFallback && !location.locationName?.includes('(fallback)')) {
+      setShowLocationResetCard(false);
+    }
+  }, [location]);
+
+  const dismissLocationResetCard = React.useCallback(() => {
+    setShowLocationResetCard(false);
+    try {
+      localStorage.removeItem(LOCATION_RESET_DETECTED_KEY);
+    } catch {
+      // Safe storage fallback
+    }
+  }, []);
+
   const handleCloseModal = React.useCallback(() => {
     setLoadingAPI(false);
     if (typeof location?.cancelDetecting === 'function') {
@@ -873,6 +897,50 @@ function PremiumDashboardInner({
 
         {/* ── Region-Aware One-Time Hijri Basis Nudge (IN/PK) ── */}
         <HijriBasisNudgeCard />
+
+        {/* ── One-Time Location Reset Repair Card ── */}
+        {showLocationResetCard && (
+          <div
+            role="status"
+            data-testid="location-reset-card"
+            className="rounded-2xl border p-3.5 flex items-center justify-between gap-2.5"
+            style={{
+              background: 'var(--accent-soft)',
+              borderColor: 'var(--accent)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <div className="flex items-start gap-2.5 min-w-0 flex-1">
+              <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-[var(--accent)]" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold leading-snug">
+                  Location reset detected - re-confirm your city
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      dismissLocationResetCard();
+                      onLocationClick?.();
+                    }}
+                    className="h-7 px-3 rounded-lg text-[11px] font-bold bg-[var(--accent)] text-[var(--on-accent)] hover:opacity-90"
+                  >
+                    Change City
+                  </Button>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={dismissLocationResetCard}
+              aria-label="Dismiss location reset notice"
+              className="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-[var(--text-secondary)] hover:bg-[var(--surface-2)]"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
 
         {/* ── High-Visibility Top-of-Screen Persistent Qaza Reminder & 1-Tap Makeup Banner ── */}
         <TopQazaReminderBanner

@@ -16,7 +16,11 @@ import { BUILD_COMMIT, BUILD_TIME, APP_VERSION } from '@/buildInfo';
 import { Capacitor } from '@capacitor/core';
 import { calculatePrayerTimes, formatPrayerTime } from '@/lib/prayer-calculator';
 import { getClockStyle } from '@/lib/clock-style';
-import { LOCATION_STORAGE_KEY } from '@/lib/location-config';
+import {
+  getFallbackLocationByTimezone,
+  LOCATION_STORAGE_KEY,
+  readAuthoritativeSavedLocation,
+} from '@/lib/location-config';
 import {
   ONBOARDING_STEP_A_KEY,
   ONBOARDING_STEP_B_KEY,
@@ -1025,6 +1029,9 @@ export function initDiagnosticsEngine(): void {
   }
 
   recordBreadcrumb('STARTUP', 'Global diagnostics engine & interceptors initialized');
+  if (typeof window !== 'undefined') {
+    (window as unknown as Record<string, unknown>).__NOOR_XRAY_SCAN__ = runDeepSystemHealthScan;
+  }
 }
 
 // -------------------------------------------------------------
@@ -1454,24 +1461,22 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     const currentClock = getClockStyle();
     const isClockValid = VALID_CLOCK_STYLES.includes(currentClock as unknown as typeof VALID_CLOCK_STYLES[number]);
 
-    let lat = 21.4225; // Default: Makkah
+    let lat = 21.4225;
     let lon = 39.8262;
-    let locName = 'Makkah (Default)';
+    let locName = 'Unset';
+    let transientFallbackName: string | null = null;
 
-    if (typeof localStorage !== 'undefined') {
-      const storedLoc = localStorage.getItem(LOCATION_STORAGE_KEY) || localStorage.getItem('user_selected_location');
-      if (storedLoc) {
-        try {
-          const parsed = JSON.parse(storedLoc);
-          if (typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
-            lat = parsed.latitude;
-            lon = parsed.longitude;
-            locName = parsed.locationName || 'Saved Location';
-          }
-        } catch {
-          // Keep default coordinates
-        }
-      }
+    const savedLoc = readAuthoritativeSavedLocation();
+    if (savedLoc) {
+      lat = savedLoc.latitude;
+      lon = savedLoc.longitude;
+      locName = savedLoc.locationName || savedLoc.city || 'Saved Location';
+    } else {
+      const tz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Asia/Kolkata';
+      const fb = getFallbackLocationByTimezone(tz);
+      lat = fb.lat;
+      lon = fb.lon;
+      transientFallbackName = fb.name;
     }
 
     const times = calculatePrayerTimes(lat, lon, new Date());
@@ -1504,11 +1509,14 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       : `Unavailable [${basisInfo.label} (${signedOffset}d)]`;
 
     if (isClockValid && validDates && !hasInvalidString && Boolean(todayHijri)) {
+      const fallbackSuffix = transientFallbackName && transientFallbackName !== locName
+        ? ` +fallback: ${transientFallbackName}`
+        : '';
       checks.push({
         id: 'clock-prayer',
         name: 'Clock & Prayer Engine Integrity',
         status: 'PASS',
-        summary: `Clock: ${currentClock} • Hijri: ${hijriLine} • Prayer times OK (${locName})`,
+        summary: `Clock: ${currentClock} • Hijri: ${hijriLine} • Prayer times OK (${locName})${fallbackSuffix}`,
         details: `Clock Style: ${currentClock} (valid: ${isClockValid})\nHijri Basis: ${basisInfo.label} (${signedOffset}d)\nHijri Date: ${todayHijri?.formattedHijri || 'N/A'}\nHijri Urdu: ${todayHijri?.formattedHijriUr || 'N/A'}\nLocation: ${locName} (${lat.toFixed(4)}, ${lon.toFixed(4)})\nCalculated Prayer Times:\n- Fajr: ${formattedFajr}\n- Sunrise: ${formatPrayerTime(times.sunrise, '12h')}\n- Dhuhr: ${formatPrayerTime(times.dhuhr, '12h')}\n- Asr: ${formatPrayerTime(times.asr, '12h')}\n- Maghrib: ${formattedMaghrib}\n- Isha: ${formatPrayerTime(times.isha, '12h')}`,
       });
     } else {

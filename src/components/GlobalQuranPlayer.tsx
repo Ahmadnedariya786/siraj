@@ -15,6 +15,7 @@ import { quranService } from "@/lib/quran-service";
 import { usePlayerInsetRef } from "@/lib/player-inset";
 import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
 import { recordBreadcrumb } from "@/lib/diagnostics-engine";
+import { getOfflineAudioToastText, logHandledOfflineAudio, logStructuredMediaError } from "@/lib/offline-audio";
 
 const formatTime = (time: number): string => {
     if (!time || isNaN(time)) return "0:00";
@@ -55,8 +56,12 @@ export function GlobalQuranPlayer() {
 
     const {
         isPlaying, surahNumber, surahName, reciter, volume, progress, duration, isBackgroundMode,
-        updateState, playSurah, pause, resume, setProgress, setDuration
+        isOfflineUnavailable, updateState, playSurah, pause, resume, setProgress, setDuration
     } = useGlobalQuran();
+    const reciterIdRef = useRef<string | undefined>(reciter?.id);
+    useEffect(() => {
+        reciterIdRef.current = reciter?.id;
+    }, [reciter?.id]);
 
     const { isPlaying: isRadioPlaying, updateRadioState: updateRadioState } = useGlobalRadio();
 
@@ -130,11 +135,23 @@ export function GlobalQuranPlayer() {
         const loadAudio = async () => {
             // Check if downloaded
             let sourceUrl = "";
+            let isCached = false;
             try {
                 const blob = await downloadManager.getSurah(reciter.id, surahNumber);
                 if (blob) {
                     sourceUrl = URL.createObjectURL(blob);
+                    isCached = true;
                     console.log(`Playing from Offline Cache: ${surahNumber}`);
+                } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    setIsAudioLoading(false);
+                    updateState({ isPlaying: false, isOfflineUnavailable: true });
+                    if (isPlaying) {
+                        logHandledOfflineAudio(surahNumber, reciter.id);
+                        toast({
+                            title: getOfflineAudioToastText(),
+                        });
+                    }
+                    return;
                 } else {
                     const paddedSurah = surahNumber.toString().padStart(3, '0');
                     const server = reciter.server.endsWith('/') ? reciter.server : `${reciter.server}/`;
@@ -142,10 +159,25 @@ export function GlobalQuranPlayer() {
                     console.log(`Streaming from Network: ${sourceUrl}`);
                 }
             } catch (e) {
-                console.error("Offline check failed, falling back to network", e);
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                    setIsAudioLoading(false);
+                    updateState({ isPlaying: false, isOfflineUnavailable: true });
+                    if (isPlaying) {
+                        logHandledOfflineAudio(surahNumber, reciter.id);
+                        toast({
+                            title: getOfflineAudioToastText(),
+                        });
+                    }
+                    return;
+                }
+                console.info('[handled-offline] [audio/quran-player] Offline cache lookup failed, falling back to network', e);
                 const paddedSurah = surahNumber.toString().padStart(3, '0');
                 const server = reciter.server.endsWith('/') ? reciter.server : `${reciter.server}/`;
                 sourceUrl = `${server}${paddedSurah}.mp3`;
+            }
+
+            if (isCached || (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+                updateState({ isOfflineUnavailable: false });
             }
 
             if (audio.src !== sourceUrl) {
@@ -177,6 +209,12 @@ export function GlobalQuranPlayer() {
         if (!audio) return;
 
         if (isPlaying && audio.paused && audio.src) {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false && !audio.src.startsWith('blob:')) {
+                updateState({ isPlaying: false, isOfflineUnavailable: true });
+                logHandledOfflineAudio(surahNumber, reciterIdRef.current);
+                toast({ title: getOfflineAudioToastText() });
+                return;
+            }
             // Pause Radio if it conflicts
             if (isRadioPlaying) updateRadioState({ isPlaying: false });
 
@@ -236,7 +274,7 @@ export function GlobalQuranPlayer() {
         const handleError = () => {
             setIsAudioLoading(false);
             updateState({ isPlaying: false });
-            console.error("Audio error", audio.error);
+            logStructuredMediaError(audio, reciterIdRef.current);
         };
 
         audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -329,7 +367,14 @@ export function GlobalQuranPlayer() {
                             </div>
 
                             <div className="min-w-0 pr-2">
-                                <p className="font-bold text-sm truncate leading-none mb-1 text-[var(--text-primary)]">{surahName}</p>
+                                <div className="flex items-center gap-1.5 mb-1">
+                                    <p className="font-bold text-sm truncate leading-none text-[var(--text-primary)]">{surahName}</p>
+                                    {isOfflineUnavailable && (
+                                        <span data-testid="audio-offline-chip" className="shrink-0 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-500 border border-amber-500/30 leading-none">
+                                            Offline
+                                        </span>
+                                    )}
+                                </div>
                                 <p className="text-xs text-[var(--text-secondary)] truncate leading-none uppercase tracking-wider font-medium">{reciter?.name}</p>
                             </div>
                         </div>

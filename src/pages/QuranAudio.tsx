@@ -11,6 +11,7 @@ import { useGlobalQuran } from "@/lib/global-quran";
 import { useReciters } from "@/hooks/useReciters";
 import { quranService, type SurahInfo } from "@/lib/quran-service";
 import { downloadManager } from "@/lib/download-manager";
+import { getOfflineAudioToastText, logHandledOfflineAudio } from "@/lib/offline-audio";
 import { useToast } from "@/hooks/use-toast";
 import { markP2FeatureVisited } from "@/lib/boot-scheduler";
 
@@ -412,27 +413,78 @@ export default function QuranAudio() {
   );
 
   const handlePlaySurah = useCallback(
-    (surah: SurahInfo) => {
+    async (surah: SurahInfo) => {
       if (!reciter) return;
+      if (globalQuran.surahNumber === surah.number && globalQuran.reciter?.id === reciter.id && isPlaying) {
+        pause();
+        return;
+      }
+
+      const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+      if (isOffline) {
+        const isCached =
+          downloadedNums.has(surah.number) ||
+          (await downloadManager.isSurahDownloaded(reciter.id, surah.number).catch(() => false));
+        if (!isCached) {
+          updateState({
+            surahNumber: surah.number,
+            surahName: surah.englishName,
+            reciter,
+            isPlaying: false,
+            isOfflineUnavailable: true,
+          });
+          logHandledOfflineAudio(surah.number, reciter.id);
+          toast({
+            title: getOfflineAudioToastText(),
+          });
+          return;
+        }
+      }
+
       if (globalQuran.surahNumber === surah.number && globalQuran.reciter?.id === reciter.id) {
-        if (isPlaying) pause();
-        else resume();
+        resume();
         return;
       }
       playSurah(surah.number, surah.englishName, reciter);
     },
-    [reciter, isPlaying, pause, resume, playSurah, globalQuran.surahNumber, globalQuran.reciter?.id]
+    [reciter, isPlaying, pause, resume, playSurah, updateState, downloadedNums, toast, globalQuran.surahNumber, globalQuran.reciter?.id]
   );
 
-  const heroPlay = useCallback(() => {
-    if (surahNumber) {
-      if (isPlaying) pause();
-      else resume();
+  const heroPlay = useCallback(async () => {
+    if (surahNumber && isPlaying) {
+      pause();
       return;
     }
-    const first = surahs[0];
-    if (first && reciter) playSurah(first.number, first.englishName, reciter);
-  }, [surahNumber, isPlaying, pause, resume, surahs, reciter, playSurah]);
+    const targetSurah = surahNumber ? surahs.find((s) => s.number === surahNumber) || surahs[0] : surahs[0];
+    if (!targetSurah || !reciter) return;
+
+    const isOffline = typeof navigator !== "undefined" && navigator.onLine === false;
+    if (isOffline) {
+      const isCached =
+        downloadedNums.has(targetSurah.number) ||
+        (await downloadManager.isSurahDownloaded(reciter.id, targetSurah.number).catch(() => false));
+      if (!isCached) {
+        updateState({
+          surahNumber: targetSurah.number,
+          surahName: targetSurah.englishName,
+          reciter,
+          isPlaying: false,
+          isOfflineUnavailable: true,
+        });
+        logHandledOfflineAudio(targetSurah.number, reciter.id);
+        toast({
+          title: getOfflineAudioToastText(),
+        });
+        return;
+      }
+    }
+
+    if (surahNumber) {
+      resume();
+      return;
+    }
+    playSurah(targetSurah.number, targetSurah.englishName, reciter);
+  }, [surahNumber, isPlaying, pause, resume, surahs, reciter, playSurah, updateState, downloadedNums, toast]);
 
   const currentSurah = useMemo(
     () => (surahNumber ? surahs.find((s) => s.number === surahNumber) : null),
@@ -515,9 +567,16 @@ export default function QuranAudio() {
                       {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current ms-0.5" />}
                     </button>
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-white truncate">{currentSurah.englishName}</p>
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-bold text-white truncate">{currentSurah.englishName}</p>
+                        {globalQuran.isOfflineUnavailable && (
+                          <span data-testid="hero-offline-chip" className="shrink-0 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40 leading-none">
+                            Offline
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] text-[#E8A020] font-semibold uppercase tracking-wider truncate mt-0.5">
-                        {isPlaying ? "Now Playing" : "Paused"}{currentReciterName ? ` • ${currentReciterName}` : ""}
+                        {globalQuran.isOfflineUnavailable ? "Offline" : isPlaying ? "Now Playing" : "Paused"}{currentReciterName ? ` • ${currentReciterName}` : ""}
                       </p>
                     </div>
                     <Equalizer className={`text-[#C9860A] shrink-0 ${isPlaying ? "" : "opacity-40 [&>span]:!animate-none"}`} />

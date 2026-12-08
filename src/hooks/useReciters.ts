@@ -24,6 +24,15 @@ function parseSurahList(surahListStr: string): number[] {
     return surahListStr.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n));
 }
 
+const OFFLINE_FALLBACK_RECITERS: Reciter[] = [
+    {
+        id: 'alafasy-default',
+        name: 'Mishary Rashid Alafasy (Murattal)',
+        server: 'https://server8.mp3quran.net/afs/',
+        surahList: Array.from({ length: 114 }, (_, i) => i + 1),
+    },
+];
+
 export function useReciters() {
     const [reciters, setReciters] = useState<Reciter[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -64,6 +73,7 @@ export function useReciters() {
                 setReciters(flattened);
                 localStorage.setItem('mp3quran-reciters-v1', JSON.stringify(flattened));
             } catch (e) {
+                setReciters(OFFLINE_FALLBACK_RECITERS);
                 setError("Failed to load reciters");
             } finally {
                 setIsLoading(false);

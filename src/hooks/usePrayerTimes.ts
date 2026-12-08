@@ -11,7 +11,14 @@ import { AladhanAPI, ALADHAN_METHODS } from '@/lib/aladhan-api';
 import { formatPrayerTime } from '@/lib/time-formatter';
 import { GeolocationService } from '@/lib/geolocation-service';
 import { isNativePlatform } from '@/lib/capacitor-utils';
-import { getFallbackLocationByTimezone, LOCATION_STORAGE_KEY } from '@/lib/location-config';
+import {
+  getFallbackLocationByTimezone,
+  isFallbackLocationPayload,
+  LOCATION_STORAGE_KEY,
+  readAuthoritativeSavedLocation,
+  runOneTimeLocationRepair,
+  saveAuthoritativeLocation,
+} from '@/lib/location-config';
 import { getMadhab } from '@/lib/storage';
 import { usePrayerNotifications } from './usePrayerNotifications';
 import { getPrayerMinuteOffsets, applyOffsetToDate, applyOffsetsToTimings, PRAYER_OFFSETS_CHANGED_EVENT } from '@/lib/prayer-offsets';
@@ -54,7 +61,8 @@ export interface LocationData {
   city?: string;
   country?: string;
   timeZone?: string;
-  source: 'geolocation' | 'ip' | 'stored' | 'manual' | 'default';
+  source: 'geolocation' | 'ip' | 'stored' | 'manual' | 'default' | 'restored';
+  isFallback?: boolean;
 }
 
 export interface UsePrayerTimesReturn {
@@ -194,10 +202,9 @@ function resolveInitialPrayerTimes(): InitialPrayerState {
 
   // 2. Otherwise compute today's times using SAVED coordinates, calculation method and madhab
   try {
-    const storedLoc = localStorage.getItem(LOCATION_STORAGE_KEY);
-    if (storedLoc) {
-      const parsed = JSON.parse(storedLoc);
-      if (parsed && typeof parsed === 'object' && Number.isFinite(parsed.latitude) && Number.isFinite(parsed.longitude)) {
+    runOneTimeLocationRepair();
+    const parsed = readAuthoritativeSavedLocation();
+    if (parsed) {
         const today = new Date();
         const times = calculatePrayerTimes(parsed.latitude, parsed.longitude, today);
         const offsets = getPrayerMinuteOffsets();
@@ -237,7 +244,6 @@ function resolveInitialPrayerTimes(): InitialPrayerState {
         memoryCachedPrayerState = state;
         memoryCachedDateKey = todayKey;
         return state;
-      }
     }
   } catch (err) {
     console.warn('[BootGuard] Offline calculation startup hydration fallback:', err);
@@ -310,7 +316,7 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
     }
   }, []);
 
-  // Get default location
+  // Get default location (READ-ONLY transient fallback — never persisted)
   const getDefaultLocation = useCallback((): LocationData => {
     const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     const defaultLoc = getFallbackLocationByTimezone(timeZone);
@@ -318,9 +324,10 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
       latitude: defaultLoc.lat,
       longitude: defaultLoc.lon,
       city: defaultLoc.name,
-      locationName: defaultLoc.name,
+      locationName: `${defaultLoc.name} (fallback)`,
       timeZone,
-      source: 'default'
+      source: 'default',
+      isFallback: true,
     };
   }, []);
 
@@ -330,20 +337,8 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
 
   const readStoredLocation = useCallback((): (LocationData & { timestamp?: string }) | null => {
     try {
-      const stored = localStorage.getItem(LOCATION_STORAGE_KEY);
-      if (!stored) {
-        return null;
-      }
-
-      const parsed = JSON.parse(stored) as Partial<LocationData> & {
-        latitude?: number;
-        longitude?: number;
-        lastUpdated?: string;
-        timestamp?: string;
-        locationName?: string;
-      };
-
-      if (typeof parsed.latitude !== 'number' || typeof parsed.longitude !== 'number') {
+      const parsed = readAuthoritativeSavedLocation();
+      if (!parsed) {
         return null;
       }
 
@@ -358,7 +353,8 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
         country: typeof parsed.country === 'string' ? parsed.country : undefined,
         timeZone: typeof parsed.timeZone === 'string' ? parsed.timeZone : undefined,
         locationName,
-        source: parsed.source ?? 'stored',
+        source: (parsed.source as LocationData['source']) ?? 'stored',
+        isFallback: false,
         timestamp: parsed.timestamp ?? parsed.lastUpdated,
       };
     } catch (error) {
@@ -373,46 +369,31 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
     return locationData?.source === 'manual' ? locationData : null;
   }, [readStoredLocation]);
 
-  // Get stored location from localStorage
+  // Get stored location from localStorage (never expires a saved city into fallback)
   const getStoredLocation = useCallback((): LocationData | null => {
     const locationData = readStoredLocation();
     if (!locationData) {
       return null;
     }
-
-    if (locationData.source === 'manual') {
-      return locationData;
-    }
-
-    if (!locationData.timestamp) {
-      return null;
-    }
-
-    const storedTime = new Date(locationData.timestamp);
-    if (Number.isNaN(storedTime.getTime())) {
-      return null;
-    }
-
-    const hoursDiff = (Date.now() - storedTime.getTime()) / (1000 * 60 * 60);
-    return hoursDiff < 24 ? locationData : null;
+    return locationData;
   }, [readStoredLocation]);
 
-  // Save location to localStorage
+  // Save location to localStorage (read-only guard: never persists fallback locations)
   const saveLocation = useCallback((locationData: LocationData) => {
+    if (locationData.source === 'default' || locationData.isFallback || isFallbackLocationPayload(locationData)) {
+      return;
+    }
     try {
       const fallbackName = [locationData.city, locationData.country].filter(Boolean).join(', ');
       const locationName = locationData.locationName
         || fallbackName
         || `${locationData.latitude.toFixed(4)}, ${locationData.longitude.toFixed(4)}`;
-      const dataToStore = {
+      saveAuthoritativeLocation({
         ...locationData,
         locationName,
-        timestamp: new Date().toISOString()
-      };
-      // Non-sensitive public city coordinates for prayer calculation (not user credentials)
-      // codeql[js/clear-text-storage-of-sensitive-information] "Non-sensitive public city coordinates for prayer calculation, not credentials"
-      // codeql[js/sensitive-data-in-storage] "Non-sensitive public city coordinates for prayer calculation, not credentials"
-      localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify(dataToStore));
+        isFallback: false,
+        timestamp: new Date().toISOString(),
+      });
     } catch (error) {
       console.warn('Failed to save location to localStorage:', error);
     }
@@ -570,7 +551,9 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
       const finalLocation: LocationData = { ...locationData, timeZone };
 
       setLocation(finalLocation);
-      saveLocation(finalLocation);
+      if (finalLocation.source !== 'default' && !finalLocation.isFallback) {
+        saveLocation(finalLocation);
+      }
       setError(null);
 
       lastFetchSignatureRef.current = fetchSignature;
@@ -712,8 +695,9 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
         // Silently handled: proceed directly to IP geolocation fallback
       }
 
-      // Online IP geolocation fallback with 3.5s timeout (silently resolves real city without prompting)
-      try {
+      // Online IP geolocation fallback with 3.5s timeout (skip immediately when offline)
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (!isOffline) try {
         let ipLat: number | null = null;
         let ipLon: number | null = null;
 
@@ -767,9 +751,8 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
         // Silently proceed to timezone fallback
       }
 
-      // Final fallback: timezone-based default city (e.g. New Delhi / Makkah)
+      // Final fallback: timezone-based default city (READ-ONLY transient fallback, NEVER persisted)
       const defaultLocation = getDefaultLocation();
-      saveLocation(defaultLocation);
       await fetchPrayerTimesWithCoordinates(defaultLocation);
 
     } catch (err) {

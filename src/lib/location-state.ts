@@ -5,7 +5,13 @@
 
 import { useState, useCallback, useMemo } from 'react';
 import { GeolocationService, isAndroidWebView } from '@/lib/geolocation-service';
-import { getFallbackLocationByTimezone, LOCATION_STORAGE_KEY } from '@/lib/location-config';
+import {
+  getFallbackLocationByTimezone,
+  LOCATION_STORAGE_KEY,
+  readAuthoritativeSavedLocation,
+  runOneTimeLocationRepair,
+  saveAuthoritativeLocation,
+} from '@/lib/location-config';
 import { findNearestOfflineCity, type CityData } from '@/data/cities';
 import { recordBreadcrumb } from '@/lib/diagnostics-engine';
 import { autoApplyRegionalPresetIfFirstMigration } from '@/lib/prayer-times';
@@ -20,6 +26,7 @@ export interface LocationState {
   timeZone?: string;
   lastUpdated: string;
   isIpBased?: boolean; // true if location was detected via IP fallback
+  isFallback?: boolean; // true when using a transient read-only fallback
 }
 
 const getInitialDefaultLocation = (): LocationState => {
@@ -28,28 +35,29 @@ const getInitialDefaultLocation = (): LocationState => {
   return {
     latitude: fallback.lat,
     longitude: fallback.lon,
-    locationName: fallback.name,
+    locationName: `${fallback.name} (fallback)`,
     isDetecting: false,
     timeZone,
     isIpBased: false,
+    isFallback: true,
     lastUpdated: new Date().toISOString()
   };
 };
 
 const DEFAULT_LOCATION: LocationState = getInitialDefaultLocation();
 
-// Load location from localStorage
+// Load location from localStorage (runs one-time repair migration first)
 export const loadStoredLocation = (): LocationState => {
   try {
-    const stored = localStorage.getItem(LOCATION_STORAGE_KEY);
-    if (stored) {
-      const parsed = JSON.parse(stored);
-      if (typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
-        autoApplyRegionalPresetIfFirstMigration(parsed.locationName, parsed.latitude, parsed.longitude);
-      }
+    runOneTimeLocationRepair();
+    const parsed = readAuthoritativeSavedLocation();
+    if (parsed) {
+      autoApplyRegionalPresetIfFirstMigration(parsed.locationName || parsed.city, parsed.latitude, parsed.longitude);
       return {
         ...DEFAULT_LOCATION,
         ...parsed,
+        locationName: parsed.locationName || parsed.city || `${parsed.latitude.toFixed(4)}, ${parsed.longitude.toFixed(4)}`,
+        isFallback: false,
         isDetecting: false // Reset detecting state on load
       };
     } else {
@@ -61,13 +69,11 @@ export const loadStoredLocation = (): LocationState => {
   return DEFAULT_LOCATION;
 };
 
-// Save location to localStorage
+// Save location to localStorage (read-only guard: never persists fallback locations)
 const saveLocation = (location: LocationState): void => {
+  if (location.isFallback) return;
   try {
-    // Non-sensitive public geographic coordinates for offline prayer calculation, not credentials or PII
-    // codeql[js/clear-text-storage-of-sensitive-information] "Non-sensitive public city coordinates for prayer calculation, not credentials"
-    // codeql[js/sensitive-data-in-storage] "Non-sensitive public city coordinates for prayer calculation, not credentials"
-    localStorage.setItem(LOCATION_STORAGE_KEY, JSON.stringify({
+    const saved = saveAuthoritativeLocation({
       latitude: location.latitude,
       longitude: location.longitude,
       locationName: location.locationName,
@@ -75,12 +81,15 @@ const saveLocation = (location: LocationState): void => {
       isIpBased: location.isIpBased,
       lastUpdated: location.lastUpdated,
       timestamp: location.lastUpdated,
-      source: location.isIpBased ? 'ip' : 'stored'
-    }));
-    recordBreadcrumb(
-      'CITY_CHANGE',
-      `City set to: ${location.locationName} (${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)})`
-    );
+      source: location.isIpBased ? 'ip' : 'stored',
+      isFallback: false,
+    });
+    if (saved) {
+      recordBreadcrumb(
+        'CITY_CHANGE',
+        `City set to: ${location.locationName} (${location.latitude.toFixed(2)}, ${location.longitude.toFixed(2)})`
+      );
+    }
   } catch (error) {
     console.error('Failed to save location to storage:', error);
   }
@@ -106,6 +115,7 @@ export const useLocationState = () => {
         locationName: name || `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
         timeZone: timeZone || prev.timeZone,
         isIpBased: false,
+        isFallback: false,
         lastUpdated: new Date().toISOString()
       };
       saveLocation(newLocation);
@@ -369,9 +379,9 @@ export const useLocationState = () => {
   }, []);
 
   const resetToDefault = useCallback(() => {
-    const newLocation = { ...DEFAULT_LOCATION };
+    const newLocation = { ...DEFAULT_LOCATION, isFallback: true };
     setLocationState(newLocation);
-    saveLocation(newLocation);
+    // Transient fallback only: never persist default fallback to LOCATION_STORAGE_KEY
   }, []);
 
   return useMemo(() => ({

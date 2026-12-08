@@ -436,3 +436,46 @@ export async function enforceOfflineAudioLRU(incomingBytes = 0): Promise<number>
   window.dispatchEvent(new CustomEvent('cache-updated'));
   return freedBytes;
 }
+
+export function getOfflineAudioToastText(): string {
+  try {
+    const lang =
+      localStorage.getItem('app-language') ||
+      localStorage.getItem('language') ||
+      localStorage.getItem('i18nextLng') ||
+      'en';
+    if (lang.toLowerCase().startsWith('ur')) {
+      return 'آف لائن: سٹریم دستیاب نہیں - آف لائن سننے کے لیے یہ سورت ڈاؤن لوڈ کریں';
+    }
+  } catch {
+    // Fallback to English
+  }
+  return 'Offline: stream unavailable - download this surah for offline';
+}
+
+export function logHandledOfflineAudio(surahNumber: number | null, reciterId?: string): void {
+  console.info('[handled-offline] [audio/quran-player] Stream unavailable offline; track not cached', {
+    surahNumber,
+    reciterId: reciterId || 'unknown',
+  });
+}
+
+export function logStructuredMediaError(audio: HTMLAudioElement | null, reciterId?: string): void {
+  const code = audio?.error?.code ?? null;
+  const message = audio?.error?.message || undefined;
+  let srcHost = 'unknown';
+  try {
+    const rawSrc = audio?.currentSrc || audio?.src;
+    if (rawSrc) {
+      srcHost = rawSrc.startsWith('blob:') ? 'blob-cache' : (new URL(rawSrc).host || 'local');
+    }
+  } catch {
+    srcHost = 'invalid-url';
+  }
+  console.error('[audio/quran-player] MediaError', {
+    code,
+    message,
+    srcHost,
+    reciterId: reciterId || 'unknown',
+  });
+}

@@ -3108,6 +3108,11 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0" />
                       Update available
                     </span>
+                  ) : updateResult?.status === 'Channel stale - installed is newer (republish pending)' ? (
+                    <span data-testid="update-status-stale" className="flex items-center gap-1 text-amber-500 font-semibold text-[11px]">
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      Channel stale - installed is newer (republish pending)
+                    </span>
                   ) : updateResult?.status === 'Check failed' || updateResult?.error ? (
                     <span className="flex items-center gap-1 text-rose-500 font-semibold text-[11px] truncate">
                       <AlertTriangle className="w-3.5 h-3.5 shrink-0" />

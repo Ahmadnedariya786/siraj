@@ -6,7 +6,7 @@ import { localNotifications } from '@/lib/local-notifications';
 import { adhanService, type AdhanConfig } from '@/lib/adhan-service';
 import { nativeAdhan } from '@/lib/native-adhan';
 import { Capacitor } from '@capacitor/core';
-import { getFallbackLocationByTimezone, LOCATION_STORAGE_KEY } from '@/lib/location-config';
+import { getFallbackLocationByTimezone, readAuthoritativeSavedLocation } from '@/lib/location-config';
 import { yieldToMainThread } from '@/lib/boot-scheduler';
 import {
   PRAYER_ALARM_CONTROL_EVENT,
@@ -168,11 +168,10 @@ export const GlobalPrayerAlarm = () => {
 
       try {
         // Reuse the app's stored location and avoid third-party IP lookups in the alarm path.
-        const savedLocation = localStorage.getItem(LOCATION_STORAGE_KEY);
+        const savedLocation = readAuthoritativeSavedLocation();
         if (savedLocation) {
-          const { latitude: savedLat, longitude: savedLon } = JSON.parse(savedLocation);
-          latitude = savedLat;
-          longitude = savedLon;
+          latitude = savedLocation.latitude;
+          longitude = savedLocation.longitude;
         }
       } catch (parseError) {
         console.warn('Failed to parse saved location:', parseError);

@@ -30,7 +30,7 @@ import { getTodayCheckInMap } from './widget-checkin-sync';
 import { calculateQiblaBearing, calculateDistanceToKaabaKm } from './qibla';
 import { computeRamadanWidgetSummary } from './widget-ramadan';
 import { convertGregorianToHijri, getStoredHijriOffset } from './hijri-date';
-import { LOCATION_STORAGE_KEY } from './location-config';
+import { getFallbackLocationByTimezone, LOCATION_STORAGE_KEY, readAuthoritativeSavedLocation } from './location-config';
 import i18n from './i18n-new';
 import type {
   PrayerPayload,
@@ -1165,19 +1165,20 @@ export class WidgetService {
    */
   static async syncAllWidgets(): Promise<void> {
     try {
-      const storedLoc =
-        localStorage.getItem(LOCATION_STORAGE_KEY) ||
-        localStorage.getItem('user_location');
-      let lat = 24.034072;
-      let lon = 72.401621;
-      let name = 'Chhapi, India';
-      if (storedLoc) {
-        const p = JSON.parse(storedLoc);
-        if (typeof p.latitude === 'number' && typeof p.longitude === 'number') {
-          lat = p.latitude;
-          lon = p.longitude;
-          name = p.locationName || p.city || name;
-        }
+      const saved = readAuthoritativeSavedLocation();
+      let lat: number;
+      let lon: number;
+      let name: string;
+      if (saved) {
+        lat = saved.latitude;
+        lon = saved.longitude;
+        name = saved.locationName || saved.city || `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
+      } else {
+        const tz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : 'Asia/Kolkata';
+        const fb = getFallbackLocationByTimezone(tz);
+        lat = fb.lat;
+        lon = fb.lon;
+        name = `${fb.name} (fallback)`;
       }
       await WidgetService.updateWidget(lat, lon, name);
     } catch (err) {

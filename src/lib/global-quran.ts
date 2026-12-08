@@ -17,6 +17,7 @@ export interface QuranState {
     progress: number;
     duration: number;
     isBackgroundMode: boolean; // Just for UI toggle state
+    isOfflineUnavailable?: boolean;
 }
 
 const DEFAULT_QURAN_STATE: QuranState = {
@@ -28,7 +29,8 @@ const DEFAULT_QURAN_STATE: QuranState = {
     isMuted: false,
     progress: 0,
     duration: 0,
-    isBackgroundMode: false
+    isBackgroundMode: false,
+    isOfflineUnavailable: false
 };
 
 const STORAGE_KEY = 'global-quran-state';
@@ -84,6 +86,7 @@ export const quranActions = {
             surahName,
             reciter,
             isPlaying: true, // Start playing
+            isOfflineUnavailable: false,
             progress: isSameSurah ? globalState.progress : 0
         };
         notifyListeners();
@@ -95,7 +98,7 @@ export const quranActions = {
     },
 
     resume: () => {
-        globalState = { ...globalState, isPlaying: true };
+        globalState = { ...globalState, isPlaying: true, isOfflineUnavailable: false };
         notifyListeners();
     },
 

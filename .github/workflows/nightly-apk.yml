@@ -169,9 +169,22 @@ jobs:
           echo "size=$FILE_SIZE" >> $GITHUB_OUTPUT
           echo "Prepared siraj-nightly.apk and Siraj-v3.0.0.apk ($FILE_SIZE, sha256=${APK_SHA256})"
 
+      - name: Monotonic Release-Channel Guard
+        id: monotonic_guard
+        env:
+          CANDIDATE_SHA: ${{ github.sha }}
+          CANDIDATE_BUILT_AT: ${{ steps.prep.outputs.timestamp }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git fetch --depth=100 origin main || true
+          rm -f live-version.json
+          gh release download nightly -p version.json -O live-version.json 2>/dev/null || \
+            curl -fsSL "https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/version.json" -o live-version.json || true
+          node scripts/check-manifest-monotonic.cjs live-version.json
+
       - name: Upload APK to Cloudflare R2 India-Edge Mirror (Optional)
         id: r2_upload
-        if: env.R2_ENDPOINT != '' && env.R2_BUCKET != ''
+        if: steps.monotonic_guard.outputs.skip_publish != 'true' && env.R2_ENDPOINT != '' && env.R2_BUCKET != ''
         run: |
           if [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ] || [ -z "$R2_PUBLIC_URL" ]; then
             echo "⚠️ R2_ENDPOINT/R2_BUCKET set but missing R2 credentials or R2_PUBLIC_URL; falling back to GitHub Releases only."
@@ -190,6 +203,7 @@ jobs:
 
       - name: Finalize Multi-Mirror Version Manifest
         id: mirrors
+        if: steps.monotonic_guard.outputs.skip_publish != 'true'
         run: |
           GITHUB_APK_URL="https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk"
           R2_URL="${{ steps.r2_upload.outputs.r2_url }}"
@@ -229,6 +243,7 @@ jobs:
           fi
 
       - name: Publish Official GitHub Release
+        if: steps.monotonic_guard.outputs.skip_publish != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

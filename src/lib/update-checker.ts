@@ -201,9 +201,15 @@ export interface NightlyReleaseInfo {
   expectedBytes?: number;
 }
 
+export type UpdateStatusLabel =
+  | 'Up to date'
+  | 'Update available'
+  | 'Channel stale - installed is newer (republish pending)'
+  | 'Check failed';
+
 export interface UpdateCheckResult {
   hasUpdate: boolean;
-  status: 'Up to date' | 'Update available' | 'Check failed';
+  status: UpdateStatusLabel;
   statusReason?: string;
   installedCommit: string;
   installedBuildTime: string;
@@ -439,6 +445,33 @@ export function isUpdateAvailable(
   return isAvailable;
 }
 
+export const CHANNEL_STALE_STATUS = 'Channel stale - installed is newer (republish pending)' as const;
+
+/**
+ * Returns true when the installed build timestamp is newer than the latest
+ * published channel manifest (and commit SHAs do not match).
+ */
+export function isChannelStale(
+  release: {
+    commitSha?: string | null;
+    publishedAt?: string | null;
+    latestAssetUploadedAt?: string | null;
+  } | null,
+  local: { commitSha?: string | null; buildTime?: string | null }
+): boolean {
+  if (!release) return false;
+  const installedSha = normalizeSha(local.commitSha || BUILD_COMMIT);
+  const latestSha = normalizeSha(release.commitSha);
+  if (installedSha && latestSha && installedSha === latestSha) {
+    return false;
+  }
+  const latestAssetUploadedAt = release.latestAssetUploadedAt || release.publishedAt || null;
+  const installedBuildTime = local.buildTime || BUILD_TIME;
+  const assetMs = latestAssetUploadedAt ? Date.parse(latestAssetUploadedAt) : NaN;
+  const buildMs = installedBuildTime ? Date.parse(installedBuildTime) : NaN;
+  return Number.isFinite(assetMs) && Number.isFinite(buildMs) && buildMs > assetMs;
+}
+
 /**
  * Read cached check result from localStorage.
  */
@@ -472,13 +505,16 @@ export function getCachedUpdateInfo(): {
   const hasUpdate = release
     ? isUpdateAvailable(release, { commitSha: currentBuildCommit, buildTime: currentBuildTime })
     : false;
+  const stale = release
+    ? !hasUpdate && isChannelStale(release, { commitSha: currentBuildCommit, buildTime: currentBuildTime })
+    : false;
 
   return {
     installedSha: currentBuildCommit,
     installedBuildTime: currentBuildTime,
     latestSha,
     latestAssetUploadedAt,
-    status: hasUpdate ? 'Update available' : (release ? 'Up to date' : 'Not checked'),
+    status: hasUpdate ? 'Update available' : (stale ? CHANNEL_STALE_STATUS : (release ? 'Up to date' : 'Not checked')),
   };
 }
 
@@ -944,7 +980,13 @@ export async function checkNightlyUpdate(force = false): Promise<UpdateCheckResu
           commitSha: currentBuildCommit,
           buildTime: currentBuildTime,
         });
-        const status: 'Update available' | 'Up to date' = hasUpdate ? 'Update available' : 'Up to date';
+        const stale = !hasUpdate && isChannelStale(cached.release, {
+          commitSha: currentBuildCommit,
+          buildTime: currentBuildTime,
+        });
+        const status: UpdateStatusLabel = hasUpdate
+          ? 'Update available'
+          : (stale ? CHANNEL_STALE_STATUS : 'Up to date');
         return {
           hasUpdate,
           status,
@@ -1008,8 +1050,14 @@ export async function checkNightlyUpdate(force = false): Promise<UpdateCheckResu
       commitSha: currentBuildCommit,
       buildTime: currentBuildTime,
     });
+    const stale = !hasUpdate && isChannelStale(releaseInfo, {
+      commitSha: currentBuildCommit,
+      buildTime: currentBuildTime,
+    });
 
-    const status: 'Update available' | 'Up to date' = hasUpdate ? 'Update available' : 'Up to date';
+    const status: UpdateStatusLabel = hasUpdate
+      ? 'Update available'
+      : (stale ? CHANNEL_STALE_STATUS : 'Up to date');
 
     const checkResult: UpdateCheckResult = {
       hasUpdate,

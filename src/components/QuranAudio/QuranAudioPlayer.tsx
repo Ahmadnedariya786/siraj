@@ -5,6 +5,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Slider } from '@/components/ui/slider';
 import { Play, Pause, SkipBack, SkipForward, Volume2, Download, Loader2, User, BookOpen, Clock, Wifi, WifiOff, Headphones, Sparkles, Heart } from 'lucide-react';
 import { QURAN_AUDIO_API, Reciter, SurahAudio } from '@/lib/quran-audio';
+import { logStructuredMediaError } from '@/lib/offline-audio';
 import { useToast } from '@/hooks/use-toast';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Badge } from '@/components/ui/badge';
@@ -198,14 +199,13 @@ export function QuranAudioPlayer({ className }: QuranAudioPlayerProps) {
     };
     
     const handleError = (e: Event) => {
-      console.error('Audio error:', e);
       setIsLoading(false);
       setIsPlaying(false);
       
-      // Provide helpful error message
-      const audio = e.target as HTMLAudioElement;
-      if (audio.error) {
-        console.error('Audio error code:', audio.error.code);
+      // Provide helpful error message with structured logging
+      const targetAudio = e.target as HTMLAudioElement;
+      logStructuredMediaError(targetAudio, selectedReciter?.recitationId?.toString());
+      if (targetAudio?.error) {
         toast({
           title: 'Audio Loading Error',
           description: 'Unable to load audio. You can try downloading the file directly.',

@@ -29,7 +29,7 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-const LOCATION_STORAGE_KEY = 'location-storage';
+import { LOCATION_STORAGE_KEY, readAuthoritativeSavedLocation } from './location-config';
 const PRAYER_NOTIFICATIONS_ENABLED_KEY = 'prayer-notifications-enabled';
 const PRAYER_ALARM_ENABLED_KEY = 'prayer-alarm-enabled';
 const LAST_SCHEDULE_SIGNATURE_KEY = 'last-prayer-notification-signature';
@@ -268,16 +268,13 @@ export class LocalNotificationManager {
 
       try {
         let locationData = { latitude: 23.985, longitude: 72.482, source: 'default' };
-        const storedLocation = localStorage.getItem(LOCATION_STORAGE_KEY);
-        if (storedLocation) {
-          try {
-            const parsed = JSON.parse(storedLocation);
-            if (typeof parsed?.latitude === 'number' && typeof parsed?.longitude === 'number') {
-              locationData = parsed;
-            }
-          } catch {
-            // Safe catch
-          }
+        const savedLoc = readAuthoritativeSavedLocation();
+        if (savedLoc) {
+          locationData = {
+            latitude: savedLoc.latitude,
+            longitude: savedLoc.longitude,
+            source: savedLoc.source || 'stored',
+          };
         } else {
           const fallback = getFallbackLocationByTimezone();
           locationData = { latitude: fallback.latitude, longitude: fallback.longitude, source: 'timezone-fallback' };
