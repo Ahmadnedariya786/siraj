@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Bell, Clock, Shield, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 /* ─────────────────────────────────────────────────────────────────────────────
  * Singleton promise-based bridge
@@ -45,6 +46,7 @@ function fulfillPending(allowed: boolean): void {
 
 export function ExactAlarmPermissionDialog() {
   const [open, setOpen] = useState(false);
+  useModalScrollLock(open);
 
   const handleShow = useCallback(() => {
     setOpen(true);

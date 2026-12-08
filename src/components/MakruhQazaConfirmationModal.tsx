@@ -1,6 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Clock, X, Check } from 'lucide-react';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 interface MakruhQazaConfirmationModalProps {
   isOpen: boolean;
@@ -17,6 +18,7 @@ export const MakruhQazaConfirmationModal: React.FC<MakruhQazaConfirmationModalPr
   onConfirm,
   onClose,
 }) => {
+  useModalScrollLock(isOpen);
   if (!isOpen || typeof document === 'undefined') return null;
 
   return createPortal(

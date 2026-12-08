@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowLeft, Clock, Flame, MonitorPlay, Radio, Target, Trash2, TrendingUp, Trophy, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
   computeNormalizedMediaSummary,
   formatDuration,
@@ -328,6 +329,7 @@ export default function RadioStats() {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
   const [loading, setLoading] = useState(true);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
+  useModalScrollLock(showResetConfirm);
   const [isResetting, setIsResetting] = useState(false);
 
   const mountedRef = useRef(true);

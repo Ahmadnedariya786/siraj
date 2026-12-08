@@ -28,6 +28,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppBar } from "@/components/AppBar";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { LayoutManager } from "@/components/LayoutManager";
 import { useToast } from "@/hooks/use-toast";
 import { useLocationState } from "@/lib/location-state";
@@ -61,6 +62,7 @@ interface JamaatModalProps {
 }
 
 function MosqueJamaatModal({ mosque, isOpen, onClose, onSaved }: JamaatModalProps) {
+  useModalScrollLock(isOpen);
   const { toast } = useToast();
   const [fajr, setFajr] = useState(mosque.jamaatTimes?.fajr || "");
   const [dhuhr, setDhuhr] = useState(mosque.jamaatTimes?.dhuhr || "");
@@ -265,6 +267,7 @@ function AddCustomMosqueModal({
   defaultLon,
   defaultName = "",
 }: AddMosqueModalProps) {
+  useModalScrollLock(isOpen);
   const { toast } = useToast();
   const [name, setName] = useState(defaultName);
   const [address, setAddress] = useState("");

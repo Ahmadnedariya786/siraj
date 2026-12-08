@@ -20,6 +20,7 @@ import { PageTransition } from '@/components/PageTransition';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { useToast } from '@/hooks/use-toast';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { getPageForSurahAndAyah } from '@/lib/interactive-mushaf';
 import { getFallbackLocationByTimezone, LOCATION_STORAGE_KEY } from '@/lib/location-config';
 import { calculateQiblaBearing } from '@/lib/qibla';
@@ -127,6 +128,7 @@ export default function SajdahTracker() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [makruhGuardKey, setMakruhGuardKey] = useState<string | null>(null);
   const [confirmKhatamOpen, setConfirmKhatamOpen] = useState(false);
+  useModalScrollLock(Boolean(makruhGuardKey) || confirmKhatamOpen);
 
   // Live 1s ticker so Makruh windows auto-dismiss cleanly at :00s
   useEffect(() => {

@@ -2,8 +2,9 @@
  * Unified "Aa" Book Reader Controls Sheet + Royal E-Book Prose Components
  * Shared across Hadith, Seerah, Prophets, and Daily Hadith Readers (`siraj_reader_prefs_v1`).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { ArrowDown, Check, Copy, RefreshCw, RotateCcw, WifiOff, X } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import {
@@ -65,6 +66,8 @@ const LIVE_PREVIEW_SAMPLE: Record<ContentLang, { arabic: string; body: string }>
 
 export function AaReaderControlsButton({ className = '' }: { className?: string }) {
   const [open, setOpen] = useState(false);
+  const controlsScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(open, controlsScrollRef);
   const { prefs, updatePrefs, applyPreset, resetPrefs } = useBookReaderPrefs();
   const { contentLang, setContentLang } = useContentLanguage();
   const previewSample = LIVE_PREVIEW_SAMPLE[contentLang] || LIVE_PREVIEW_SAMPLE.en;
@@ -123,7 +126,11 @@ export function AaReaderControlsButton({ className = '' }: { className?: string 
               </button>
             </div>
 
-            <div className="p-4 space-y-4 overflow-y-auto sheet-scroll-contain">
+            <div
+              ref={controlsScrollRef}
+              className="p-4 space-y-4 overflow-y-auto sheet-scroll-contain"
+              style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+            >
               {/* Reading Presets */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">

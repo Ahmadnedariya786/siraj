@@ -136,6 +136,26 @@ export function getSecondaryAyahAudioUrl(everyAyahDirOrReciterId: string, surah:
  * 4. Reliable Emergency Fallback (Mishary Alafasy)
  */
 export function getCandidateAudioUrls(reciterId: string, surah: number, ayah: number): string[] {
+  const urls = getTilawahMirrorUrls(reciterId, surah, ayah);
+  const reciter = getReciterById(reciterId);
+  const sStr = String(surah).padStart(3, '0');
+  const aStr = String(ayah).padStart(3, '0');
+  const globalAyah = getGlobalAyahNumber(surah, ayah);
+
+  // Emergency reciter fallback (Alafasy) for offline Clip Studio rendering only
+  if (reciter.id !== 'ar.alafasy') {
+    urls.push(`https://everyayah.com/data/Alafasy_128kbps/${sStr}${aStr}.mp3`);
+    urls.push(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyah}.mp3`);
+  }
+
+  return Array.from(new Set(urls));
+}
+
+/**
+ * Ordered per-reciter mirror list for the exact same reciter + ayah
+ * derived from the existing reciter configuration.
+ */
+export function getTilawahMirrorUrls(reciterId: string, surah: number, ayah: number): string[] {
   const reciter = getReciterById(reciterId);
   const sStr = String(surah).padStart(3, '0');
   const aStr = String(ayah).padStart(3, '0');
@@ -152,11 +172,5 @@ export function getCandidateAudioUrls(reciterId: string, surah: number, ayah: nu
     urls.push(`https://cdn.islamic.network/quran/audio/128/${reciter.id}/${globalAyah}.mp3`);
   }
 
-  // Emergency reciter fallback (Alafasy)
-  if (reciter.id !== 'ar.alafasy') {
-    urls.push(`https://everyayah.com/data/Alafasy_128kbps/${sStr}${aStr}.mp3`);
-    urls.push(`https://cdn.islamic.network/quran/audio/128/ar.alafasy/${globalAyah}.mp3`);
-  }
-
-  return urls;
+  return Array.from(new Set(urls));
 }

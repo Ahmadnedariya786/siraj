@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { RotateCcw, Smartphone, Volume2, VolumeX, X } from "lucide-react";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 
 export type ZenFeedbackMode = "all" | "vibrate" | "silent";
 
@@ -87,6 +88,7 @@ export function TasbeehZenOverlay({
   onCycleFeedback,
 }: TasbeehZenOverlayProps) {
   const [ripples, setRipples] = useState<TapRipple[]>([]);
+  useModalScrollLock(open);
   const lastTapTimeRef = useRef<number>(0);
   const rippleIdRef = useRef<number>(0);
   const rippleTimersRef = useRef<number[]>([]);

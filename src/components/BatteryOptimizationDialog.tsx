@@ -4,7 +4,7 @@ import { AlertTriangle, Zap, Shield, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import BatteryOptimization from '@/lib/battery-optimization';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 interface BatteryOptimizationDialogProps {
   onClose: () => void;
@@ -13,7 +13,7 @@ interface BatteryOptimizationDialogProps {
 export function BatteryOptimizationDialog({ onClose }: BatteryOptimizationDialogProps) {
   const [isIgnoring, setIsIgnoring] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  useBodyScrollLock(!isIgnoring && isIgnoring !== null);
+  useModalScrollLock(!isIgnoring && isIgnoring !== null);
 
   useEffect(() => {
     checkBatteryOptimization();

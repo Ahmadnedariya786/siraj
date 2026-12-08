@@ -29,7 +29,9 @@ import {
   BookOpen,
   X,
   Loader2,
+  RotateCcw,
 } from 'lucide-react';
+import { getAudioReliabilityStrings } from '@/lib/audio-loader';
 
 export const GlobalTilawahBar: React.FC = () => {
   const navigate = useNavigate();
@@ -37,17 +39,22 @@ export const GlobalTilawahBar: React.FC = () => {
   const { language } = useLanguage();
   const { toast } = useToast();
   const sajdahStrings = useMemo(() => getSajdahI18n(language), [language]);
+  const audioStrings = useMemo(() => getAudioReliabilityStrings(), []);
 
   const {
     isBarVisible,
     isPlayerOpen,
     isPlaying,
     isLoading,
+    loadingElapsedSec,
+    isSlowNetwork,
+    audioError,
     currentSurah,
     currentAyah,
     surahInfo,
     reciter,
     progressPercent,
+    retryPlayback,
     togglePlay,
     nextAyah,
     prevAyah,
@@ -287,9 +294,23 @@ export const GlobalTilawahBar: React.FC = () => {
               {surahInfo?.englishName || `Surah ${currentSurah}`} • {currentSurah}:{currentAyah}
             </span>
             <span
-              className="text-[10px] text-[var(--text-secondary)] font-medium truncate mt-0.5"
+              data-testid="tilawah-bar-status"
+              className="text-[10px] font-medium truncate mt-0.5"
+              style={{
+                color: audioError
+                  ? 'var(--danger)'
+                  : isSlowNetwork
+                  ? 'var(--warning)'
+                  : 'var(--text-secondary)',
+              }}
             >
-              {reciter.shortName} • Tap to expand
+              {audioError
+                ? audioError
+                : isLoading
+                ? isSlowNetwork
+                  ? `${loadingElapsedSec}s • ${audioStrings.slowCaption}`
+                  : `${reciter.shortName} • ${loadingElapsedSec}s`
+                : `${reciter.shortName} • Tap to expand`}
             </span>
           </div>
         </div>
@@ -307,21 +328,30 @@ export const GlobalTilawahBar: React.FC = () => {
             <SkipBack className="w-3.5 h-3.5" />
           </button>
 
-          {/* Prominent Circular Play / Pause Jewel (36px) */}
+          {/* Prominent Circular Play / Pause / Retry Jewel (36px) */}
           <button
             type="button"
-            onClick={handleTogglePlay}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (audioError) {
+                retryPlayback();
+              } else {
+                handleTogglePlay(e);
+              }
+            }}
             disabled={isLoading}
             className="w-[36px] h-[36px] rounded-full flex items-center justify-center transition-transform active:scale-90 text-[var(--on-accent)] shadow-md"
             style={{
               backgroundColor: 'var(--accent)',
               boxShadow: '0 0 10px var(--accent-glow)',
             }}
-            title={isPlaying ? 'Pause Recitation' : 'Play Recitation'}
-            aria-label={isPlaying ? 'Pause Recitation' : 'Play Recitation'}
+            title={audioError ? audioStrings.retryLabel : isPlaying ? 'Pause Recitation' : 'Play Recitation'}
+            aria-label={audioError ? audioStrings.retryLabel : isPlaying ? 'Pause Recitation' : 'Play Recitation'}
           >
             {isLoading ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : audioError ? (
+              <RotateCcw className="w-3.5 h-3.5" />
             ) : isPlaying ? (
               <Pause className="w-3.5 h-3.5 fill-current" />
             ) : (

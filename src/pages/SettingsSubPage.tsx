@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { HijriBasisControl } from '@/components/HijriBasisControl';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
@@ -431,7 +431,7 @@ const SettingsSubPage: React.FC = () => {
   );
   const pendingSecurityActionRef = useRef<(() => void) | null>(null);
 
-  useBodyScrollLock(showChangelog || showClearCacheDialog || showClearQuranDialog || securityModalOpen);
+  useModalScrollLock(showChangelog || showClearCacheDialog || showClearQuranDialog || securityModalOpen);
 
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>({
     ramadanCountdowns: true,
@@ -1475,8 +1475,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
 
   const handleClearCache = async () => {
     const res = await clearTemporaryCache();
-    const updated = await getStorageBreakdown();
-    setStorageBreakdown(updated);
+    setStorageBreakdown(res.breakdown);
     const stats = await getStorageStats();
     setStorageStats(stats);
     const description =

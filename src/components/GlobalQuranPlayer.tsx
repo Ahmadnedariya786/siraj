@@ -2,20 +2,27 @@ import { useEffect, useRef, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { useReciters } from "@/hooks/useReciters";
-import { Pause, Play, User, X, ChevronDown, Repeat, SkipBack, SkipForward, Search, Check } from "lucide-react";
+import { Pause, Play, User, X, ChevronDown, Repeat, SkipBack, SkipForward, Search, Check, RotateCcw, AlertCircle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "./ui/button";
 import { Card } from "./ui/card";
 import { Slider } from "./ui/slider";
-import { androidAudioHelper } from "@/lib/android-audio-helper";
 import { useGlobalRadio } from "@/lib/global-radio"; // To pause radio
 import { useGlobalQuran, setGlobalQuranAudioRef, Reciter } from "@/lib/global-quran";
 import { downloadManager } from "@/lib/download-manager";
 import { quranService } from "@/lib/quran-service";
 import { usePlayerInsetRef } from "@/lib/player-inset";
 import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { recordBreadcrumb } from "@/lib/diagnostics-engine";
 import { getOfflineAudioToastText, logHandledOfflineAudio, logStructuredMediaError } from "@/lib/offline-audio";
+import {
+    emitAudioTilawahDiag,
+    getAudioReliabilityStrings,
+    isBenignAudioAbort,
+    loadAndPlayWithReliability,
+    resetAudioElement,
+} from "@/lib/audio-loader";
 
 const formatTime = (time: number): string => {
     if (!time || isNaN(time)) return "0:00";
@@ -25,17 +32,6 @@ const formatTime = (time: number): string => {
 };
 
 const RECITER_STORAGE_KEY = 'mp3quran-selected-reciter';
-
-const isBenignAbortError = (err: unknown): boolean => {
-    if (!err || typeof err !== 'object') return false;
-    const maybe = err as { name?: string; message?: string };
-    const msg = typeof maybe.message === 'string' ? maybe.message.toLowerCase() : '';
-    return (
-        maybe.name === 'AbortError' ||
-        msg.includes('interrupted by a call to pause') ||
-        msg.includes('the play() request was interrupted')
-    );
-};
 
 const getReciterMonogram = (name?: string): string => {
     const cleaned = (name || 'Q')
@@ -49,14 +45,39 @@ const getReciterMonogram = (name?: string): string => {
     return (cleaned[0] || 'Q').slice(0, 2).toUpperCase();
 };
 
+const buildSurahUrl = (server: string, surahNumber: number): string => {
+    const paddedSurah = surahNumber.toString().padStart(3, '0');
+    const cleanServer = server.endsWith('/') ? server : `${server}/`;
+    return `${cleanServer}${paddedSurah}.mp3`;
+};
+
+const getGlobalReciterMirrorUrls = (reciter: Reciter, allReciters: Reciter[], surahNumber: number): string[] => {
+    const urls: string[] = [];
+    if (reciter.server) {
+        urls.push(buildSurahUrl(reciter.server, surahNumber));
+    }
+    const baseName = (reciter.name || '').split('(')[0].trim().toLowerCase();
+    if (baseName) {
+        for (const candidate of allReciters) {
+            if (!candidate.server || candidate.id === reciter.id) continue;
+            const candidateBase = (candidate.name || '').split('(')[0].trim().toLowerCase();
+            if (candidateBase !== baseName) continue;
+            const hasSurah = !candidate.surahList || candidate.surahList.length === 0 || candidate.surahList.includes(surahNumber);
+            if (!hasSurah) continue;
+            urls.push(buildSurahUrl(candidate.server, surahNumber));
+        }
+    }
+    return Array.from(new Set(urls));
+};
+
 export function GlobalQuranPlayer() {
     const audioRef = useRef<HTMLAudioElement>(null);
     const location = useLocation();
     const isLiveRoute = location.pathname.startsWith('/live');
 
     const {
-        isPlaying, surahNumber, surahName, reciter, volume, progress, duration, isBackgroundMode,
-        isOfflineUnavailable, updateState, playSurah, pause, resume, setProgress, setDuration
+        isPlaying, surahNumber, surahName, reciter, volume, progress, duration,
+        isOfflineUnavailable, updateState, pause, resume, setProgress, setDuration
     } = useGlobalQuran();
     const reciterIdRef = useRef<string | undefined>(reciter?.id);
     useEffect(() => {
@@ -71,6 +92,9 @@ export function GlobalQuranPlayer() {
     const [isReciterPickerOpen, setIsReciterPickerOpen] = useState(false);
     const [reciterSearch, setReciterSearch] = useState("");
     const reciterModalViewportH = useVisualViewportHeight(isReciterPickerOpen);
+    const reciterScrollRef = useRef<HTMLDivElement>(null);
+    useModalScrollLock(Boolean(surahNumber) && !isLiveRoute && isExpanded);
+    useModalScrollLock(isReciterPickerOpen, reciterScrollRef);
     // Local seek position drives the slider + time labels at full update rate
     // WITHOUT touching the global store (which notifies every useGlobalQuran
     // consumer and writes localStorage). Global progress is pushed at ~1Hz.
@@ -78,9 +102,18 @@ export function GlobalQuranPlayer() {
     const lastProgressPushRef = useRef(0);
 
     // Use shared reciter hook
-    const { reciters, isLoading: isReciterLoading, error: fetchError } = useReciters();
+    const { reciters, isLoading: isReciterLoading } = useReciters();
     const [isAudioLoading, setIsAudioLoading] = useState(false);
+    const [loadingElapsedSec, setLoadingElapsedSec] = useState(0);
+    const [isSlowNetwork, setIsSlowNetwork] = useState(false);
+    const [audioError, setAudioError] = useState<string | null>(null);
+    const [retryTrigger, setRetryTrigger] = useState(0);
+    const loadTokenRef = useRef(0);
+    const isManagedLoadRef = useRef(false);
+    const loadedTrackKeyRef = useRef<string | null>(null);
+    const activeBlobUrlRef = useRef<string | null>(null);
     const isLoading = isReciterLoading || isAudioLoading;
+    const audioStrings = useMemo(() => getAudioReliabilityStrings(), []);
 
     // Auto-pause background audio when navigating to Live Mecca
     useEffect(() => {
@@ -112,7 +145,7 @@ export function GlobalQuranPlayer() {
 
     const { toast } = useToast();
 
-    // Sync Audio Source
+    // Sync Audio Source & Reliable Playback (8s timeout + 1x retry + mirror failover + stale-load guard)
     useEffect(() => {
         const audio = audioRef.current;
         if (!audio || !surahNumber || !reciter) return;
@@ -132,103 +165,156 @@ export function GlobalQuranPlayer() {
             console.warn(`Surah ${surahNumber} not in current reciter's list, and no full-coverage fallback stream was found`);
         }
 
+        const trackKey = `${reciter.id}:${surahNumber}`;
+
+        if (!isPlaying) {
+            loadTokenRef.current++;
+            isManagedLoadRef.current = false;
+            setIsAudioLoading(false);
+            setIsSlowNetwork(false);
+            setLoadingElapsedSec(0);
+            if (!audio.paused) {
+                audio.pause();
+            }
+            if (loadedTrackKeyRef.current !== trackKey) {
+                resetAudioElement(audio);
+                loadedTrackKeyRef.current = null;
+            }
+            return;
+        }
+
+        // Pause Radio if it conflicts
+        if (isRadioPlaying) updateRadioState({ isPlaying: false });
+
+        // Resume existing loaded track cleanly if same track & no error
+        if (loadedTrackKeyRef.current === trackKey && audio.src && !audioError) {
+            const token = loadTokenRef.current;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false && !audio.src.startsWith('blob:')) {
+                updateState({ isPlaying: false, isOfflineUnavailable: true });
+                logHandledOfflineAudio(surahNumber, reciter.id);
+                toast({ title: getOfflineAudioToastText() });
+                return;
+            }
+            if (audio.paused) {
+                audio.play().catch((err: unknown) => {
+                    if (token !== loadTokenRef.current || isBenignAudioAbort(err)) return;
+                    const e = err as { name?: string };
+                    const code = e?.name || 'PLAY_REJECTED';
+                    emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+                    const strings = getAudioReliabilityStrings();
+                    setAudioError(strings.errorToast);
+                    updateState({ isPlaying: false });
+                    toast({ title: strings.errorToast, variant: 'destructive' });
+                });
+            }
+            return;
+        }
+
+        const token = ++loadTokenRef.current;
+        isManagedLoadRef.current = true;
+        loadedTrackKeyRef.current = null;
+        setAudioError(null);
+        setLoadingElapsedSec(0);
+        setIsSlowNetwork(false);
+        setIsAudioLoading(true);
+        resetAudioElement(audio);
+
         const loadAudio = async () => {
-            // Check if downloaded
-            let sourceUrl = "";
-            let isCached = false;
+            let cachedBlobUrl: string | null = null;
             try {
                 const blob = await downloadManager.getSurah(reciter.id, surahNumber);
+                if (token !== loadTokenRef.current) return;
                 if (blob) {
-                    sourceUrl = URL.createObjectURL(blob);
-                    isCached = true;
-                    console.log(`Playing from Offline Cache: ${surahNumber}`);
-                } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                    setIsAudioLoading(false);
-                    updateState({ isPlaying: false, isOfflineUnavailable: true });
-                    if (isPlaying) {
-                        logHandledOfflineAudio(surahNumber, reciter.id);
-                        toast({
-                            title: getOfflineAudioToastText(),
-                        });
+                    if (activeBlobUrlRef.current) {
+                        try { URL.revokeObjectURL(activeBlobUrlRef.current); } catch { /* ignore */ }
                     }
-                    return;
-                } else {
-                    const paddedSurah = surahNumber.toString().padStart(3, '0');
-                    const server = reciter.server.endsWith('/') ? reciter.server : `${reciter.server}/`;
-                    sourceUrl = `${server}${paddedSurah}.mp3`;
-                    console.log(`Streaming from Network: ${sourceUrl}`);
+                    cachedBlobUrl = URL.createObjectURL(blob);
+                    activeBlobUrlRef.current = cachedBlobUrl;
                 }
             } catch (e) {
-                if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                    setIsAudioLoading(false);
-                    updateState({ isPlaying: false, isOfflineUnavailable: true });
-                    if (isPlaying) {
-                        logHandledOfflineAudio(surahNumber, reciter.id);
-                        toast({
-                            title: getOfflineAudioToastText(),
-                        });
-                    }
-                    return;
-                }
                 console.info('[handled-offline] [audio/quran-player] Offline cache lookup failed, falling back to network', e);
-                const paddedSurah = surahNumber.toString().padStart(3, '0');
-                const server = reciter.server.endsWith('/') ? reciter.server : `${reciter.server}/`;
-                sourceUrl = `${server}${paddedSurah}.mp3`;
             }
 
-            if (isCached || (typeof navigator === 'undefined' || navigator.onLine !== false)) {
-                updateState({ isOfflineUnavailable: false });
-            }
-
-            if (audio.src !== sourceUrl) {
-                setIsAudioLoading(true);
-                audio.src = sourceUrl;
-                audio.load();
-                if (isPlaying) {
-                    audio.play().catch(e => {
-                        if (!isBenignAbortError(e)) {
-                            console.warn("Play skipped:", e);
-                        }
-                    });
+            if (token !== loadTokenRef.current) {
+                if (cachedBlobUrl) {
+                    try { URL.revokeObjectURL(cachedBlobUrl); } catch { /* ignore */ }
                 }
+                return;
+            }
+
+            if (!cachedBlobUrl && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                isManagedLoadRef.current = false;
+                setIsAudioLoading(false);
+                setIsSlowNetwork(false);
+                setLoadingElapsedSec(0);
+                updateState({ isPlaying: false, isOfflineUnavailable: true });
+                logHandledOfflineAudio(surahNumber, reciter.id);
+                toast({ title: getOfflineAudioToastText() });
+                return;
+            }
+
+            updateState({ isOfflineUnavailable: false });
+
+            const urls = cachedBlobUrl
+                ? [cachedBlobUrl]
+                : getGlobalReciterMirrorUrls(reciter, reciters, surahNumber);
+
+            const res = await loadAndPlayWithReliability({
+                audio,
+                urls,
+                token,
+                isTokenCurrent: () => token === loadTokenRef.current,
+                playbackSpeed: 1,
+                initialTimeSec: progress > 0 ? progress : undefined,
+                onElapsedSec: (sec) => {
+                    if (token === loadTokenRef.current) setLoadingElapsedSec(sec);
+                },
+                onSlowNotice: (slow) => {
+                    if (token === loadTokenRef.current) setIsSlowNetwork(slow);
+                },
+            });
+
+            if (token !== loadTokenRef.current) return;
+            isManagedLoadRef.current = false;
+
+            if (res.status === 'ok') {
+                loadedTrackKeyRef.current = trackKey;
+                setIsAudioLoading(false);
+                setIsSlowNetwork(false);
+                setLoadingElapsedSec(0);
+                setAudioError(null);
+                return;
+            }
+
+            if (res.status === 'offline') {
+                setIsAudioLoading(false);
+                setIsSlowNetwork(false);
+                setLoadingElapsedSec(0);
+                updateState({ isPlaying: false, isOfflineUnavailable: true });
+                logHandledOfflineAudio(surahNumber, reciter.id);
+                toast({ title: getOfflineAudioToastText() });
+                return;
+            }
+
+            if (res.status === 'failed') {
+                const strings = getAudioReliabilityStrings();
+                setIsAudioLoading(false);
+                setIsSlowNetwork(false);
+                setLoadingElapsedSec(0);
+                setAudioError(strings.errorToast);
+                updateState({ isPlaying: false });
+                toast({ title: strings.errorToast, variant: 'destructive' });
             }
         };
 
         loadAudio();
-    }, [surahNumber, reciter?.id, isPlaying]); // Depend on ID to trigger change
+    }, [surahNumber, reciter?.id, isPlaying, retryTrigger]);
 
-    // Sync the local seek display whenever a new track is loaded (new surah
-    // starts at 0, same-surah resume restores the persisted position).
+    // Sync the local seek display whenever a new track is loaded
     useEffect(() => {
         setSeekValue(progress);
+        setAudioError(null);
     }, [surahNumber, reciter?.id]);
-
-    // Handle Play/Pause State
-    useEffect(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-
-        if (isPlaying && audio.paused && audio.src) {
-            if (typeof navigator !== 'undefined' && navigator.onLine === false && !audio.src.startsWith('blob:')) {
-                updateState({ isPlaying: false, isOfflineUnavailable: true });
-                logHandledOfflineAudio(surahNumber, reciterIdRef.current);
-                toast({ title: getOfflineAudioToastText() });
-                return;
-            }
-            // Pause Radio if it conflicts
-            if (isRadioPlaying) updateRadioState({ isPlaying: false });
-
-            audio.play().catch(e => {
-                if (isBenignAbortError(e)) {
-                    return;
-                }
-                console.warn("Play request skipped:", e);
-                updateState({ isPlaying: false });
-            });
-        } else if (!isPlaying && !audio.paused) {
-            audio.pause();
-        }
-    }, [isPlaying, isRadioPlaying]);
 
     // Pause Quran if Radio starts
     useEffect(() => {
@@ -264,17 +350,33 @@ export function GlobalQuranPlayer() {
         const handleEnded = () => {
             if (isRepeating) {
                 audio.currentTime = 0;
-                audio.play().catch(() => { /* Repeat playback interrupted */ });
+                audio.play().catch((err: unknown) => {
+                    if (isBenignAudioAbort(err)) return;
+                    const e = err as { name?: string };
+                    emitAudioTilawahDiag(`PLAY_FAIL(${e?.name || 'REPEAT_ERR'})`, 'warn');
+                    const strings = getAudioReliabilityStrings();
+                    setAudioError(strings.errorToast);
+                    updateState({ isPlaying: false });
+                    toast({ title: strings.errorToast, variant: 'destructive' });
+                });
             } else {
                 setSeekValue(0);
                 updateState({ isPlaying: false, progress: 0 });
             }
         };
-        const handleCanPlay = () => setIsAudioLoading(false);
+        const handleCanPlay = () => {
+            if (!isManagedLoadRef.current) setIsAudioLoading(false);
+        };
         const handleError = () => {
+            if (isManagedLoadRef.current) return;
             setIsAudioLoading(false);
             updateState({ isPlaying: false });
             logStructuredMediaError(audio, reciterIdRef.current);
+            const code = audio.error?.code ? `MEDIA_ERR_${audio.error.code}` : 'MEDIA_ERR';
+            emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+            const strings = getAudioReliabilityStrings();
+            setAudioError(strings.errorToast);
+            toast({ title: strings.errorToast, variant: 'destructive' });
         };
 
         audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -320,14 +422,33 @@ export function GlobalQuranPlayer() {
     if (!surahNumber || isLiveRoute) return <audio ref={audioRef} />;
 
     const togglePlayback = () => {
-        if (isPlaying) pause();
-        else resume();
+        if (isPlaying) {
+            pause();
+        } else if (audioError) {
+            setRetryTrigger((c) => c + 1);
+            updateState({ isPlaying: true });
+        } else {
+            resume();
+        }
+    };
+
+    const handleRetry = () => {
+        loadedTrackKeyRef.current = null;
+        setAudioError(null);
+        setRetryTrigger((c) => c + 1);
+        updateState({ isPlaying: true });
     };
 
     const handleReciterChange = (id: string) => {
         const newReciter = reciters.find(r => r.id === id);
         if (newReciter) {
-            updateState({ reciter: newReciter });
+            const wasActive = isPlaying || isAudioLoading || audioError !== null;
+            loadTokenRef.current++;
+            isManagedLoadRef.current = false;
+            loadedTrackKeyRef.current = null;
+            resetAudioElement(audioRef.current);
+            setAudioError(null);
+            updateState({ reciter: newReciter, isPlaying: wasActive });
             localStorage.setItem(RECITER_STORAGE_KEY, id);
         }
     };
@@ -375,7 +496,19 @@ export function GlobalQuranPlayer() {
                                         </span>
                                     )}
                                 </div>
-                                <p className="text-xs text-[var(--text-secondary)] truncate leading-none uppercase tracking-wider font-medium">{reciter?.name}</p>
+                                <p className="text-xs truncate leading-none font-medium" style={{
+                                    color: audioError
+                                        ? 'var(--danger)'
+                                        : isSlowNetwork
+                                        ? 'var(--warning)'
+                                        : 'var(--text-secondary)',
+                                }}>
+                                    {audioError
+                                        ? audioError
+                                        : isAudioLoading
+                                        ? `${loadingElapsedSec}s${isSlowNetwork ? ` • ${audioStrings.slowCaption}` : ''}`
+                                        : reciter?.name}
+                                </p>
                             </div>
                         </div>
 
@@ -393,9 +526,11 @@ export function GlobalQuranPlayer() {
                                 <Repeat className="w-4 h-4" />
                             </Button>
 
-                            <Button size="icon" variant="ghost" onClick={togglePlayback} disabled={isLoading} className="text-[var(--text-primary)] hover:text-[var(--accent)] hover:bg-[var(--surface-2)] rounded-full w-9 h-9">
+                            <Button size="icon" variant="ghost" onClick={audioError ? handleRetry : togglePlayback} disabled={isLoading} className="text-[var(--text-primary)] hover:text-[var(--accent)] hover:bg-[var(--surface-2)] rounded-full w-9 h-9" aria-label={audioError ? audioStrings.retryLabel : isPlaying ? "Pause" : "Play"}>
                                 {isLoading ? (
                                     <div className="w-4 h-4 border-2 border-[var(--accent)] border-t-transparent animate-spin rounded-full" />
+                                ) : audioError ? (
+                                    <RotateCcw className="w-4 h-4 text-[var(--danger)]" />
                                 ) : isPlaying ? (
                                     <Pause className="w-4 h-4 fill-current" />
                                 ) : (
@@ -418,9 +553,15 @@ export function GlobalQuranPlayer() {
     return (
         <>
             <audio ref={audioRef} data-managed-audio="true" />
-            <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center animate-in fade-in duration-200 p-4" onClick={() => setIsExpanded(false)}>
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Quran Audio Player"
+                className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center animate-in fade-in duration-200 p-4"
+                onClick={() => setIsExpanded(false)}
+            >
                 <div
-                    className="w-full max-w-md rounded-[24px] border border-[var(--border)] p-6 space-y-6 shadow-2xl transition-all"
+                    className="w-full max-w-md max-h-[90dvh] overflow-y-auto sheet-scroll-contain rounded-[24px] border border-[var(--border)] p-6 space-y-6 shadow-2xl transition-all"
                     style={{
                         background: 'linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%)',
                         color: 'var(--text-primary)',
@@ -625,17 +766,23 @@ export function GlobalQuranPlayer() {
 
                             <Button
                                 size="icon"
-                                className="h-16 w-16 rounded-full shadow-lg hover:scale-105 transition-transform border-0"
+                                className="h-16 w-16 rounded-full shadow-lg hover:scale-105 transition-transform border-0 flex flex-col items-center justify-center"
                                 style={{
                                     background: 'linear-gradient(135deg, var(--accent) 0%, var(--accent-2, var(--accent)) 100%)',
                                     color: 'var(--on-accent)',
                                     boxShadow: '0 6px 20px var(--accent-glow)',
                                 }}
-                                onClick={togglePlayback}
+                                onClick={audioError ? handleRetry : togglePlayback}
                                 disabled={isLoading}
+                                aria-label={audioError ? audioStrings.retryLabel : isPlaying ? "Pause" : "Play"}
                             >
                                 {isLoading ? (
-                                    <div className="w-6 h-6 border-4 border-[var(--on-accent)] border-t-transparent animate-spin rounded-full" />
+                                    <div className="flex flex-col items-center leading-none">
+                                        <div className="w-5 h-5 border-2 border-[var(--on-accent)] border-t-transparent animate-spin rounded-full" />
+                                        <span className="text-[10px] font-mono font-bold mt-1">{loadingElapsedSec}s</span>
+                                    </div>
+                                ) : audioError ? (
+                                    <RotateCcw className="w-6 h-6" />
                                 ) : isPlaying ? (
                                     <Pause className="w-8 h-8 fill-current" />
                                 ) : (
@@ -649,6 +796,32 @@ export function GlobalQuranPlayer() {
                                 <SkipForward className="w-5 h-5" />
                             </Button>
                         </div>
+
+                        {isAudioLoading && (
+                            <div className="flex items-center justify-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]" style={{ color: isSlowNetwork ? 'var(--warning)' : 'var(--text-secondary)' }}>
+                                <span className="font-mono">{loadingElapsedSec}s</span>
+                                {isSlowNetwork && <span>• {audioStrings.slowCaption}</span>}
+                            </div>
+                        )}
+
+                        {audioError && !isAudioLoading && (
+                            <div className="p-3 rounded-2xl border border-[var(--danger)] bg-[var(--surface-2)] flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2 min-w-0 flex-1">
+                                    <AlertCircle className="w-4 h-4 shrink-0 text-[var(--danger)]" />
+                                    <span className="text-xs font-semibold text-[var(--text-primary)] leading-snug">{audioError}</span>
+                                </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={handleRetry}
+                                    className="h-8 px-3 rounded-xl text-xs font-bold shrink-0 gap-1"
+                                    style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
+                                >
+                                    <RotateCcw className="w-3.5 h-3.5" />
+                                    <span>{audioStrings.retryLabel}</span>
+                                </Button>
+                            </div>
+                        )}
                     </div>
                 </div>
             </div>
@@ -718,7 +891,11 @@ export function GlobalQuranPlayer() {
                             </div>
                         </div>
 
-                        <div className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1">
+                        <div
+                            ref={reciterScrollRef}
+                            className="flex-1 min-h-0 overflow-y-auto p-2 space-y-1 sheet-scroll-contain"
+                            style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+                        >
                             {filteredReciters.length === 0 ? (
                                 <p className="text-center text-xs text-[var(--text-secondary)] py-8">
                                     No reciters match "{reciterSearch}".

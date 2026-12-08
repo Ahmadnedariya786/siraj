@@ -16,6 +16,7 @@ import { TASBEEH_I18N } from "@/lib/home-prayer-i18n";
 import { TasbeehZenOverlay } from "@/components/TasbeehZenOverlay";
 import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 import { TasbeehDhikrSheet, type CustomDhikrConfig } from "@/components/TasbeehDhikrSheet";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 
 export interface ChainStep {
   id: number;
@@ -121,6 +122,7 @@ const Tasbeeh = () => {
   });
   const [dhikrSheetOpen, setDhikrSheetOpen] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
+  useModalScrollLock(showResetDialog);
   const [targetGoal, setTargetGoal] = useState<number>(33);
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [isLocked, setIsLocked] = useState(false);

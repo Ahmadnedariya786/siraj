@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { LayoutManager } from '@/components/LayoutManager';
 import { motion } from 'framer-motion';
 import { useToast } from '@/hooks/use-toast';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
   Trophy,
   RotateCcw,
@@ -173,6 +174,7 @@ export default function EnhancedIslamicQuiz() {
   const [comboMultiplier, setComboMultiplier] = useState(1);
   const [quizStartTime, setQuizStartTime] = useState<number>(0);
   const [showQuitConfirm, setShowQuitConfirm] = useState(false);
+  useModalScrollLock(showQuitConfirm);
   const [activeEvent, setActiveEvent] = useState<ReturnType<typeof timeEventsSystem.getActiveEvent>>(
     null
   );

@@ -5,10 +5,10 @@
  * Murattal, Mujawwad, and Teacher / Muallim (Pedagogical Hifz repetitions).
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Search, Check, Sparkles, Volume2 } from 'lucide-react';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { QURAN_RECITERS, type AuthenticReciter, type ReciterStyle } from '@/lib/quran-reciters';
 
 interface ReciterPickerModalProps {
@@ -26,7 +26,8 @@ export const ReciterPickerModal: React.FC<ReciterPickerModalProps> = ({
   selectedReciterId,
   onSelectReciter,
 }) => {
-  useBodyScrollLock(isOpen);
+  const reciterListRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(isOpen, reciterListRef);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<StyleFilter>('All');
 
@@ -195,7 +196,11 @@ export const ReciterPickerModal: React.FC<ReciterPickerModalProps> = ({
         </div>
 
         {/* Reciters List */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 no-scrollbar">
+        <div
+          ref={reciterListRef}
+          className="flex-1 overflow-y-auto p-3 sm:p-4 space-y-2 no-scrollbar sheet-scroll-contain"
+          style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+        >
           {filteredReciters.length === 0 ? (
             <div className="py-10 text-center text-xs text-[var(--text-secondary)]">
               No reciters found matching "{searchQuery}"

@@ -56,7 +56,7 @@ import { fetchSurahTafsir, TAFSIR_EDITIONS, type TafsirEdition } from "@/lib/taf
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { ManuscriptDivider } from "@/components/ui/ManuscriptDivider";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 
 interface Surah {
   number: number;
@@ -127,7 +127,7 @@ const Tafsir = () => {
   const [activeTab, setActiveTab] = useState<"surahs" | "bookmarks" | "history">("surahs");
   const [fontSize, setFontSize] = useState<"sm" | "base" | "lg" | "xl">("base");
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  useBodyScrollLock(isSettingsOpen);
+  useModalScrollLock(isSettingsOpen || showNotesEditor);
   const [loadingFromOffline, setLoadingFromOffline] = useState(false);
 
   const [isAuthorDropdownOpen, setIsAuthorDropdownOpen] = useState(false);

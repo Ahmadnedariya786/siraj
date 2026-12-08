@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Shield, Eye, EyeOff, Lock, Clock, ArrowRight, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
   verifyOwnerKey,
   getRemainingCooldownSeconds,
@@ -33,7 +33,7 @@ export const OwnerSecurityModal: React.FC<OwnerSecurityModalProps> = ({
   const [cooldownSec, setCooldownSec] = useState(() => getRemainingCooldownSeconds());
   const inputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) {

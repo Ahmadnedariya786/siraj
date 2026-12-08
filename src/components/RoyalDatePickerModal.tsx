@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { Calendar, ChevronLeft, ChevronRight, X, Check } from 'lucide-react';
 import {
   getDetailedHijriDate,
@@ -55,7 +55,7 @@ export const RoyalDatePickerModal: React.FC<RoyalDatePickerModalProps> = ({
   }, []);
 
   const basisInfo = useMemo(() => getHijriBasisInfo(hijriOffset, langKey), [hijriOffset, langKey]);
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   const [activeDate, setActiveDate] = useState<string>(selectedDate);
   const [viewYear, setViewYear] = useState<number>(() => {

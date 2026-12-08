@@ -29,7 +29,7 @@ import { saveHomeLastState } from "@/lib/home-last-state";
 import { PrayerTimesSection } from "@/components/PrayerTimesSection";
 import { getDayWorshipLog, formatDateKey } from "@/lib/worship-log";
 import { getPrayerHistory } from "@/lib/salah-tracker";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { LOCATION_RESET_DETECTED_KEY } from "@/lib/location-config";
 
 // Lazy load widget components to reduce initial bundle size
@@ -570,7 +570,7 @@ function PremiumDashboardInner({
   }, [location, setLoadingAPI, setShowManualLocationDialog]);
 
   // Lock background scroll strictly while modal is open with full viewport isolation
-  useBodyScrollLock(showManualLocationDialog);
+  useModalScrollLock(showManualLocationDialog);
 
   // Intercept Android hardware back button and Escape key to close modal
   useEffect(() => {

@@ -50,7 +50,7 @@ import {
 } from "@/lib/interactive-mushaf";
 import { Preferences } from "@capacitor/preferences";
 import { CSSOnlyTransition } from "@/components/AdaptiveMotion";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import {
   getKhatmahPlan,
   startKhatmah,
@@ -283,8 +283,8 @@ export default function SurahList() {
 
   // Quran Feature Guide & Welcome Banner State
   const [showGuideModal, setShowGuideModal] = useState(false);
-  useBodyScrollLock(showGuideModal);
-  useBodyScrollLock(showCustomModal);
+  useModalScrollLock(showGuideModal);
+  useModalScrollLock(showCustomModal);
   const [showWelcomeBanner, setShowWelcomeBanner] = useState<boolean>(() => {
     try {
       return localStorage.getItem('noor_quran_guide_dismissed_v1') !== 'true';

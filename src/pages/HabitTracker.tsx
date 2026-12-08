@@ -28,6 +28,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -557,6 +558,7 @@ export default function HabitTrackerPage() {
   const [entries, setEntries] = useState<{ id: string; habitId: string; date: string; timestamp: number }[]>([]);
   const [selectedDate, setSelectedDate] = useState<string>(todayKey);
   const [formMode, setFormMode] = useState<"add" | "edit" | null>(null);
+  useModalScrollLock(formMode !== null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [removeTarget, setRemoveTarget] = useState<Habit | null>(null);

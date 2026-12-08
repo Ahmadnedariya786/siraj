@@ -9,7 +9,7 @@
  * 5. Tab 3: Hifz Memorization Engine (Ayah repeats, range loops, learner pause factor, blur memory test)
  */
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useTilawah } from '@/contexts/TilawahContext';
@@ -21,7 +21,7 @@ import {
   undoLastSajdahAction,
   useSajdahTracker,
 } from '@/lib/sajdah-tracker';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
   BOOKMARK_COLORS,
   getColorBookmarks,
@@ -280,7 +280,8 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
     addPendingSajdah,
     logImmediateSajdah,
   } = useSajdahTracker();
-  useBodyScrollLock(isOpen);
+  const studyScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(isOpen, studyScrollRef);
 
   const [activeAyah, setActiveAyah] = useState<number>(initialAyah);
   const sajdahEntry = useMemo(
@@ -983,8 +984,14 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
 
         {/* Scrollable Body */}
         <div
-          className="px-5 py-4 overflow-y-auto space-y-4"
-          style={{ paddingBottom: 'calc(28px + env(safe-area-inset-bottom, 0px))' }}
+          ref={studyScrollRef}
+          data-testid="ayah-study-scroll"
+          className="px-5 py-4 overflow-y-auto space-y-4 sheet-scroll-contain"
+          style={{
+            paddingBottom: 'calc(28px + env(safe-area-inset-bottom, 0px))',
+            overscrollBehavior: 'contain',
+            touchAction: 'pan-y',
+          }}
         >
           {/* Vocalized Uthmani Arabic Card */}
           <div
@@ -1576,11 +1583,13 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
 
               {/* Tafsir Commentary Content */}
               <div
-                className="p-4 rounded-2xl max-h-[300px] overflow-y-auto leading-relaxed text-xs sm:text-sm space-y-2 no-scrollbar"
+                className="p-4 rounded-2xl max-h-[300px] overflow-y-auto leading-relaxed text-xs sm:text-sm space-y-2 no-scrollbar sheet-scroll-contain"
                 style={{
                   backgroundColor: 'var(--surface)',
                   border: '1px solid var(--border)',
                   color: 'var(--text-primary)',
+                  overscrollBehavior: 'contain',
+                  touchAction: 'pan-y',
                 }}
               >
                 {isTafsirLoading ? (

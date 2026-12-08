@@ -33,6 +33,7 @@ import { Volume2, BookOpen, X, Sparkles, Loader2, Film } from 'lucide-react';
 import { MushafSurahPages, type MushafReadingMode } from './MushafSurahPages';
 import { getSajdahForAyah, useSajdahTracker } from '@/lib/sajdah-tracker';
 import { useBookReaderPrefs, getArabicLineHeight } from '@/lib/reader-typography';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 export type InteractiveMushafSurface = 'jewel' | 'parchment' | 'paper' | 'night' | 'classic';
 
@@ -391,6 +392,9 @@ function InteractiveMushafPageComponent({
   } | null>(null);
   const [playingWordAudio, setPlayingWordAudio] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
+  const legendScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(Boolean(selectedWord));
+  useModalScrollLock(showLegend, legendScrollRef);
 
   const wordAudioRef = useRef<HTMLAudioElement | null>(null);
   const activeVerseRef = useRef<HTMLSpanElement | null>(null);
@@ -1619,6 +1623,9 @@ function InteractiveMushafPageComponent({
       {selectedWord &&
         createPortal(
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Word-by-Word Study"
             className="fixed inset-0 z-[9999] flex items-center justify-center p-4 animate-in fade-in duration-150"
             style={{
               background: 'rgba(2, 4, 10, 0.82)',
@@ -1626,7 +1633,7 @@ function InteractiveMushafPageComponent({
             onClick={() => setSelectedWord(null)}
           >
             <div
-              className="w-full max-w-[330px] m-auto relative p-3.5 rounded-2xl border shadow-2xl animate-in zoom-in-95 duration-150"
+              className="w-full max-w-[330px] max-h-[88dvh] overflow-y-auto sheet-scroll-contain m-auto relative p-3.5 rounded-2xl border shadow-2xl animate-in zoom-in-95 duration-150"
               style={{
                 background: 'var(--surface)',
                 borderColor: 'var(--accent)',
@@ -1746,6 +1753,9 @@ function InteractiveMushafPageComponent({
       {/* TAJWEED RULES LEGEND MODAL */}
       {showLegend && (
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Tajweed Rules Guide"
           className="fixed inset-0 z-[9995] flex items-center justify-center p-4"
           style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(6px)' }}
           onClick={() => setShowLegend(false)}
@@ -1778,7 +1788,11 @@ function InteractiveMushafPageComponent({
               </button>
             </div>
 
-            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1">
+            <div
+              ref={legendScrollRef}
+              className="space-y-2.5 max-h-[60vh] overflow-y-auto pr-1 sheet-scroll-contain"
+              style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+            >
               {TAJWEED_RULES.map((rule) => (
                 <div
                   key={rule.name}

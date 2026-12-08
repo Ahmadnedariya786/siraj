@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, BookOpen, Volume2, Repeat, Palette, Bookmark, CheckCircle2 } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { getQuranGuideData, formatStepBadge } from '@/lib/quran-guide-i18n';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 interface QuranGuideModalProps {
   isOpen: boolean;
@@ -13,7 +13,7 @@ interface QuranGuideModalProps {
 export const QuranGuideModal: React.FC<QuranGuideModalProps> = ({ isOpen, onClose }) => {
   const { language, isRTL } = useLanguage();
   const guideData = useMemo(() => getQuranGuideData(language), [language]);
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   useEffect(() => {
     if (!isOpen) return;

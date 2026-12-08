@@ -10,7 +10,7 @@
  * - Audio Download triggers
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -28,7 +28,7 @@ import {
   Check,
 } from 'lucide-react';
 import { useTilawah, type PlaybackSpeed, type SleepTimerOption, type AyahDelayOption } from '@/contexts/TilawahContext';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { ReciterPickerModal } from '@/components/Quran/ReciterPickerModal';
 import { quranService } from '@/lib/quran-service';
 import { cacheAyahAudio, cacheSurahAudio } from '@/lib/offline-audio';
@@ -66,7 +66,8 @@ export const PlaybackOptionsDrawer: React.FC<PlaybackOptionsDrawerProps> = ({
   activeSurahId,
   activeAyahNumber,
 }) => {
-  useBodyScrollLock(isOpen);
+  const bodyScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(isOpen, bodyScrollRef);
   const {
     reciter,
     setReciter,
@@ -220,12 +221,15 @@ export const PlaybackOptionsDrawer: React.FC<PlaybackOptionsDrawerProps> = ({
 
         {/* Part B: Scrollable Body */}
         <div
-          className="space-y-4 no-scrollbar"
+          ref={bodyScrollRef}
+          className="space-y-4 no-scrollbar sheet-scroll-contain"
           style={{
             flex: '1 1 auto',
             minHeight: 0,
             overflowY: 'auto',
             WebkitOverflowScrolling: 'touch',
+            overscrollBehavior: 'contain',
+            touchAction: 'pan-y',
             padding: '12px 14px 24px 14px',
           }}
         >

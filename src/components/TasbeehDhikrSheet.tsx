@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Plus, Sparkles, X } from "lucide-react";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 
 export interface DhikrPresetItem {
   value: string;
@@ -72,6 +73,8 @@ export function TasbeehDhikrSheet({
   onSaveCustom,
   onClose,
 }: TasbeehDhikrSheetProps) {
+  const sheetScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(open, sheetScrollRef);
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customArabic, setCustomArabic] = useState(customDhikr?.label || "");
   const [customName, setCustomName] = useState(customDhikr?.transliteration || "");
@@ -149,12 +152,15 @@ export function TasbeehDhikrSheet({
       }}
     >
       <div
+        ref={sheetScrollRef}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[360px] max-h-[70dvh] overflow-y-auto rounded-3xl flex flex-col"
+        className="w-full max-w-[360px] max-h-[70dvh] overflow-y-auto rounded-3xl flex flex-col sheet-scroll-contain"
         style={{
           background: "var(--surface)",
           border: "1px solid var(--border)",
           color: "var(--text-primary)",
+          overscrollBehavior: "contain",
+          touchAction: "pan-y",
         }}
       >
         {/* Sheet Header */}

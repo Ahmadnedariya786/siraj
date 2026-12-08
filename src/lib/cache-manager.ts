@@ -2,7 +2,7 @@
 // Separates temporary API/Mushaf cache from protected personal data
 // 100% offline-safe with zero personal data loss guarantee
 
-import { clearAllBooks, getStorageStats, formatFileSize } from './ebooks-storage';
+import { getStorageStats, formatFileSize } from './ebooks-storage';
 
 /**
  * Whitelist patterns for protected personal user data.
@@ -268,11 +268,35 @@ export async function getStorageBreakdown(): Promise<StorageBreakdown> {
   let cacheStorageBytes = 0;
   if (typeof window !== 'undefined' && 'caches' in window) {
     try {
-      if ('storage' in navigator && 'estimate' in navigator.storage) {
-        const est = await navigator.storage.estimate();
-        const details = est.usageDetails as Record<string, number> | undefined;
-        if (details?.caches) {
-          cacheStorageBytes = details.caches;
+      const cacheNames = await caches.keys();
+      if (cacheNames.length > 0) {
+        if ('storage' in navigator && 'estimate' in navigator.storage) {
+          const est = await navigator.storage.estimate();
+          const details = est.usageDetails as Record<string, number> | undefined;
+          if (typeof details?.caches === 'number' && details.caches > 0) {
+            cacheStorageBytes = details.caches;
+          }
+        }
+        if (cacheStorageBytes === 0) {
+          for (const cacheName of cacheNames) {
+            try {
+              const cache = await caches.open(cacheName);
+              const reqs = await cache.keys();
+              for (const req of reqs) {
+                const res = await cache.match(req);
+                if (!res) continue;
+                const lenHeader = res.headers.get('content-length');
+                if (lenHeader && Number.isFinite(Number(lenHeader))) {
+                  cacheStorageBytes += Number(lenHeader);
+                } else if (res.type !== 'opaque') {
+                  const buf = await res.clone().arrayBuffer();
+                  cacheStorageBytes += buf.byteLength;
+                }
+              }
+            } catch {
+              // Ignore individual cache read error
+            }
+          }
         }
       }
     } catch {
@@ -304,20 +328,20 @@ export async function getStorageBreakdown(): Promise<StorageBreakdown> {
  * and window.caches. NEVER touches protected personal data or offline e-books.
  */
 export async function clearTemporaryCache(): Promise<{
+  sizeBefore: number;
+  sizeAfter: number;
   freedBytes: number;
   freedFormatted: string;
   formattedFreed: string;
   breakdown: StorageBreakdown;
 }> {
-  let freedBytes = 0;
+  const beforeBreakdown = await getStorageBreakdown();
 
   // 1. Purge temporary keys from localStorage
   try {
     const keysToRemove = getTemporaryCacheKeys();
 
     for (const key of keysToRemove) {
-      const val = localStorage.getItem(key) || '';
-      freedBytes += (key.length + val.length) * 2;
       localStorage.removeItem(key);
     }
   } catch {
@@ -326,13 +350,6 @@ export async function clearTemporaryCache(): Promise<{
 
   // 2. Clear sessionStorage
   try {
-    for (let i = 0; i < sessionStorage.length; i++) {
-      const key = sessionStorage.key(i);
-      if (key) {
-        const val = sessionStorage.getItem(key) || '';
-        freedBytes += (key.length + val.length) * 2;
-      }
-    }
     sessionStorage.clear();
   } catch {
     // SessionStorage clear fallback
@@ -356,19 +373,25 @@ export async function clearTemporaryCache(): Promise<{
     }
   }
 
-  const freedFormatted = freedBytes > 0 ? formatFileSize(freedBytes) : '0 B';
+  // Compute freed bytes strictly from sizeBefore - sizeAfter using the exact same breakdown source
   const newBreakdown = await getStorageBreakdown();
+  const sizeBefore = beforeBreakdown.temporaryBytes;
+  const sizeAfter = newBreakdown.temporaryBytes;
+  const freedBytes = Math.max(0, sizeBefore - sizeAfter);
+  const freedFormatted = freedBytes > 0 ? formatFileSize(freedBytes) : '0 B';
 
   // 5. Notify the rest of the app (e.g. Profile.tsx, Settings.tsx)
   if (typeof window !== 'undefined') {
     window.dispatchEvent(
       new CustomEvent('noor-cache-updated', {
-        detail: { freedBytes, breakdown: newBreakdown },
+        detail: { freedBytes, sizeBefore, sizeAfter, breakdown: newBreakdown },
       })
     );
   }
 
   return {
+    sizeBefore,
+    sizeAfter,
     freedBytes,
     freedFormatted,
     formattedFreed: freedFormatted,

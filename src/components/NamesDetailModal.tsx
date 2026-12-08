@@ -4,7 +4,7 @@ import { X, Heart, Volume2, VolumeX, Copy, Check, Share2, ChevronLeft, ChevronRi
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Share } from '@capacitor/share';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { useToast } from '@/hooks/use-toast';
 import type { ContentLang } from '@/lib/content-translator';
 import { NAMES_UI_I18N, type AsmaNameItem } from '@/components/NamesOfAllahData';
@@ -80,7 +80,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
   const ui = NAMES_UI_I18N[contentLang] || NAMES_UI_I18N.en;
   const speechSupported = true;
 
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   const stopSpeech = useCallback(() => {
     if (sliceTimerRef.current !== null) {

@@ -1,6 +1,6 @@
 import { createPortal } from 'react-dom';
 import { Compass, X, CheckCircle2, AlertTriangle, AlertCircle, RotateCw } from 'lucide-react';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 interface QiblaCalibrationModalProps {
   isOpen: boolean;
@@ -17,7 +17,7 @@ export const QiblaCalibrationModal = ({
   isCompassActive = true,
   isSensorInactive = false,
 }: QiblaCalibrationModalProps) => {
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   if (!isOpen || typeof document === 'undefined') return null;
 

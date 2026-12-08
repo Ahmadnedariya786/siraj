@@ -51,6 +51,7 @@ import { useTilawah } from '@/contexts/TilawahContext';
 import { memoryPageCache } from '@/lib/interactive-mushaf';
 import { resolveSceneJourney, stripLeadingBismillah } from '@/lib/ayah-meaning-scene-engine';
 import { GALLERY_MOVIES_FOLDER, GALLERY_PICTURES_FOLDER } from '@/lib/brand';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 
 export interface QuranClipStudioModalProps {
   isOpen: boolean;
@@ -76,6 +77,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
   initialVerses,
 }) => {
   const { reciter: currentGlobalReciter } = useTilawah();
+  useModalScrollLock(isOpen);
 
   // Mode: Video Reel vs Ayah Image Card
   const [activeTab, setActiveTab] = useState<'video' | 'image'>('video');

@@ -1,0 +1,402 @@
+/**
+ * Siraj — Shared Reliable Audio Loader (Timeout, Retry, Mirror Failover, Stale-Load Guard & X-Ray Telemetry)
+ *
+ * Used by both TilawahContext (ayah-by-ayah) and GlobalQuranPlayer (surah-level)
+ * so buffering UX, 8s per-load timeouts, 1x same-URL retry, mirror failover,
+ * and audio/tilawah diagnostics behave identically everywhere.
+ */
+
+import { recordBreadcrumb } from '@/lib/diagnostics-engine';
+
+export const AUDIO_LOAD_TIMEOUT_MS = 8000;
+export const AUDIO_SLOW_NOTICE_MS = 5000;
+
+export interface AudioReliabilityStrings {
+  errorToast: string;
+  slowCaption: string;
+  retryLabel: string;
+}
+
+export function getAudioReliabilityStrings(): AudioReliabilityStrings {
+  let isUrdu = false;
+  try {
+    const lang =
+      localStorage.getItem('app-language') ||
+      localStorage.getItem('language') ||
+      localStorage.getItem('i18nextLng') ||
+      'en';
+    isUrdu = lang.toLowerCase().startsWith('ur');
+  } catch {
+    isUrdu = false;
+  }
+
+  if (isUrdu) {
+    return {
+      errorToast: 'آڈیو سست یا دستیاب نہیں - کنکشن چیک کریں یا دوسرا قاری منتخب کریں',
+      slowCaption: 'نیٹ ورک سست ہے - دوبارہ کوشش جاری ہے...',
+      retryLabel: 'دوبارہ کوشش',
+    };
+  }
+
+  return {
+    errorToast: 'Audio slow or unavailable - check connection or try another reciter',
+    slowCaption: 'Slow network - retrying...',
+    retryLabel: 'Retry',
+  };
+}
+
+export function getHostFromUrl(url: string): string {
+  if (!url) return 'unknown';
+  if (url.startsWith('blob:')) return 'offline-cache';
+  try {
+    return new URL(url).host || 'local';
+  } catch {
+    return 'invalid-url';
+  }
+}
+
+export function emitAudioTilawahDiag(event: string, level: 'info' | 'warn' = 'info'): void {
+  const tag = `[audio/tilawah] ${event}`;
+  recordBreadcrumb('AUDIO_TILAWAH', tag);
+  if (level === 'warn') {
+    console.warn(tag);
+  } else {
+    console.info(tag);
+  }
+}
+
+export function isBenignAudioAbort(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const maybe = err as { name?: string; code?: number; message?: string };
+  const msg = typeof maybe.message === 'string' ? maybe.message.toLowerCase() : '';
+  return (
+    maybe.name === 'AbortError' ||
+    maybe.code === 20 ||
+    msg.includes('interrupted by a call to pause') ||
+    msg.includes('the play() request was interrupted') ||
+    msg.includes('interrupted by a new load request')
+  );
+}
+
+/**
+ * Cleanly aborts any in-flight audio load without letting stale media buffers play.
+ */
+export function resetAudioElement(audio: HTMLAudioElement | null): void {
+  if (!audio) return;
+  try {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  } catch {
+    // Safe reset fallback
+  }
+}
+
+export interface LoadAndPlayOptions {
+  audio: HTMLAudioElement;
+  urls: string[];
+  token: number;
+  isTokenCurrent: () => boolean;
+  playbackSpeed?: number;
+  initialTimeSec?: number;
+  timeoutMs?: number;
+  slowNoticeMs?: number;
+  onElapsedSec?: (sec: number) => void;
+  onSlowNotice?: (isSlow: boolean) => void;
+}
+
+export type LoadAndPlayResult =
+  | { status: 'ok'; url: string; host: string; elapsedMs: number }
+  | { status: 'stale' }
+  | { status: 'offline' }
+  | { status: 'failed'; code: string; lastHost: string };
+
+interface SingleAttemptOutcome {
+  kind: 'ok' | 'stale' | 'retryable_fail' | 'fatal_fail';
+  code?: string;
+}
+
+/**
+ * Loads and starts playback across an ordered list of mirror URLs:
+ * - Each attempt enforces an 8s timeout if neither metadata nor playing is reached
+ *   (and also guards post-metadata stall so spinner can never hang forever).
+ * - Retries the same URL once (`RETRY(1)`), then fails over (`MIRROR_FAILOVER(host)`).
+ * - Emits X-Ray breadcrumbs + console.info for handled paths, console.warn only on final failure.
+ */
+export async function loadAndPlayWithReliability(
+  opts: LoadAndPlayOptions
+): Promise<LoadAndPlayResult> {
+  const {
+    audio,
+    urls,
+    isTokenCurrent,
+    playbackSpeed,
+    initialTimeSec,
+    timeoutMs = AUDIO_LOAD_TIMEOUT_MS,
+    slowNoticeMs = AUDIO_SLOW_NOTICE_MS,
+    onElapsedSec,
+    onSlowNotice,
+  } = opts;
+
+  if (!isTokenCurrent()) return { status: 'stale' };
+  if (!urls.length) {
+    emitAudioTilawahDiag('PLAY_FAIL(NO_URLS)', 'warn');
+    return { status: 'failed', code: 'NO_URLS', lastHost: 'none' };
+  }
+
+  const totalStartedAt = performance.now();
+  let slowTriggered = false;
+  let lastCode = 'LOAD_FAILED';
+  let lastHost = getHostFromUrl(urls[0]);
+
+  onElapsedSec?.(0);
+  onSlowNotice?.(false);
+
+  const elapsedTimer = setInterval(() => {
+    if (!isTokenCurrent()) return;
+    const elapsedMs = performance.now() - totalStartedAt;
+    const sec = Math.max(0, Math.floor(elapsedMs / 1000));
+    onElapsedSec?.(sec);
+    if (!slowTriggered && elapsedMs >= slowNoticeMs) {
+      slowTriggered = true;
+      onSlowNotice?.(true);
+    }
+  }, 500);
+
+  const attemptSingleUrl = (url: string, host: string): Promise<SingleAttemptOutcome> => {
+    return new Promise((resolve) => {
+      if (!isTokenCurrent()) {
+        resolve({ kind: 'stale' });
+        return;
+      }
+
+      if (!url.startsWith('blob:') && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        resolve({ kind: 'fatal_fail', code: 'OFFLINE' });
+        return;
+      }
+
+      let settled = false;
+      let metadataReached = false;
+      let playResolved = false;
+      let timerId: ReturnType<typeof setTimeout> | null = null;
+      let tokenPollId: ReturnType<typeof setInterval> | null = null;
+
+      const cleanup = () => {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+        }
+        if (tokenPollId !== null) {
+          clearInterval(tokenPollId);
+          tokenPollId = null;
+        }
+        audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+        audio.removeEventListener('playing', onPlaying);
+        audio.removeEventListener('canplay', onCanPlay);
+        audio.removeEventListener('error', onAudioError);
+      };
+
+      const finish = (outcome: SingleAttemptOutcome) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (outcome.kind !== 'ok') {
+          resetAudioElement(audio);
+        }
+        resolve(outcome);
+      };
+
+      const armTimeout = () => {
+        if (timerId !== null) clearTimeout(timerId);
+        timerId = setTimeout(() => {
+          if (settled) return;
+          if (!isTokenCurrent()) {
+            finish({ kind: 'stale' });
+            return;
+          }
+          emitAudioTilawahDiag(`LOAD_TIMEOUT(${host})`, 'info');
+          finish({ kind: 'retryable_fail', code: 'TIMEOUT' });
+        }, timeoutMs);
+      };
+
+      const maybeSucceed = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        if (playResolved || (!audio.paused && audio.readyState >= 2)) {
+          finish({ kind: 'ok' });
+        }
+      };
+
+      const onLoadedMetadata = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        metadataReached = true;
+        if (typeof initialTimeSec === 'number' && initialTimeSec > 0 && isFinite(audio.duration)) {
+          try {
+            audio.currentTime = Math.min(initialTimeSec, Math.max(0, audio.duration - 0.5));
+          } catch {
+            // Ignore seek before ready
+          }
+        }
+        // Re-arm watchdog after metadata so a stalled body after header still cannot spin endlessly
+        armTimeout();
+      };
+
+      const onCanPlay = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        metadataReached = true;
+      };
+
+      const onPlaying = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        playResolved = true;
+        finish({ kind: 'ok' });
+      };
+
+      const onAudioError = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        const mediaCode = audio.error?.code ? `MEDIA_ERR_${audio.error.code}` : 'MEDIA_ERR';
+        finish({ kind: 'retryable_fail', code: mediaCode });
+      };
+
+      // Poll token validity cheaply while pending so invalidated loads abort promptly
+      tokenPollId = setInterval(() => {
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+        }
+      }, 150);
+
+      audio.dataset.managedAudio = 'true';
+      resetAudioElement(audio);
+      if (!isTokenCurrent()) {
+        finish({ kind: 'stale' });
+        return;
+      }
+
+      audio.addEventListener('loadedmetadata', onLoadedMetadata);
+      audio.addEventListener('playing', onPlaying);
+      audio.addEventListener('canplay', onCanPlay);
+      audio.addEventListener('error', onAudioError);
+
+      armTimeout();
+
+      if (typeof playbackSpeed === 'number') {
+        audio.playbackRate = playbackSpeed;
+      }
+      audio.src = url;
+      audio.load();
+
+      try {
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(() => {
+              playResolved = true;
+              if (!isTokenCurrent()) {
+                finish({ kind: 'stale' });
+                return;
+              }
+              if (metadataReached || audio.readyState >= 2) {
+                maybeSucceed();
+              }
+            })
+            .catch((err: unknown) => {
+              if (settled) return;
+              if (!isTokenCurrent() || isBenignAudioAbort(err)) {
+                finish({ kind: 'stale' });
+                return;
+              }
+              const e = err as { name?: string; message?: string };
+              const errName = e?.name || 'PLAY_REJECTED';
+              if (errName === 'NotAllowedError') {
+                finish({ kind: 'fatal_fail', code: 'NotAllowedError' });
+              } else {
+                finish({ kind: 'retryable_fail', code: errName });
+              }
+            });
+        }
+      } catch (err: unknown) {
+        if (!isTokenCurrent() || isBenignAudioAbort(err)) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        const e = err as { name?: string };
+        finish({ kind: 'retryable_fail', code: e?.name || 'PLAY_THROW' });
+      }
+    });
+  };
+
+  try {
+    for (let mirrorIdx = 0; mirrorIdx < urls.length; mirrorIdx++) {
+      const url = urls[mirrorIdx];
+      const host = getHostFromUrl(url);
+      lastHost = host;
+
+      if (mirrorIdx > 0) {
+        if (!slowTriggered) {
+          slowTriggered = true;
+          onSlowNotice?.(true);
+        }
+        emitAudioTilawahDiag(`MIRROR_FAILOVER(${host})`, 'info');
+      }
+
+      const maxAttempts = url.startsWith('blob:') ? 1 : 2; // 1 initial + 1 retry of same URL
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (!isTokenCurrent()) return { status: 'stale' };
+
+        if (attempt > 0) {
+          if (!slowTriggered) {
+            slowTriggered = true;
+            onSlowNotice?.(true);
+          }
+          emitAudioTilawahDiag(`RETRY(${attempt})`, 'info');
+        }
+
+        emitAudioTilawahDiag(`LOAD_START(${host})`, 'info');
+        const outcome = await attemptSingleUrl(url, host);
+
+        if (outcome.kind === 'stale' || !isTokenCurrent()) {
+          return { status: 'stale' };
+        }
+
+        if (outcome.kind === 'ok') {
+          const elapsedMs = Math.round(performance.now() - totalStartedAt);
+          emitAudioTilawahDiag(`PLAY_OK(${elapsedMs}ms)`, 'info');
+          return { status: 'ok', url, host, elapsedMs };
+        }
+
+        lastCode = outcome.code || 'LOAD_FAILED';
+        if (lastCode === 'OFFLINE') {
+          return { status: 'offline' };
+        }
+        if (outcome.kind === 'fatal_fail') {
+          emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn');
+          return { status: 'failed', code: lastCode, lastHost: host };
+        }
+      }
+    }
+
+    emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn');
+    return { status: 'failed', code: lastCode, lastHost };
+  } finally {
+    clearInterval(elapsedTimer);
+  }
+}

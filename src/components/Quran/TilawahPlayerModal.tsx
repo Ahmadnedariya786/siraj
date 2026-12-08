@@ -29,13 +29,17 @@ import {
   ChevronDown,
   Loader2,
   Repeat,
+  RotateCcw,
+  AlertCircle,
 } from 'lucide-react';
+import { getAudioReliabilityStrings } from '@/lib/audio-loader';
 import { Button } from '@/components/ui/button';
 import { getPageForSurahAndAyah } from '@/lib/interactive-mushaf';
 import { Badge } from '@/components/ui/badge';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { useToast } from '@/hooks/use-toast';
 import { useVisualViewportHeight } from '@/hooks/useVisualViewportHeight';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { formatSajdahString, getSajdahI18n } from '@/lib/sajdah-i18n';
 import {
   addPendingSajdah,
@@ -57,11 +61,15 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
   const { language } = useLanguage();
   const { toast } = useToast();
   const sajdahStrings = useMemo(() => getSajdahI18n(language), [language]);
+  const audioStrings = useMemo(() => getAudioReliabilityStrings(), []);
   const {
     isPlayerOpen,
     closePlayer,
     isPlaying,
     isLoading,
+    loadingElapsedSec,
+    isSlowNetwork,
+    audioError,
     currentSurah,
     currentAyah,
     surahInfo,
@@ -76,6 +84,7 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
     setAutoContinueNextSurah,
     sajdahAudioPrompt,
     dismissSajdahPrompt,
+    retryPlayback,
     togglePlay,
     nextAyah,
     prevAyah,
@@ -88,6 +97,8 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
   const isOpen = propIsOpen !== undefined ? propIsOpen : isPlayerOpen;
   const handleClose = propOnClose || closePlayer;
   const scrollContentRef = useRef<HTMLDivElement>(null);
+  const reciterListScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(isOpen, scrollContentRef);
 
   useEffect(() => {
     if (isOpen && scrollContentRef.current) {
@@ -144,7 +155,13 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
         zIndex: 9995,
         backgroundColor: 'rgba(0, 0, 0, 0.82)',
       }}
-      onTouchMove={(e) => e.stopPropagation()}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+      onTouchMove={(e) => {
+        if (e.target === e.currentTarget && e.cancelable) e.preventDefault();
+        e.stopPropagation();
+      }}
     >
       <div
         className="w-full max-w-lg mx-auto rounded-t-[32px] flex flex-col overflow-hidden"
@@ -158,6 +175,7 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
           borderRight: '1px solid var(--border)',
           boxShadow: '0 -16px 48px rgba(0, 0, 0, 0.65)',
         }}
+        onClick={(e) => e.stopPropagation()}
       >
         {/* Top Handle & Dismiss Button */}
         <div className="pt-3 px-5 pb-2 flex items-center justify-between shrink-0">
@@ -183,10 +201,13 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
         {/* Scrollable Content */}
         <div
           ref={scrollContentRef}
-          className="px-5 overflow-y-auto space-y-5"
+          data-testid="tilawah-sheet-scroll"
+          className="px-5 overflow-y-auto space-y-5 sheet-scroll-contain"
           style={{
             paddingTop: '14px',
             paddingBottom: 'calc(28px + env(safe-area-inset-bottom, 0px))',
+            overscrollBehavior: 'contain',
+            touchAction: 'pan-y',
           }}
         >
           {/* Now Playing Header Card */}
@@ -224,6 +245,7 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
             <div className="mt-3 flex items-center justify-center">
               <button
                 type="button"
+                data-testid="tilawah-reciter-chip"
                 onClick={() => setShowReciterDrawer(!showReciterDrawer)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all hover:border-[var(--accent)]"
                 style={{
@@ -258,13 +280,18 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
                   className="bg-transparent text-xs w-full outline-none text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
                 />
               </div>
-              <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+              <div
+                ref={reciterListScrollRef}
+                className="space-y-1.5 max-h-48 overflow-y-auto pr-1 sheet-scroll-contain"
+                style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+              >
                 {filteredReciters.map((r) => {
                   const isSelected = r.id === reciter.id;
                   return (
                     <button
                       key={r.id}
                       type="button"
+                      data-reciter-id={r.id}
                       onClick={() => {
                         setReciter(r.id);
                         setShowReciterDrawer(false);
@@ -341,19 +368,26 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
             {/* Play / Pause Large Glowing Jewel Button */}
             <button
               type="button"
-              onClick={togglePlay}
+              onClick={audioError ? retryPlayback : togglePlay}
               disabled={isLoading}
-              className="w-16 h-16 rounded-3xl flex items-center justify-center transition-all active:scale-95 shadow-xl hover:scale-105"
+              className="w-16 h-16 rounded-3xl flex flex-col items-center justify-center transition-all active:scale-95 shadow-xl hover:scale-105"
               style={{
                 backgroundColor: 'var(--accent)',
                 color: 'var(--on-accent)',
                 boxShadow: '0 8px 24px var(--accent-glow)',
               }}
-              title={isPlaying ? 'Pause' : 'Play'}
-              aria-label={isPlaying ? 'Pause' : 'Play'}
+              title={audioError ? audioStrings.retryLabel : isPlaying ? 'Pause' : 'Play'}
+              aria-label={audioError ? audioStrings.retryLabel : isPlaying ? 'Pause' : 'Play'}
             >
               {isLoading ? (
-                <Loader2 className="w-7 h-7 animate-spin" />
+                <div className="flex flex-col items-center justify-center leading-none">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span data-testid="tilawah-loading-elapsed" className="text-[10px] font-mono font-bold mt-0.5">
+                    {loadingElapsedSec}s
+                  </span>
+                </div>
+              ) : audioError ? (
+                <RotateCcw className="w-6 h-6" />
               ) : isPlaying ? (
                 <Pause className="w-7 h-7 fill-current" />
               ) : (
@@ -377,6 +411,54 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
               <SkipForward className="w-5 h-5 fill-current" />
             </button>
           </div>
+
+          {/* Buffering Elapsed / Slow-Network Caption or Error State Banner */}
+          {isLoading && (
+            <div
+              data-testid="tilawah-buffering-status"
+              className="flex items-center justify-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl mx-auto"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--border)',
+                color: isSlowNetwork ? 'var(--warning)' : 'var(--text-secondary)',
+              }}
+            >
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
+              <span className="font-mono">{loadingElapsedSec}s</span>
+              {isSlowNetwork && (
+                <span data-testid="tilawah-slow-caption">{audioStrings.slowCaption}</span>
+              )}
+            </div>
+          )}
+
+          {audioError && !isLoading && (
+            <div
+              data-testid="tilawah-audio-error"
+              className="p-3 rounded-2xl flex items-center justify-between gap-2.5"
+              style={{
+                backgroundColor: 'var(--surface)',
+                border: '1px solid var(--danger)',
+              }}
+            >
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <AlertCircle className="w-4 h-4 shrink-0 text-[var(--danger)]" />
+                <p className="text-xs font-semibold text-[var(--text-primary)] leading-snug">
+                  {audioError}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={retryPlayback}
+                data-testid="tilawah-retry-btn"
+                className="h-8 px-3 rounded-xl text-xs font-bold shrink-0 gap-1"
+                style={{ backgroundColor: 'var(--accent)', color: 'var(--on-accent)' }}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>{audioStrings.retryLabel}</span>
+              </Button>
+            </div>
+          )}
 
           {/* Playback Speed Pills */}
           <div className="space-y-1.5 text-center">

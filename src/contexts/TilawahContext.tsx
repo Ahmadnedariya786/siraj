@@ -21,15 +21,24 @@ import {
   DEFAULT_TILAWAH_RECITER,
   getReciterById,
   getPrimaryAyahAudioUrl,
-  getSecondaryAyahAudioUrl,
+  getTilawahMirrorUrls,
 } from '@/lib/tilawah-data';
 import { quranService, SurahInfo } from '@/lib/quran-service';
 import { useToast } from '@/hooks/use-toast';
 import {
   cacheAyahAudio,
   cacheSurahAudio,
+  getOfflineAudioToastText,
+  logHandledOfflineAudio,
   resolveAudioPlaybackUrl,
 } from '@/lib/offline-audio';
+import {
+  emitAudioTilawahDiag,
+  getAudioReliabilityStrings,
+  isBenignAudioAbort,
+  loadAndPlayWithReliability,
+  resetAudioElement,
+} from '@/lib/audio-loader';
 import { getMadhab } from '@/lib/storage';
 import {
   getSajdahForAyah,
@@ -71,6 +80,9 @@ export interface TilawahContextValue {
   // Playback state
   isPlaying: boolean;
   isLoading: boolean;
+  loadingElapsedSec: number;
+  isSlowNetwork: boolean;
+  audioError: string | null;
   currentSurah: number;
   currentAyah: number;
   surahInfo: SurahInfo | null;
@@ -109,6 +121,7 @@ export interface TilawahContextValue {
   // Actions
   setAutoContinueNextSurah: (val: boolean) => void;
   playAyah: (surah: number, ayah: number, reciterParam?: string | TilawahReciter) => Promise<void>;
+  retryPlayback: () => void;
   togglePlay: () => void;
   pause: () => void;
   resume: () => void;
@@ -175,6 +188,9 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [loadingElapsedSec, setLoadingElapsedSec] = useState<number>(0);
+  const [isSlowNetwork, setIsSlowNetwork] = useState<boolean>(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [playbackTimeMs, setPlaybackTimeMs] = useState<number>(0);
@@ -267,6 +283,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const pauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isTransitioningRef = useRef<boolean>(false);
   const activeRequestIdRef = useRef<number>(0);
+  const isManagedLoadActiveRef = useRef<boolean>(false);
 
   // Surah info
   const surahInfo = useMemo(() => {
@@ -371,8 +388,10 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const nextUrl = getPrimaryAyahAudioUrl(reciterId, nextSurah, nextAyah);
       try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (!preloadAudioRef.current) {
           preloadAudioRef.current = new Audio();
+          preloadAudioRef.current.dataset.managedAudio = 'true';
         }
         preloadAudioRef.current.src = nextUrl;
         preloadAudioRef.current.preload = 'auto';
@@ -387,6 +406,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'auto';
+    audio.dataset.managedAudio = 'true';
     audioRef.current = audio;
 
     const onTimeUpdate = () => {
@@ -398,26 +418,45 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     };
 
     const onPlay = () => {
+      if (isManagedLoadActiveRef.current) return;
       setIsPlaying(true);
       setIsLoading(false);
+      setIsSlowNetwork(false);
+      setLoadingElapsedSec(0);
+      setAudioError(null);
+      setIsBarVisible(true);
+    };
+
+    const onPlaying = () => {
+      setIsPlaying(true);
+      setIsLoading(false);
+      setIsSlowNetwork(false);
+      setLoadingElapsedSec(0);
+      setAudioError(null);
       setIsBarVisible(true);
     };
 
     const onPause = () => {
+      if (isManagedLoadActiveRef.current) return;
       setIsPlaying(false);
     };
 
     const onWaiting = () => {
-      setIsLoading(true);
+      if (!isManagedLoadActiveRef.current) {
+        setIsLoading(true);
+      }
     };
 
     const onCanPlay = () => {
-      setIsLoading(false);
+      if (!isManagedLoadActiveRef.current) {
+        setIsLoading(false);
+      }
     };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('durationchange', onDurationChange);
     audio.addEventListener('play', onPlay);
+    audio.addEventListener('playing', onPlaying);
     audio.addEventListener('pause', onPause);
     audio.addEventListener('waiting', onWaiting);
     audio.addEventListener('canplay', onCanPlay);
@@ -426,11 +465,11 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('durationchange', onDurationChange);
       audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('pause', onPause);
       audio.removeEventListener('waiting', onWaiting);
       audio.removeEventListener('canplay', onCanPlay);
-      audio.pause();
-      audio.src = '';
+      resetAudioElement(audio);
     };
   }, []);
 
@@ -502,7 +541,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSurah, currentAyah, surahInfo, reciter]);
 
-  // Execute playback of a given ayah
+  // Execute playback of a given ayah with 8s timeout, 1x retry, mirror failover, and stale-load guard
   const playAyahInternal = useCallback(
     async (surah: number, ayah: number, reciterParam?: string | TilawahReciter) => {
       let reciterObj = reciter;
@@ -520,80 +559,102 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const currentReqId = ++activeRequestIdRef.current;
+      // Immediately stop and clear any prior audio load so a slow old load can never start over new selection
+      isManagedLoadActiveRef.current = true;
+      resetAudioElement(audio);
 
+      setAudioError(null);
+      setLoadingElapsedSec(0);
+      setIsSlowNetwork(false);
       setIsLoading(true);
+      setIsPlaying(false);
       setCurrentSurah(surah);
       setCurrentAyah(ayah);
       setIsBarVisible(true);
 
-      const primaryUrl = getPrimaryAyahAudioUrl(reciterObj.id, surah, ayah);
-      const secondaryUrl = getSecondaryAyahAudioUrl(reciterObj.everyAyahDir, surah, ayah);
+      const mirrorUrls = getTilawahMirrorUrls(reciterObj.id, surah, ayah);
+      const primaryUrl = mirrorUrls[0] || getPrimaryAyahAudioUrl(reciterObj.id, surah, ayah);
 
-      let targetAudioSrc = primaryUrl;
+      let resolvedUrl = primaryUrl;
       try {
-        targetAudioSrc = await resolveAudioPlaybackUrl(primaryUrl);
+        resolvedUrl = await resolveAudioPlaybackUrl(primaryUrl);
       } catch {
-        targetAudioSrc = primaryUrl;
+        resolvedUrl = primaryUrl;
       }
 
-      audio.playbackRate = playbackSpeed;
-      audio.src = targetAudioSrc;
+      if (currentReqId !== activeRequestIdRef.current) return;
 
-      // Setup secondary CDN fallback on primary error
-      const handleError = () => {
-        if (currentReqId !== activeRequestIdRef.current) return;
-        if (audio.src === primaryUrl) {
-          audio.src = secondaryUrl;
-          audio.play().catch((err: unknown) => {
-            if (currentReqId !== activeRequestIdRef.current) return;
-            const e = err as { name?: string; code?: number };
-            if (e?.name === 'AbortError' || e?.code === 20) return;
-            // Both CDNs failed or device is offline
-            setIsPlaying(false);
-            setIsLoading(false);
-            if (typeof navigator !== 'undefined' && !navigator.onLine) {
-              toast({
-                title: 'Recitation Offline',
-                description: 'Could not connect to Tilawah audio server. Check internet connection.',
-                variant: 'destructive',
-              });
-            }
-          });
-        } else {
-          setIsPlaying(false);
-          setIsLoading(false);
-          if (typeof navigator !== 'undefined' && !navigator.onLine) {
-            toast({
-              title: 'Recitation Offline',
-              description: 'Could not connect to Tilawah audio server. Check internet connection.',
-              variant: 'destructive',
-            });
+      const isCachedBlob = resolvedUrl.startsWith('blob:');
+      if (!isCachedBlob && typeof navigator !== 'undefined' && navigator.onLine === false) {
+        isManagedLoadActiveRef.current = false;
+        setIsLoading(false);
+        setIsPlaying(false);
+        logHandledOfflineAudio(surah, reciterObj.id);
+        toast({ title: getOfflineAudioToastText() });
+        return;
+      }
+
+      const urlsToTry = isCachedBlob ? [resolvedUrl] : mirrorUrls;
+      const result = await loadAndPlayWithReliability({
+        audio,
+        urls: urlsToTry,
+        token: currentReqId,
+        isTokenCurrent: () => currentReqId === activeRequestIdRef.current,
+        playbackSpeed,
+        onElapsedSec: (sec) => {
+          if (currentReqId === activeRequestIdRef.current) {
+            setLoadingElapsedSec(sec);
           }
-        }
-      };
+        },
+        onSlowNotice: (slow) => {
+          if (currentReqId === activeRequestIdRef.current) {
+            setIsSlowNetwork(slow);
+          }
+        },
+      });
 
-      audio.onerror = handleError;
+      if (currentReqId !== activeRequestIdRef.current) return;
+      isManagedLoadActiveRef.current = false;
 
-      try {
-        await audio.play();
-        if (currentReqId !== activeRequestIdRef.current) return;
+      if (result.status === 'ok') {
         setIsPlaying(true);
         setIsLoading(false);
-        // Preload next ayah for seamless transition
+        setIsSlowNetwork(false);
+        setLoadingElapsedSec(0);
+        setAudioError(null);
         preloadNextAyah(surah, ayah, reciterObj.id);
-      } catch (err: unknown) {
-        if (currentReqId !== activeRequestIdRef.current) return;
-        const e = err as { name?: string; code?: number };
-        if (e?.name === 'AbortError' || e?.code === 20) {
-          // Play was intentionally aborted due to fast switching/pause
-          return;
-        }
-        // Autoplay policy or offline
+        return;
+      }
+
+      if (result.status === 'offline') {
+        setIsPlaying(false);
         setIsLoading(false);
+        setIsSlowNetwork(false);
+        setLoadingElapsedSec(0);
+        logHandledOfflineAudio(surah, reciterObj.id);
+        toast({ title: getOfflineAudioToastText() });
+        return;
+      }
+
+      if (result.status === 'failed') {
+        const strings = getAudioReliabilityStrings();
+        setIsPlaying(false);
+        setIsLoading(false);
+        setIsSlowNetwork(false);
+        setLoadingElapsedSec(0);
+        setAudioError(strings.errorToast);
+        toast({
+          title: strings.errorToast,
+          variant: 'destructive',
+        });
       }
     },
     [reciter, playbackSpeed, toast, preloadNextAyah]
   );
+
+  const retryPlayback = useCallback(() => {
+    playAyahInternal(currentSurah, currentAyah, reciter);
+  }, [playAyahInternal, currentSurah, currentAyah, reciter]);
 
   // Transition handler when an ayah completes
   const handleAyahCompletion = useCallback(() => {
@@ -864,25 +925,74 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     if (!audio) return;
 
     if (isPlaying) {
+      activeRequestIdRef.current++;
+      isManagedLoadActiveRef.current = false;
+      setIsLoading(false);
+      setIsSlowNetwork(false);
+      setLoadingElapsedSec(0);
       audio.pause();
     } else {
-      if (!audio.src || audio.src === '') {
+      if (isLoading) return;
+      if (audioError || !audio.src || audio.src === '') {
         playAyahInternal(currentSurah, currentAyah);
       } else {
-        audio.play().catch(() => {
-          playAyahInternal(currentSurah, currentAyah);
+        const reqId = activeRequestIdRef.current;
+        audio.play().catch((err: unknown) => {
+          if (reqId !== activeRequestIdRef.current || isBenignAudioAbort(err)) return;
+          const e = err as { name?: string };
+          const code = e?.name || 'PLAY_REJECTED';
+          if (typeof navigator !== 'undefined' && navigator.onLine === false && !audio.src.startsWith('blob:')) {
+            logHandledOfflineAudio(currentSurah, reciter.id);
+            toast({ title: getOfflineAudioToastText() });
+            setIsPlaying(false);
+            return;
+          }
+          emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+          const strings = getAudioReliabilityStrings();
+          setIsPlaying(false);
+          setIsLoading(false);
+          setAudioError(strings.errorToast);
+          toast({ title: strings.errorToast, variant: 'destructive' });
         });
       }
     }
-  }, [isPlaying, currentSurah, currentAyah, playAyahInternal]);
+  }, [isPlaying, isLoading, audioError, currentSurah, currentAyah, reciter.id, playAyahInternal, toast]);
 
   const pause = useCallback(() => {
+    activeRequestIdRef.current++;
+    isManagedLoadActiveRef.current = false;
+    setIsLoading(false);
+    setIsSlowNetwork(false);
+    setLoadingElapsedSec(0);
     audioRef.current?.pause();
   }, []);
 
   const resume = useCallback(() => {
-    audioRef.current?.play().catch(() => {});
-  }, []);
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audioError || !audio.src || audio.src === '') {
+      playAyahInternal(currentSurah, currentAyah);
+      return;
+    }
+    const reqId = activeRequestIdRef.current;
+    audio.play().catch((err: unknown) => {
+      if (reqId !== activeRequestIdRef.current || isBenignAudioAbort(err)) return;
+      const e = err as { name?: string };
+      const code = e?.name || 'PLAY_REJECTED';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false && !audio.src.startsWith('blob:')) {
+        logHandledOfflineAudio(currentSurah, reciter.id);
+        toast({ title: getOfflineAudioToastText() });
+        setIsPlaying(false);
+        return;
+      }
+      emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+      const strings = getAudioReliabilityStrings();
+      setIsPlaying(false);
+      setIsLoading(false);
+      setAudioError(strings.errorToast);
+      toast({ title: strings.errorToast, variant: 'destructive' });
+    });
+  }, [audioError, currentSurah, currentAyah, reciter.id, playAyahInternal, toast]);
 
   const setSpeed = useCallback((speed: PlaybackSpeed) => {
     setPlaybackSpeedState(speed);
@@ -894,12 +1004,17 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const setReciter = useCallback(
     (reciterId: string) => {
       const target = getReciterById(reciterId);
+      // Invalidate any pending load and clear old src immediately so stale load never starts over new reciter
+      activeRequestIdRef.current++;
+      isManagedLoadActiveRef.current = false;
+      resetAudioElement(audioRef.current);
+      setAudioError(null);
       setReciterState(target);
-      if (isPlaying) {
+      if (isPlaying || isLoading || audioError !== null) {
         playAyahInternal(currentSurah, currentAyah, target);
       }
     },
-    [isPlaying, currentSurah, currentAyah, playAyahInternal]
+    [isPlaying, isLoading, audioError, currentSurah, currentAyah, playAyahInternal]
   );
 
   // Sleep Timer countdown ticker
@@ -1092,7 +1207,13 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const openPlayer = useCallback(() => setIsPlayerOpen(true), []);
   const closePlayer = useCallback(() => setIsPlayerOpen(false), []);
   const dismissBar = useCallback(() => {
-    audioRef.current?.pause();
+    activeRequestIdRef.current++;
+    isManagedLoadActiveRef.current = false;
+    setIsLoading(false);
+    setIsSlowNetwork(false);
+    setLoadingElapsedSec(0);
+    setAudioError(null);
+    resetAudioElement(audioRef.current);
     setIsPlaying(false);
     setIsBarVisible(false);
   }, []);
@@ -1101,6 +1222,9 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     () => ({
       isPlaying,
       isLoading,
+      loadingElapsedSec,
+      isSlowNetwork,
+      audioError,
       currentSurah,
       currentAyah,
       surahInfo,
@@ -1121,6 +1245,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       isBarVisible,
       isPlayerOpen,
       playAyah: playAyahInternal,
+      retryPlayback,
       togglePlay,
       pause,
       resume,
@@ -1149,6 +1274,9 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [
       isPlaying,
       isLoading,
+      loadingElapsedSec,
+      isSlowNetwork,
+      audioError,
       currentSurah,
       currentAyah,
       surahInfo,
@@ -1169,6 +1297,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       isBarVisible,
       isPlayerOpen,
       playAyahInternal,
+      retryPlayback,
       togglePlay,
       pause,
       resume,

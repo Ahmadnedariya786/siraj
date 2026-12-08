@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Pause, Play, Repeat, RotateCcw, X } from 'lucide-react';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { NAMES_OF_ALLAH } from '@/components/NamesOfAllahData';
 import {
   NAMES_AUDIO_CUES,
@@ -79,7 +79,7 @@ export const NamesRadialPlayer: React.FC<NamesRadialPlayerProps> = ({
   const { isPlaying: isNasheedPlaying, pause: pauseNasheed } = useGlobalNasheed();
   const tilawah = useTilawah();
 
-  useBodyScrollLock(isOpen);
+  useModalScrollLock(isOpen);
 
   const isCinema = visualTheme === 'cinema';
   const isUrdu = mode === 'ur';

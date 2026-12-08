@@ -32,7 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ContentLanguageBar } from "@/components/ContentLanguageBar";
-import { useBodyScrollLock } from "@/hooks/useBodyScrollLock";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { useContentLanguage } from "@/lib/content-translator";
 import { getZakatUIStrings } from "@/lib/zakat-i18n";
 import {
@@ -150,8 +150,12 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
   const [overrideGoldGram, setOverrideGoldGram] = useState<string>('');
   const [overrideSilverGram, setOverrideSilverGram] = useState<string>('');
 
+  const currencyScrollRef = React.useRef<HTMLDivElement>(null);
+  const purityScrollRef = React.useRef<HTMLDivElement>(null);
   // Lock body scroll when either modal or sheet is open
-  useBodyScrollLock(showShariahRulesModal || showOverrideModal || showCurrencySheet || showPuritySheet);
+  useModalScrollLock(showShariahRulesModal || showOverrideModal || showCurrencySheet || showPuritySheet);
+  useModalScrollLock(showCurrencySheet, currencyScrollRef);
+  useModalScrollLock(showPuritySheet, purityScrollRef);
 
   // Wealth Inputs
   // 1. Cash & Bank
@@ -2483,7 +2487,12 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
             </div>
 
             {/* List */}
-            <div className="p-2.5 overflow-y-auto space-y-1 max-h-[55vh]">
+            <div
+              ref={currencyScrollRef}
+              data-testid="zakat-currency-scroll"
+              className="p-2.5 overflow-y-auto space-y-1 max-h-[55vh] sheet-scroll-contain"
+              style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+            >
               {filteredCurrencies.length === 0 ? (
                 <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
                   No currencies match "{currencySearch}"
@@ -2575,7 +2584,11 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
             </div>
 
             {/* List */}
-            <div className="p-3 overflow-y-auto space-y-1.5 max-h-[55vh]">
+            <div
+              ref={purityScrollRef}
+              className="p-3 overflow-y-auto space-y-1.5 max-h-[55vh] sheet-scroll-contain"
+              style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+            >
               {Object.entries(GOLD_KARAT_MULTIPLIERS).map(([karatStr, info]) => {
                 const karatNum = Number(karatStr);
                 const isSelected = goldKarat === karatNum;

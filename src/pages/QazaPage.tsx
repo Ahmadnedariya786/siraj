@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Plus, Minus, Target, Calendar, RotateCcw, Check, Clock, Trash2, Calculator, ChevronDown, ChevronUp, Info, Coins, Share2, Sparkles, BookOpen, AlertCircle, X, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,8 @@ export default function QazaPage() {
   } | null>(null);
   const [showCurrencySheet, setShowCurrencySheet] = useState(false);
   const [currencySearch, setCurrencySearch] = useState('');
+  const currencyScrollRef = useRef<HTMLDivElement>(null);
+  useModalScrollLock(Boolean(bulkConfirmModal?.isOpen) || showCurrencySheet, currencyScrollRef);
 
   const filteredCurrencies = useMemo(() => {
     if (!currencySearch.trim()) return SUPPORTED_CURRENCIES;
@@ -1614,7 +1617,12 @@ export default function QazaPage() {
                 </div>
 
                 {/* List */}
-                <div className="p-2.5 overflow-y-auto space-y-1 max-h-[55vh]">
+                <div
+                  ref={currencyScrollRef}
+                  data-testid="qaza-currency-scroll"
+                  className="p-2.5 overflow-y-auto space-y-1 max-h-[55vh] sheet-scroll-contain"
+                  style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
+                >
                   {filteredCurrencies.length === 0 ? (
                     <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
                       No currencies match "{currencySearch}"

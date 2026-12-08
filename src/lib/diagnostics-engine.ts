@@ -1645,27 +1645,73 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     });
   }
 
-  // 6. DOM Overflow & Clipping Detector
+  // 6. DOM Overflow, Clipping & Modal Scroll-Lock Detector
   try {
     const overflow = scanDomOverflow();
     const winWidth = typeof window !== 'undefined' ? window.innerWidth : 360;
     const docScrollWidth = typeof document !== 'undefined' ? document.documentElement.scrollWidth : winWidth;
 
-    if (overflow.count === 0) {
+    const modalLockCheck = (() => {
+      if (typeof document === 'undefined' || typeof window === 'undefined') {
+        return { openCount: 0, missingAttrs: [] as string[] };
+      }
+      const candidates = Array.from(
+        document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
+      ).filter((el) => {
+        if (el.getAttribute('data-state') === 'closed' || el.getAttribute('aria-hidden') === 'true') {
+          return false;
+        }
+        const cs = window.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') === 0) {
+          return false;
+        }
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0;
+      });
+
+      if (candidates.length === 0) {
+        return { openCount: 0, missingAttrs: [] as string[] };
+      }
+
+      const missingAttrs: string[] = [];
+      const html = document.documentElement;
+      const body = document.body;
+      if (html.getAttribute('data-modal-scroll-lock') !== 'true') missingAttrs.push('html[data-modal-scroll-lock]');
+      if (body.getAttribute('data-modal-scroll-lock') !== 'true') missingAttrs.push('body[data-modal-scroll-lock]');
+      if (!body.classList.contains('modal-scroll-locked')) missingAttrs.push('body.modal-scroll-locked');
+      if (html.style.overflow !== 'hidden') missingAttrs.push('html.style.overflow=hidden');
+      if (body.style.overflow !== 'hidden') missingAttrs.push('body.style.overflow=hidden');
+      if (html.style.overscrollBehavior !== 'none') missingAttrs.push('html.overscrollBehavior=none');
+      if (body.style.overscrollBehavior !== 'none') missingAttrs.push('body.overscrollBehavior=none');
+
+      return { openCount: candidates.length, missingAttrs };
+    })();
+
+    const lockDetails =
+      modalLockCheck.openCount > 0
+        ? modalLockCheck.missingAttrs.length === 0
+          ? `Modal Scroll-Lock: LOCKED (${modalLockCheck.openCount} open overlay, lock attributes verified)`
+          : `Modal Scroll-Lock: MISSING [${modalLockCheck.missingAttrs.join(', ')}] while ${modalLockCheck.openCount} overlay(s) open`
+        : 'Modal Scroll-Lock: IDLE (0 open overlays)';
+
+    if (overflow.count === 0 && modalLockCheck.missingAttrs.length === 0) {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
         status: 'PASS',
-        summary: '0 overflowing or clipped elements detected on active screen',
-        details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\nScanned interactive elements and bounding rects in #root. Zero horizontal overflows or screen-shifting detected.`,
+        summary: `0 overflowing elements • ${lockDetails}`,
+        details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\n${lockDetails}\nScanned interactive elements and bounding rects in #root. Zero horizontal overflows or screen-shifting detected.`,
       });
     } else {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
-        status: overflow.hasScreenShift ? 'FAIL' : 'WARN',
-        summary: `${overflow.count} element(s) exceeding card or viewport boundaries`,
-        details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\nOffending element(s):\n${overflow.items.map((it, i) => `${i + 1}. ${it}`).join('\n')}`,
+        status: overflow.hasScreenShift || modalLockCheck.missingAttrs.length > 0 ? 'FAIL' : 'WARN',
+        summary:
+          modalLockCheck.missingAttrs.length > 0
+            ? `Modal scroll-lock missing while overlay open (${modalLockCheck.missingAttrs.join(', ')})`
+            : `${overflow.count} element(s) exceeding card or viewport boundaries`,
+        details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\n${lockDetails}\nOffending element(s):\n${overflow.items.map((it, i) => `${i + 1}. ${it}`).join('\n')}`,
       });
     }
   } catch (err) {

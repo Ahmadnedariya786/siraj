@@ -60,7 +60,7 @@ import { useTilawah } from '@/contexts/TilawahContext';
 import { quranFeaturesService } from '@/lib/quran-features';
 import { AyahStudySheet } from '@/components/Quran/AyahStudySheet';
 import { updateAutoMovingBookmarks } from '@/lib/quran-bookmarks';
-import { useBodyScrollLock } from '@/hooks/useBodyScrollLock';
+import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
   getWordTimingsForVerse,
   getActiveWordPosition,
@@ -313,7 +313,7 @@ export default function QuranReader() {
     };
   }, [readerViewMode, mushafPageNumber, language]);
   const [tempPageInput, setTempPageInput] = useState(mushafPageNumber);
-  useBodyScrollLock(showPageSlider);
+  useModalScrollLock(showPageSlider);
 
   // 4 Reading Surface Modes: jewel (default on dark), parchment, night, classic
   const [surfaceMode, setSurfaceMode] = useState<InteractiveMushafSurface>(() => {
