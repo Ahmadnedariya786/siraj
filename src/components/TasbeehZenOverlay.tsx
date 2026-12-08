@@ -21,6 +21,8 @@ interface TasbeehZenOverlayProps {
   nextChainPreview?: string;
   dhikrArabic: string;
   dhikrTransliteration: string;
+  dhikrPhaseClassName?: string;
+  dhikrSwitchKey?: number;
   feedbackMode: ZenFeedbackMode;
   language: string;
   exitLabel: string;
@@ -69,6 +71,8 @@ export function TasbeehZenOverlay({
   nextChainPreview,
   dhikrArabic,
   dhikrTransliteration,
+  dhikrPhaseClassName = "",
+  dhikrSwitchKey = 0,
   feedbackMode,
   language,
   exitLabel,
@@ -284,20 +288,22 @@ export function TasbeehZenOverlay({
 
       {/* Center Tap Zone */}
       <div className="flex-1 min-h-0 flex flex-col items-center justify-center px-6 w-full max-w-md mx-auto relative z-10">
-        <p
-          dir="rtl"
-          className="text-2xl sm:text-3xl font-bold font-arabic mb-2 text-center leading-[1.6] break-words w-full"
-          style={{ color: "var(--accent, #D4AF37)" }}
-        >
-          {dhikrArabic}
-        </p>
+        <div key={dhikrSwitchKey} className={`w-full flex flex-col items-center ${dhikrPhaseClassName}`}>
+          <p
+            dir="rtl"
+            className="text-2xl sm:text-3xl font-bold font-arabic mb-2 text-center leading-[1.6] break-words w-full"
+            style={{ color: "var(--accent, #D4AF37)" }}
+          >
+            {dhikrArabic}
+          </p>
 
-        <p
-          className="text-sm opacity-75 mb-6 text-center max-w-[320px] break-words leading-snug"
-          style={{ color: "var(--text-primary, #FFFFFF)" }}
-        >
-          {dhikrTransliteration}
-        </p>
+          <p
+            className="text-sm opacity-75 mb-6 text-center max-w-[320px] break-words leading-snug"
+            style={{ color: "var(--text-primary, #FFFFFF)" }}
+          >
+            {dhikrTransliteration}
+          </p>
+        </div>
 
         {/* Clean Circular Progress Ring (w-52 h-52 = 208px) */}
         <div className="relative w-52 h-52 flex items-center justify-center shrink-0 pointer-events-none">

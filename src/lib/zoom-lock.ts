@@ -32,8 +32,16 @@ export function installGlobalZoomLock(): () => void {
   }
   zoomLockInstalled = true;
 
+  const handleTouchStart = (e: TouchEvent) => {
+    if (e.touches && e.touches.length >= 2 && !isAllowedZoomTarget(e.target)) {
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    }
+  };
+
   const handleTouchMove = (e: TouchEvent) => {
-    if (e.touches && e.touches.length > 1 && !isAllowedZoomTarget(e.target)) {
+    if (e.touches && e.touches.length >= 2 && !isAllowedZoomTarget(e.target)) {
       if (e.cancelable) {
         e.preventDefault();
       }
@@ -64,6 +72,11 @@ export function installGlobalZoomLock(): () => void {
     }
   };
 
+  // Disable compositor-thread pinch-zoom on root while keeping single-finger pan-x/pan-y & Aa controls intact
+  const prevTouchAction = document.documentElement.style.touchAction;
+  document.documentElement.style.touchAction = 'pan-x pan-y';
+
+  document.addEventListener('touchstart', handleTouchStart, { passive: false, capture: true });
   document.addEventListener('touchmove', handleTouchMove, { passive: false, capture: true });
   document.addEventListener('dblclick', handleDblClick, { passive: false, capture: true });
   document.addEventListener('gesturestart', handleGesture, { passive: false, capture: true });
@@ -73,6 +86,8 @@ export function installGlobalZoomLock(): () => void {
 
   return () => {
     zoomLockInstalled = false;
+    document.documentElement.style.touchAction = prevTouchAction;
+    document.removeEventListener('touchstart', handleTouchStart, true);
     document.removeEventListener('touchmove', handleTouchMove, true);
     document.removeEventListener('dblclick', handleDblClick, true);
     document.removeEventListener('gesturestart', handleGesture, true);

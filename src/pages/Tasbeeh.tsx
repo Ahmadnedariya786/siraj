@@ -14,6 +14,7 @@ import { useLanguage } from "@/contexts/LanguageContext-new";
 import { useSettings } from "@/contexts/SettingsContext";
 import { TASBEEH_I18N } from "@/lib/home-prayer-i18n";
 import { TasbeehZenOverlay } from "@/components/TasbeehZenOverlay";
+import { useFadeThroughSwitch } from "@/hooks/useFadeThroughSwitch";
 import { TasbeehDhikrSheet, type CustomDhikrConfig } from "@/components/TasbeehDhikrSheet";
 
 export interface ChainStep {
@@ -128,6 +129,12 @@ const Tasbeeh = () => {
   const [isAutoCounting, setIsAutoCounting] = useState(false);
   const [autoPace, setAutoPace] = useState(2.0); // seconds: 1.5, 2.0, 2.5
   const [zenMode, setZenMode] = useState(false);
+  const {
+    phaseClassName: dhikrPhaseClassName,
+    switchKey: dhikrSwitchKey,
+    isScrimVisible: isDhikrScrimVisible,
+    triggerSwitch: triggerDhikrSwitch,
+  } = useFadeThroughSwitch();
   const [isChainMode, setIsChainMode] = useState(false);
   const [chainStepIndex, setChainStepIndex] = useState(0);
 
@@ -251,8 +258,10 @@ const Tasbeeh = () => {
           playAudioClick();
         }
         setTimeout(() => {
-          setChainStepIndex(prevStep => (prevStep + 1) % SUNNAH_CHAIN_STEPS.length);
-          setCount(0);
+          triggerDhikrSwitch(() => {
+            setChainStepIndex(prevStep => (prevStep + 1) % SUNNAH_CHAIN_STEPS.length);
+            setCount(0);
+          });
         }, 180);
         return newCount;
       }
@@ -327,11 +336,13 @@ const Tasbeeh = () => {
   const handleDhikrChange = (value: string) => {
     if (isLocked) return;
     setIsAutoCounting(false);
-    setSelectedDhikr(value);
-    if (value === "custom" && customDhikr) {
-      setTargetGoal(customDhikr.target);
-    }
-    setCount(0);
+    triggerDhikrSwitch(() => {
+      setSelectedDhikr(value);
+      if (value === "custom" && customDhikr) {
+        setTargetGoal(customDhikr.target);
+      }
+      setCount(0);
+    });
     triggerHapticFeedback('select');
   };
 
@@ -343,9 +354,11 @@ const Tasbeeh = () => {
       // Storage fallback
     }
     setIsAutoCounting(false);
-    setSelectedDhikr("custom");
-    setTargetGoal(config.target);
-    setCount(0);
+    triggerDhikrSwitch(() => {
+      setSelectedDhikr("custom");
+      setTargetGoal(config.target);
+      setCount(0);
+    });
     triggerHapticFeedback('select');
   };
 
@@ -354,7 +367,9 @@ const Tasbeeh = () => {
     setIsAutoCounting(false);
     const idx = DHIKR_OPTIONS.findIndex(d => d.value === selectedDhikr);
     const prevIdx = (idx - 1 + DHIKR_OPTIONS.length) % DHIKR_OPTIONS.length;
-    setSelectedDhikr(DHIKR_OPTIONS[prevIdx].value);
+    triggerDhikrSwitch(() => {
+      setSelectedDhikr(DHIKR_OPTIONS[prevIdx].value);
+    });
     triggerHapticFeedback('select');
   };
 
@@ -363,21 +378,27 @@ const Tasbeeh = () => {
     setIsAutoCounting(false);
     const idx = DHIKR_OPTIONS.findIndex(d => d.value === selectedDhikr);
     const nextIdx = (idx + 1) % DHIKR_OPTIONS.length;
-    setSelectedDhikr(DHIKR_OPTIONS[nextIdx].value);
+    triggerDhikrSwitch(() => {
+      setSelectedDhikr(DHIKR_OPTIONS[nextIdx].value);
+    });
     triggerHapticFeedback('select');
   };
 
   const handlePrevChain = () => {
     if (isLocked) return;
-    setChainStepIndex(prev => (prev - 1 + SUNNAH_CHAIN_STEPS.length) % SUNNAH_CHAIN_STEPS.length);
-    setCount(0);
+    triggerDhikrSwitch(() => {
+      setChainStepIndex(prev => (prev - 1 + SUNNAH_CHAIN_STEPS.length) % SUNNAH_CHAIN_STEPS.length);
+      setCount(0);
+    });
     triggerHapticFeedback('select');
   };
 
   const handleNextChain = () => {
     if (isLocked) return;
-    setChainStepIndex(prev => (prev + 1) % SUNNAH_CHAIN_STEPS.length);
-    setCount(0);
+    triggerDhikrSwitch(() => {
+      setChainStepIndex(prev => (prev + 1) % SUNNAH_CHAIN_STEPS.length);
+      setCount(0);
+    });
     triggerHapticFeedback('select');
   };
 
@@ -561,8 +582,10 @@ const Tasbeeh = () => {
               onClick={() => {
                 if (isLocked) return;
                 setIsAutoCounting(false);
-                setIsChainMode(prev => !prev);
-                setCount(0);
+                triggerDhikrSwitch(() => {
+                  setIsChainMode(prev => !prev);
+                  setCount(0);
+                });
                 triggerHapticFeedback('select');
               }}
               className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-all active:scale-95 border shadow-sm"
@@ -726,52 +749,69 @@ const Tasbeeh = () => {
               </div>
             )}
 
-            {/* Main Arabic Calligraphy (Rendered ONCE) */}
+            {/* Transient-only dhikr scrim: mounted strictly during 80ms out-phase */}
+            {isDhikrScrimVisible && (
+              <div
+                aria-hidden="true"
+                data-transition-scrim="tasbeeh"
+                className="absolute inset-0 pointer-events-none z-20 rounded-3xl"
+                style={{ background: 'var(--surface)' }}
+              />
+            )}
+
+            {/* Ghost-free fade-through-scrim dhikr content (single instance per frame) */}
             <div
-              className="relative z-10 quran-arabic select-none w-full px-2"
-              dir="rtl"
-              style={{
-                fontSize: 'clamp(1.18rem, 4.5vw, 1.45rem)',
-                fontWeight: 700,
-                color: 'var(--accent-text)',
-                textShadow: '0 0 16px var(--accent-glow)',
-                lineHeight: 1.45,
-                whiteSpace: 'normal',
-                textAlign: 'center',
-                marginTop: '2px',
-              }}
+              key={dhikrSwitchKey}
+              data-testid="tasbeeh-dhikr-content"
+              className={`relative z-10 w-full flex flex-col items-center gap-1 ${dhikrPhaseClassName}`}
             >
-              {currentDhikr.label}
+              {/* Main Arabic Calligraphy (Rendered ONCE) */}
+              <div
+                className="relative z-10 quran-arabic select-none w-full px-2"
+                dir="rtl"
+                style={{
+                  fontSize: 'clamp(1.18rem, 4.5vw, 1.45rem)',
+                  fontWeight: 700,
+                  color: 'var(--accent-text)',
+                  textShadow: '0 0 16px var(--accent-glow)',
+                  lineHeight: 1.45,
+                  whiteSpace: 'normal',
+                  textAlign: 'center',
+                  marginTop: '2px',
+                }}
+              >
+                {currentDhikr.label}
+              </div>
+
+              {/* Uppercase Transliteration (Rendered ONCE) */}
+              <p
+                className="relative z-10 uppercase select-none w-full px-2"
+                style={{
+                  fontSize: '0.72rem',
+                  lineHeight: 1.35,
+                  whiteSpace: 'normal',
+                  fontWeight: 700,
+                  color: 'var(--text-primary)',
+                  letterSpacing: '0.05em',
+                  textAlign: 'center',
+                }}
+              >
+                {currentDhikr.transliteration}
+              </p>
+
+              {/* English Meaning (Rendered ONCE) */}
+              <p
+                className="relative z-10 italic select-none"
+                style={{
+                  fontSize: '0.72rem',
+                  color: 'var(--text-secondary)',
+                  textAlign: 'center',
+                  lineHeight: 1.25,
+                }}
+              >
+                "{currentDhikr.translation}"
+              </p>
             </div>
-
-            {/* Uppercase Transliteration (Rendered ONCE) */}
-            <p
-              className="relative z-10 uppercase select-none w-full px-2"
-              style={{
-                fontSize: '0.72rem',
-                lineHeight: 1.35,
-                whiteSpace: 'normal',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                letterSpacing: '0.05em',
-                textAlign: 'center',
-              }}
-            >
-              {currentDhikr.transliteration}
-            </p>
-
-            {/* English Meaning (Rendered ONCE) */}
-            <p
-              className="relative z-10 italic select-none"
-              style={{
-                fontSize: '0.72rem',
-                color: 'var(--text-secondary)',
-                textAlign: 'center',
-                lineHeight: 1.25,
-              }}
-            >
-              "{currentDhikr.translation}"
-            </p>
 
             {/* Goal Pill & Progress Bar */}
             <div className="relative z-10 pt-1.5 w-full flex flex-col items-center gap-1.5">
@@ -1173,6 +1213,8 @@ const Tasbeeh = () => {
           nextChainPreview={NEXT_CHAIN_PREVIEWS[chainStepIndex]}
           dhikrArabic={currentDhikr.label}
           dhikrTransliteration={currentDhikr.transliteration}
+          dhikrPhaseClassName={dhikrPhaseClassName}
+          dhikrSwitchKey={dhikrSwitchKey}
           feedbackMode={feedbackMode}
           language={language}
           exitLabel={tasbeehPack.exitZen}
