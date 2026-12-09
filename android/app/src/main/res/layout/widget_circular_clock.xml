@@ -99,7 +99,7 @@
             android:layout_marginTop="1dp"
             android:layout_marginBottom="2dp" />
 
-        <!-- Next Prayer + Live Chronometer Countdown Pill -->
+        <!-- Next Prayer + Live Chronometer Countdown Pill (Horizontal 3x2 / Normal Mode) -->
         <LinearLayout
             android:id="@+id/widget_prayer_pill_row"
             android:layout_width="wrap_content"
@@ -116,23 +116,61 @@
                 android:id="@+id/widget_prayer_pill"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:gravity="center"
+                android:maxLines="2"
                 android:text="Asr 04:16"
                 android:textColor="#FFFFFF"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold"
-                android:singleLine="true"
-                android:ellipsize="end"
-                android:maxWidth="84dp"
                 android:includeFontPadding="false" />
 
             <Chronometer
                 android:id="@+id/widget_countdown_chrono"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:countDown="true"
                 android:textColor="@color/widget_accent_gold"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
+                android:textStyle="bold"
+                android:singleLine="true"
+                android:includeFontPadding="false" />
+        </LinearLayout>
+
+        <!-- Stacked 2-Line Makruh Status Pill (Compact 2x2: zero truncation, zero overlap) -->
+        <LinearLayout
+            android:id="@+id/widget_makruh_pill_col"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_chip_shape"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingStart="9dp"
+            android:paddingEnd="9dp"
+            android:paddingTop="2.5dp"
+            android:paddingBottom="2.5dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/widget_makruh_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:maxLines="1"
+                android:text="MAKRUH · SUNSET"
+                android:textColor="#FCA5A5"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:includeFontPadding="false" />
+
+            <Chronometer
+                android:id="@+id/widget_makruh_countdown_chrono"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1.5dp"
+                android:countDown="true"
+                android:textColor="#EF4444"
+                android:textSize="8.5sp"
                 android:textStyle="bold"
                 android:singleLine="true"
                 android:includeFontPadding="false" />
@@ -144,13 +182,12 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2.5dp"
+            android:gravity="center"
             android:text="Ends 05:52 PM"
             android:textColor="#CCFFFFFF"
             android:textSize="8.5sp"
             android:textStyle="bold"
-            android:singleLine="true"
-            android:ellipsize="end"
-            android:maxWidth="118dp"
+            android:maxLines="1"
             android:includeFontPadding="false" />
     </LinearLayout>
 

@@ -13,7 +13,7 @@ interface BatteryOptimizationDialogProps {
 export function BatteryOptimizationDialog({ onClose }: BatteryOptimizationDialogProps) {
   const [isIgnoring, setIsIgnoring] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
-  useModalScrollLock(!isIgnoring && isIgnoring !== null);
+  useModalScrollLock(!loading && isIgnoring === false, undefined, 'BatteryOptimizationDialog');
 
   useEffect(() => {
     checkBatteryOptimization();

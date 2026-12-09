@@ -150,6 +150,13 @@ export const WidgetSettings: React.FC = () => {
   const instanceIdParam = Number(searchParams.get('instanceId') || '0');
   const activeInstanceId = Number.isFinite(instanceIdParam) && instanceIdParam > 0 ? Math.trunc(instanceIdParam) : null;
   const paramWidgetType = searchParams.get('widgetType') as WidgetTypeKey | null;
+  const paramSize = searchParams.get('size');
+  const [circularSize, setCircularSize] = useState<'2x2' | '3x3'>(() =>
+    paramSize === '3x3' ? '3x3' : '2x2'
+  );
+  const [stripSize, setStripSize] = useState<'4x1' | '4x2'>(() =>
+    paramSize === '4x2' ? '4x2' : '4x1'
+  );
 
   const [materialYouDynamicHex, setMaterialYouDynamicHex] = useState<string | null>(null);
   const [previewNameOffset, setPreviewNameOffset] = useState<number>(0);
@@ -286,8 +293,9 @@ export const WidgetSettings: React.FC = () => {
   // SINGLE SOURCE OF TRUTH SCHEDULE SNAPSHOT
   // Authoritative prayer computation shared between preview & native widget
   // ─────────────────────────────────────────────────────────────
+  const scheduleDayKey = new Date(nowTick).toDateString();
   const fullSchedule = useMemo(() => {
-    const now = new Date();
+    const now = new Date(nowTick);
     const is24h = get24HourTime();
     const activeMadhab = getMadhab();
     const methodName = getCalculationMethod();
@@ -296,11 +304,12 @@ export const WidgetSettings: React.FC = () => {
       madhab: activeMadhab,
       is24h,
     });
-  }, [lat, lon]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lon, scheduleDayKey]);
 
   // Current upcoming prayer calculation
   const nextPrayerData = useMemo(() => {
-    const now = new Date();
+    const now = new Date(nowTick);
     const fard = fullSchedule.fardPrayers;
 
     // Check upcoming fard prayer
@@ -331,7 +340,7 @@ export const WidgetSettings: React.FC = () => {
       progressPercent: Math.min(100, Math.max(10, Math.round(((now.getTime() % 3600000) / 3600000) * 100))),
       fullSchedule,
     };
-  }, [fullSchedule, language]);
+  }, [fullSchedule, language, nowTick]);
 
   // 6-Prayer Slots for both Next Prayer Bottom Strip and Flagship 6-Prayer Strip Widget
   const prayerStripMeta = useMemo(() => {
@@ -375,7 +384,34 @@ export const WidgetSettings: React.FC = () => {
         : resolvedIdx - 1;
 
     const makruhState = evaluateMakruhState(fullSchedule, now, is24h ? '24h' : '12h');
-    const activeMakruhId = makruhState.isMakruh ? makruhState.currentWindow?.id : null;
+    const activeMakruhWindow = makruhState.isMakruhNow ? makruhState.activeWindow : null;
+    const activeMakruhId = activeMakruhWindow?.id ?? null;
+    const activeMakruhLabel =
+      activeMakruhId === 'tulu'
+        ? 'MAKRUH · SUNRISE'
+        : activeMakruhId === 'zawal'
+        ? 'MAKRUH · ZAWAAL'
+        : activeMakruhId === 'ghurub'
+        ? 'MAKRUH · SUNSET'
+        : null;
+
+    const activeMakruh =
+      activeMakruhWindow && activeMakruhLabel
+        ? (() => {
+            const startMs = activeMakruhWindow.start.getTime();
+            const endMs = activeMakruhWindow.end.getTime();
+            const total = Math.max(1, endMs - startMs);
+            const pct = Math.min(100, Math.max(8, Math.round(((nowMs - startMs) / total) * 100)));
+            return {
+              id: activeMakruhWindow.id,
+              label: activeMakruhLabel,
+              endMs,
+              endFormatted: activeMakruhWindow.endFormatted,
+              countdownText: formatChronometerText(Math.max(0, endMs - nowMs)),
+              progressPct: pct,
+            };
+          })()
+        : null;
 
     const slots = rawSlots.map((slot, idx) => {
       const isSunrise = slot.id === 'sunrise';
@@ -401,9 +437,10 @@ export const WidgetSettings: React.FC = () => {
 
     return {
       slots,
-      countdownText: formatChronometerText(targetMs - nowMs),
-      progressPct,
-      isAnyMakruh: Boolean(activeMakruhId),
+      countdownText: activeMakruh ? activeMakruh.countdownText : formatChronometerText(targetMs - nowMs),
+      progressPct: activeMakruh ? activeMakruh.progressPct : progressPct,
+      isAnyMakruh: Boolean(activeMakruh),
+      activeMakruh,
       gregorianShort: `${monthDay} ${weekdayShort}`,
     };
   }, [fullSchedule, language, nextPrayerData.rawName, nowTick]);
@@ -988,8 +1025,12 @@ export const WidgetSettings: React.FC = () => {
               className={animationEnabled ? 'widget-crossfade-enter' : undefined}
             >
             {/* ══════ PREVIEW 1: NEXT PRAYER FLAGSHIP CARD (4x2) ══════ */}
-            {previewTab === 'next_prayer' && (
-              <div className="space-y-2.5">
+            {previewTab === 'next_prayer' && (() => {
+              const makruh = prayerStripMeta.activeMakruh;
+              const heroAccent = makruh ? '#EF4444' : activePreset.accentHex;
+              const heroEnds = makruh ? makruh.endFormatted : nextPrayerData.qazaEnd;
+              return (
+              <div data-testid="widget-card-4x2" className="space-y-2.5">
                 {/* Top row: سِراج + City Pill | Hijri + Gregorian */}
                 <div className="flex items-center justify-between gap-2" style={scrimRowStyle}>
                   <div className="flex items-center gap-1.5 min-w-0">
@@ -1002,7 +1043,7 @@ export const WidgetSettings: React.FC = () => {
                     </span>
                     <span
                       className="font-arabic font-bold text-sm leading-none shrink-0"
-                      style={{ color: activePreset.accentHex }}
+                      style={{ color: heroAccent }}
                     >
                       سِراج
                     </span>
@@ -1026,7 +1067,7 @@ export const WidgetSettings: React.FC = () => {
                       className={`text-[10px] font-bold truncate max-w-[120px] ${
                         (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
                       }`}
-                      style={{ color: activePreset.accentHex }}
+                      style={{ color: heroAccent }}
                     >
                       {formattedHijriDate}
                     </span>
@@ -1040,14 +1081,15 @@ export const WidgetSettings: React.FC = () => {
                 <div className="flex items-center justify-between gap-3 py-0.5" style={scrimRowStyle}>
                   <div className="min-w-0">
                     <div
-                      className="text-[9px] font-bold tracking-widest uppercase mb-0.5"
-                      style={{ color: activePreset.accentHex }}
+                      data-testid="widget-status-label"
+                      className="text-[9px] font-bold tracking-widest uppercase mb-0.5 whitespace-nowrap"
+                      style={{ color: makruh ? '#FCA5A5' : activePreset.accentHex }}
                     >
-                      {strings.nextPrayerLabel}
+                      {makruh ? makruh.label : strings.nextPrayerLabel}
                     </div>
                     <div className="flex items-baseline gap-2">
                       <span
-                        className="font-bold tracking-tight truncate"
+                        className="font-bold tracking-tight"
                         style={{
                           color: activePreset.textHex,
                           fontSize: `${1.5 * (config.fontScale / 100)}rem`,
@@ -1063,12 +1105,13 @@ export const WidgetSettings: React.FC = () => {
                         {nextPrayerData.timeStr}
                       </span>
                     </div>
-                    {config.showQazaEndTime && (
+                    {(makruh || config.showQazaEndTime) && (
                       <div
-                        className="text-[10px] font-semibold opacity-85 tabular-nums mt-0.5"
-                        style={{ color: activePreset.subHex }}
+                        data-testid="widget-ends-line"
+                        className="text-[10px] font-semibold opacity-95 tabular-nums mt-0.5"
+                        style={{ color: makruh ? '#EF4444' : activePreset.subHex }}
                       >
-                        Ends {nextPrayerData.qazaEnd}
+                        Ends {heroEnds}
                       </div>
                     )}
                   </div>
@@ -1077,11 +1120,12 @@ export const WidgetSettings: React.FC = () => {
                   <div className="text-right flex-shrink-0 flex flex-col items-end">
                     {config.showCountdown && (
                       <span
-                        className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border tabular-nums"
+                        data-testid="widget-status-countdown"
+                        className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border tabular-nums shrink-0"
                         style={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.10)',
-                          borderColor: activePreset.borderHex,
-                          color: activePreset.accentHex,
+                          backgroundColor: makruh ? 'rgba(239, 68, 68, 0.16)' : 'rgba(255, 255, 255, 0.10)',
+                          borderColor: makruh ? 'rgba(239, 68, 68, 0.45)' : activePreset.borderHex,
+                          color: heroAccent,
                         }}
                       >
                         {prayerStripMeta.countdownText}
@@ -1143,33 +1187,62 @@ export const WidgetSettings: React.FC = () => {
                     <div className="w-full h-[2.5px] rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(255, 255, 255, 0.12)' }}>
                       <div
                         className="h-full rounded-full transition-all duration-300"
-                        style={{ width: `${prayerStripMeta.progressPct}%`, backgroundColor: activePreset.accentHex }}
+                        style={{ width: `${prayerStripMeta.progressPct}%`, backgroundColor: heroAccent }}
                       />
                     </div>
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
 
-            {/* ══════ PREVIEW 2: 60-TICK LUXURY CIRCULAR CLOCK (2x2 / 3x2) ══════ */}
+            {/* ══════ PREVIEW 2: 60-TICK LUXURY CIRCULAR CLOCK (2x2 / 3x3) ══════ */}
             {previewTab === 'circular_clock' && (() => {
               const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
               const shortNextTime = nextPrayerData.timeStr.replace(/\s*(?:AM|PM|am|pm)/i, '').trim();
               const arcCircumference = 2 * Math.PI * 79;
               const arcOffset = arcCircumference * (1 - (prayerStripMeta.progressPct / 100));
+              const makruh = prayerStripMeta.activeMakruh;
+              const dialAccent = makruh ? '#EF4444' : activePreset.accentHex;
+              const is2x2 = circularSize === '2x2';
+              const stackChip = Boolean(makruh && is2x2);
 
               return (
                 <div className="flex flex-col items-center justify-center py-2 space-y-2">
-                  <div className="relative w-48 h-48 flex items-center justify-center select-none">
+                  {/* Size selector pill for 2x2 vs 3x3 */}
+                  <div className="inline-flex items-center gap-1 p-0.5 rounded-full border" style={{ borderColor: activePreset.borderHex, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                    {(['2x2', '3x3'] as const).map((sz) => (
+                      <button
+                        key={sz}
+                        type="button"
+                        data-testid={`circular-size-${sz}`}
+                        onClick={() => setCircularSize(sz)}
+                        className="px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-colors"
+                        style={{
+                          backgroundColor: circularSize === sz ? activePreset.accentHex : 'transparent',
+                          color: circularSize === sz ? '#0B0E14' : activePreset.subHex,
+                        }}
+                      >
+                        {sz.replace('x', '×')}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div
+                    data-testid={`widget-card-${circularSize}`}
+                    className={`relative flex items-center justify-center select-none transition-all ${
+                      is2x2 ? 'w-48 h-48' : 'w-64 h-64'
+                    }`}
+                  >
                     {/* 60-Tick Watch Face & SweepGradient Progress Arc SVG */}
                     <svg viewBox="0 0 180 180" className="absolute inset-0 w-full h-full">
                       <defs>
                         <linearGradient id="sirajDialGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                          <stop offset="0%" stopColor={activePreset.accentHex} stopOpacity="0.65" />
-                          <stop offset="100%" stopColor={activePreset.accentHex} stopOpacity="1" />
+                          <stop offset="0%" stopColor={dialAccent} stopOpacity="0.65" />
+                          <stop offset="100%" stopColor={dialAccent} stopOpacity="1" />
                         </linearGradient>
                       </defs>
-                      <circle cx="90" cy="90" r="85" fill={previewSurfaceBg} stroke={activePreset.accentHex} strokeOpacity="0.35" strokeWidth="1.5" />
+                      <circle cx="90" cy="90" r="85" fill={previewSurfaceBg} stroke={dialAccent} strokeOpacity="0.35" strokeWidth="1.5" />
                       <circle cx="90" cy="90" r="74" fill="none" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="0.75" />
                       {Array.from({ length: 60 }, (_, i) => {
                         const isMajor = i % 5 === 0;
@@ -1183,14 +1256,14 @@ export const WidgetSettings: React.FC = () => {
                             y1={90 + rInner * Math.sin(angle)}
                             x2={90 + rOuter * Math.cos(angle)}
                             y2={90 + rOuter * Math.sin(angle)}
-                            stroke={isMajor ? activePreset.accentHex : '#FFFFFF'}
+                            stroke={isMajor ? dialAccent : '#FFFFFF'}
                             strokeOpacity={isMajor ? 0.85 : 0.3}
                             strokeWidth={isMajor ? 1.5 : 0.8}
                             strokeLinecap="round"
                           />
                         );
                       })}
-                      <circle cx="90" cy="90" r="79" fill="none" stroke={activePreset.accentHex} strokeOpacity="0.18" strokeWidth="4" />
+                      <circle cx="90" cy="90" r="79" fill="none" stroke={dialAccent} strokeOpacity="0.18" strokeWidth="4" />
                       <circle
                         cx="90"
                         cy="90"
@@ -1207,7 +1280,9 @@ export const WidgetSettings: React.FC = () => {
 
                     {/* Center Content Inside Circular Bezel (zero detached ↻ box) */}
                     <div
-                      className="relative z-10 flex flex-col items-center justify-center text-center px-5 py-2"
+                      className={`relative z-10 flex flex-col items-center justify-center text-center ${
+                        is2x2 ? 'px-4 py-1.5' : 'px-6 py-2'
+                      }`}
                       style={
                         contrastGuard.active
                           ? { backgroundColor: contrastGuard.scrimRgba, borderRadius: '9999px' }
@@ -1216,15 +1291,15 @@ export const WidgetSettings: React.FC = () => {
                     >
                       <span
                         dir={(config.hijriScript ?? 'arabic') === 'arabic' ? 'rtl' : 'ltr'}
-                        className={`text-[9.5px] font-bold tracking-tight truncate max-w-[120px] ${
+                        className={`${is2x2 ? 'text-[9px]' : 'text-[11px]'} font-bold tracking-tight truncate max-w-[130px] ${
                           (config.hijriScript ?? 'arabic') === 'arabic' ? 'font-arabic' : ''
                         }`}
-                        style={{ color: activePreset.accentHex }}
+                        style={{ color: dialAccent }}
                       >
                         {formattedHijriDate}
                       </span>
 
-                      <span className="text-[8.5px] font-medium truncate max-w-[125px] mt-0.5" style={{ color: activePreset.subHex }}>
+                      <span className={`${is2x2 ? 'text-[8px]' : 'text-[10px]'} font-medium truncate max-w-[135px] mt-0.5`} style={{ color: activePreset.subHex }}>
                         {prayerStripMeta.gregorianShort}{config.showCity ? ` · ${shortCity}` : ''}
                       </span>
 
@@ -1232,36 +1307,56 @@ export const WidgetSettings: React.FC = () => {
                         className="font-extrabold font-mono tracking-tight tabular-nums leading-none my-1"
                         style={{
                           color: activePreset.textHex,
-                          fontSize: `${2.0 * (config.fontScale / 100)}rem`,
+                          fontSize: `${(stackChip ? 1.65 : is2x2 ? 1.95 : 2.5) * (config.fontScale / 100)}rem`,
                         }}
                       >
                         {liveClockTime}
                       </div>
 
                       <div
-                        className="px-2.5 py-0.5 rounded-full text-[9.5px] font-bold border truncate max-w-[136px] flex items-center gap-1"
+                        data-testid="widget-status-chip"
+                        className={`border flex items-center justify-center ${
+                          stackChip
+                            ? 'flex-col gap-0.5 px-2.5 py-1 rounded-xl'
+                            : 'flex-row gap-1.5 px-2.5 py-0.5 rounded-full'
+                        }`}
                         style={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.10)',
-                          borderColor: activePreset.borderHex,
-                          color: activePreset.textHex,
+                          backgroundColor: makruh ? 'rgba(239, 68, 68, 0.16)' : 'rgba(255, 255, 255, 0.10)',
+                          borderColor: makruh ? 'rgba(239, 68, 68, 0.48)' : activePreset.borderHex,
+                          color: makruh ? '#FCA5A5' : activePreset.textHex,
                         }}
                       >
-                        <span>{nextPrayerData.name} {shortNextTime}</span>
+                        <span
+                          data-testid="widget-status-label"
+                          className={`${is2x2 ? 'text-[8.5px]' : 'text-[10px]'} font-bold leading-none whitespace-nowrap`}
+                        >
+                          {makruh ? makruh.label : `${nextPrayerData.name} ${shortNextTime}`}
+                        </span>
                         {config.showCountdown && (
-                          <span style={{ color: activePreset.accentHex }}>· {prayerStripMeta.countdownText}</span>
+                          <span
+                            data-testid="widget-status-countdown"
+                            className={`${is2x2 ? 'text-[9px]' : 'text-[10px]'} font-bold tabular-nums leading-none shrink-0 whitespace-nowrap`}
+                            style={{ color: dialAccent }}
+                          >
+                            {prayerStripMeta.countdownText}
+                          </span>
                         )}
                       </div>
 
-                      {config.showQazaEndTime && (
-                        <span className="text-[8.5px] font-semibold mt-1 tabular-nums" style={{ color: activePreset.subHex }}>
-                          Ends {nextPrayerData.qazaEnd}
+                      {(makruh || config.showQazaEndTime) && (
+                        <span
+                          data-testid="widget-ends-line"
+                          className={`${is2x2 ? 'text-[8px]' : 'text-[9.5px]'} font-semibold mt-1 tabular-nums whitespace-nowrap`}
+                          style={{ color: makruh ? '#EF4444' : activePreset.subHex }}
+                        >
+                          Ends {makruh ? makruh.endFormatted : nextPrayerData.qazaEnd}
                         </span>
                       )}
                     </div>
                   </div>
 
                   <div className="text-[11px] font-medium text-center" style={{ color: activePreset.subHex }}>
-                    2×2 / 3×2 Luxury 60-Tick Watch Face • Autonomous Sync
+                    {is2x2 ? '2×2' : '3×3'} Luxury 60-Tick Watch Face • Autonomous Sync
                   </div>
                 </div>
               );
@@ -1274,34 +1369,72 @@ export const WidgetSettings: React.FC = () => {
                 : (ONGOING_ACCENT_SWATCH_MAP[config.accentPreset] || ONGOING_ACCENT_SWATCH_MAP.ivory);
               const isArabicScript = (config.hijriScript ?? 'arabic') === 'arabic';
               const shortCity = displayCity.split(',')[0].trim() || 'Chhāpi';
+              const makruh = prayerStripMeta.activeMakruh;
+              const stripAccent = makruh ? '#EF4444' : activePreset.accentHex;
+              const isTallStrip = stripSize === '4x2';
 
               return (
                 <div className="space-y-2 py-0.5">
+                  {/* Size selector pill for 4x1 vs 4x2 */}
+                  <div className="flex justify-center">
+                    <div className="inline-flex items-center gap-1 p-0.5 rounded-full border" style={{ borderColor: activePreset.borderHex, backgroundColor: 'rgba(255,255,255,0.06)' }}>
+                      {(['4x1', '4x2'] as const).map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          data-testid={`strip-size-${sz}`}
+                          onClick={() => setStripSize(sz)}
+                          className="px-2.5 py-0.5 rounded-full text-[10px] font-bold transition-colors"
+                          style={{
+                            backgroundColor: stripSize === sz ? activePreset.accentHex : 'transparent',
+                            color: stripSize === sz ? '#0B0E14' : activePreset.subHex,
+                          }}
+                        >
+                          {sz.replace('x', '×')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div
-                    className="rounded-[18px] px-2.5 py-2 border transition-all"
+                    data-testid={`widget-card-${stripSize}`}
+                    className={`rounded-[18px] px-2.5 border transition-all ${isTallStrip ? 'py-3' : 'py-2'}`}
                     style={{
                       backgroundColor: previewSurfaceBg,
-                      borderColor: activePreset.borderHex,
+                      borderColor: makruh ? 'rgba(239, 68, 68, 0.45)' : activePreset.borderHex,
                     }}
                   >
                     {/* Strictly Single-Line 3-Zone Header Bar (Zero Hijri truncation!) */}
-                    <div className="flex items-center justify-between gap-1 min-w-0" style={scrimRowStyle}>
-                      {/* Left: Concise Date (Nov 29 Sun) */}
-                      <span
-                        className="text-[10.5px] font-bold leading-none whitespace-nowrap shrink-0"
-                        style={{ color: '#FFFFFF' }}
-                      >
-                        {prayerStripMeta.gregorianShort}
-                      </span>
+                    <div className="flex items-center justify-between gap-1.5 min-w-0" style={scrimRowStyle}>
+                      {/* Left: Active Makruh Status Label or Concise Date */}
+                      <div className="flex flex-col items-start shrink-0">
+                        <span
+                          data-testid="widget-status-label"
+                          className={`${makruh ? 'text-[9px]' : 'text-[10.5px]'} font-bold leading-none whitespace-nowrap`}
+                          style={{ color: makruh ? '#FCA5A5' : '#FFFFFF' }}
+                        >
+                          {makruh ? makruh.label : prayerStripMeta.gregorianShort}
+                        </span>
+                        {isTallStrip && (
+                          <span
+                            data-testid={makruh ? 'widget-ends-line' : undefined}
+                            className="text-[9px] font-semibold leading-none mt-1 whitespace-nowrap"
+                            style={{ color: makruh ? '#EF4444' : 'rgba(255, 255, 255, 0.72)' }}
+                          >
+                            {makruh ? `Ends ${makruh.endFormatted}` : shortCity}
+                          </span>
+                        )}
+                      </div>
 
                       {/* Center: Live Ticking Chronometer Pill */}
                       {config.showCountdown && (
                         <span
-                          className="text-[11.5px] font-bold tabular-nums px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-none"
+                          data-testid="widget-status-countdown"
+                          className="text-[10.5px] font-bold tabular-nums px-2 py-0.5 rounded-full whitespace-nowrap shrink-0 leading-none"
                           dir="ltr"
                           style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                            color: activePreset.accentHex,
+                            backgroundColor: makruh ? 'rgba(239, 68, 68, 0.18)' : 'rgba(255, 255, 255, 0.12)',
+                            color: stripAccent,
                           }}
                         >
                           {prayerStripMeta.countdownText}
@@ -1311,7 +1444,7 @@ export const WidgetSettings: React.FC = () => {
                       {/* Right: Full Synced Hijri Date + Compact ↻ */}
                       <div className="min-w-0 flex-1 flex items-center justify-end gap-1">
                         <span
-                          className={`text-[10px] font-medium whitespace-nowrap leading-none ${
+                          className={`${makruh ? 'text-[9px]' : 'text-[10px]'} font-medium whitespace-nowrap leading-none ${
                             isArabicScript ? 'font-arabic' : ''
                           }`}
                           dir={isArabicScript ? 'rtl' : 'ltr'}

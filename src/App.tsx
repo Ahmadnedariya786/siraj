@@ -11,6 +11,7 @@ import { normalizeAppRoute } from "@/lib/route-utils";
 
 import { LayoutManager } from "@/components/LayoutManager";
 import { SplashScreen, forceReleaseSplashScrollLock } from "@/components/SplashScreen";
+import { forceResetModalScrollLocks } from "@/hooks/useModalScrollLock";
 import { THEME_BG_HEX_MAP, ThemeId } from "@/lib/theme-engine";
 import { SettingsProvider, useSettings } from "@/contexts/SettingsContext";
 import { MotionConfig } from "framer-motion";
@@ -718,6 +719,14 @@ function AppShell() {
       completeStartupStep('splash-handoff');
     }
   }, []);
+
+  // Guarantee zero stale scroll-lock or splash-lock at startup / warm relaunch
+  useLayoutEffect(() => {
+    forceResetModalScrollLocks();
+    if (!splashEnabled || isWarmOrWidgetLaunch) {
+      forceReleaseSplashScrollLock();
+    }
+  }, [splashEnabled, isWarmOrWidgetLaunch]);
 
   // Hard cap failsafe: splash dismisses at P0 complete or at most 750ms from boot origin (< 900ms cap)
   useEffect(() => {

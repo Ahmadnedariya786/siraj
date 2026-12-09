@@ -30,6 +30,7 @@ import {
 import { getOtaLogTail } from '@/lib/app-updater';
 import { convertGregorianToHijri, getHijriBasisInfo, getStoredHijriOffset } from '@/lib/hijri-date';
 import { getCachedUpdateInfo } from '@/lib/update-checker';
+import { getActiveModalScrollLockCount } from '@/hooks/useModalScrollLock';
 import { KNOWN_STORAGE_KEYS } from '@/lib/backup-service';
 import { isProtectedPersonalKey } from '@/lib/cache-manager';
 import {
@@ -1653,7 +1654,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
 
     const modalLockCheck = (() => {
       if (typeof document === 'undefined' || typeof window === 'undefined') {
-        return { openCount: 0, missingAttrs: [] as string[] };
+        return { openCount: 0, missingAttrs: [] as string[], stuckLockAttrs: [] as string[] };
       }
       const candidates = Array.from(
         document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"]')
@@ -1669,13 +1670,39 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
         return r.width > 0 && r.height > 0;
       });
 
+      const html = document.documentElement;
+      const body = document.body;
+
       if (candidates.length === 0) {
-        return { openCount: 0, missingAttrs: [] as string[] };
+        const stuckLockAttrs: string[] = [];
+        const isSplashVisible =
+          html.classList.contains('splash-active') || body.classList.contains('splash-active');
+        if (!isSplashVisible) {
+          const bodyCs = window.getComputedStyle(body);
+          const htmlCs = window.getComputedStyle(html);
+          if (bodyCs.overflow === 'hidden' || bodyCs.overflowY === 'hidden') {
+            stuckLockAttrs.push(`computed body.overflowY=${bodyCs.overflowY}`);
+          }
+          if (htmlCs.overflow === 'hidden' || htmlCs.overflowY === 'hidden') {
+            stuckLockAttrs.push(`computed html.overflowY=${htmlCs.overflowY}`);
+          }
+          if (body.classList.contains('modal-scroll-locked')) {
+            stuckLockAttrs.push('body.modal-scroll-locked');
+          }
+          if (html.getAttribute('data-modal-scroll-lock') === 'true') {
+            stuckLockAttrs.push('html[data-modal-scroll-lock]');
+          }
+          if (body.getAttribute('data-modal-scroll-lock') === 'true') {
+            stuckLockAttrs.push('body[data-modal-scroll-lock]');
+          }
+          if (getActiveModalScrollLockCount() > 0) {
+            stuckLockAttrs.push(`activeLockCount=${getActiveModalScrollLockCount()}`);
+          }
+        }
+        return { openCount: 0, missingAttrs: [] as string[], stuckLockAttrs };
       }
 
       const missingAttrs: string[] = [];
-      const html = document.documentElement;
-      const body = document.body;
       if (html.getAttribute('data-modal-scroll-lock') !== 'true') missingAttrs.push('html[data-modal-scroll-lock]');
       if (body.getAttribute('data-modal-scroll-lock') !== 'true') missingAttrs.push('body[data-modal-scroll-lock]');
       if (!body.classList.contains('modal-scroll-locked')) missingAttrs.push('body.modal-scroll-locked');
@@ -1684,17 +1711,21 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       if (html.style.overscrollBehavior !== 'none') missingAttrs.push('html.overscrollBehavior=none');
       if (body.style.overscrollBehavior !== 'none') missingAttrs.push('body.overscrollBehavior=none');
 
-      return { openCount: candidates.length, missingAttrs };
+      return { openCount: candidates.length, missingAttrs, stuckLockAttrs: [] as string[] };
     })();
 
+    const lockFailure =
+      modalLockCheck.missingAttrs.length > 0 || modalLockCheck.stuckLockAttrs.length > 0;
     const lockDetails =
       modalLockCheck.openCount > 0
         ? modalLockCheck.missingAttrs.length === 0
           ? `Modal Scroll-Lock: LOCKED (${modalLockCheck.openCount} open overlay, lock attributes verified)`
           : `Modal Scroll-Lock: MISSING [${modalLockCheck.missingAttrs.join(', ')}] while ${modalLockCheck.openCount} overlay(s) open`
-        : 'Modal Scroll-Lock: IDLE (0 open overlays)';
+        : modalLockCheck.stuckLockAttrs.length === 0
+          ? 'Modal Scroll-Lock: IDLE (0 open overlays, body/html scrollable)'
+          : `Modal Scroll-Lock: STUCK [${modalLockCheck.stuckLockAttrs.join(', ')}] with 0 open overlays`;
 
-    if (overflow.count === 0 && modalLockCheck.missingAttrs.length === 0) {
+    if (overflow.count === 0 && !lockFailure) {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
@@ -1706,11 +1737,13 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
-        status: overflow.hasScreenShift || modalLockCheck.missingAttrs.length > 0 ? 'FAIL' : 'WARN',
+        status: overflow.hasScreenShift || lockFailure ? 'FAIL' : 'WARN',
         summary:
-          modalLockCheck.missingAttrs.length > 0
-            ? `Modal scroll-lock missing while overlay open (${modalLockCheck.missingAttrs.join(', ')})`
-            : `${overflow.count} element(s) exceeding card or viewport boundaries`,
+          modalLockCheck.stuckLockAttrs.length > 0
+            ? `Stuck scroll-lock with 0 open overlays (${modalLockCheck.stuckLockAttrs.join(', ')})`
+            : modalLockCheck.missingAttrs.length > 0
+              ? `Modal scroll-lock missing while overlay open (${modalLockCheck.missingAttrs.join(', ')})`
+              : `${overflow.count} element(s) exceeding card or viewport boundaries`,
         details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\n${lockDetails}\nOffending element(s):\n${overflow.items.map((it, i) => `${i + 1}. ${it}`).join('\n')}`,
       });
     }

@@ -169,7 +169,39 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val todaySchedule = WidgetStyleHelper.resolveTodaySchedule(payload)
                 val activeDay = todaySchedule ?: nextPair.second
 
-                // 3. Row 1 Header Left: Concise Single-Line Date (and 2nd City Line ONLY on 4x2)
+                // 2b. Resolve Active Makruh Window (Sunrise / Zawaal / Sunset)
+                var isMakruh = false
+                var makruhWindowLabel = ""
+                var makruhEndFormatted = ""
+                var makruhEndMs = 0L
+                val makruhSource = activeDay
+                if (makruhSource != null) {
+                    when {
+                        makruhSource.makruhSunriseStartMs > 0L && now in makruhSource.makruhSunriseStartMs until makruhSource.makruhSunriseEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "SUNRISE"; makruhEndFormatted = makruhSource.makruhSunriseEndFormatted; makruhEndMs = makruhSource.makruhSunriseEndMs
+                        }
+                        makruhSource.makruhZawaalStartMs > 0L && now in makruhSource.makruhZawaalStartMs until makruhSource.makruhZawaalEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "ZAWAAL"; makruhEndFormatted = makruhSource.makruhZawaalEndFormatted; makruhEndMs = makruhSource.makruhZawaalEndMs
+                        }
+                        makruhSource.makruhSunsetStartMs > 0L && now in makruhSource.makruhSunsetStartMs until makruhSource.makruhSunsetEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "SUNSET"; makruhEndFormatted = makruhSource.makruhSunsetEndFormatted; makruhEndMs = makruhSource.makruhSunsetEndMs
+                        }
+                    }
+                } else {
+                    when {
+                        payload.makruhSunriseStartMs > 0L && now in payload.makruhSunriseStartMs until payload.makruhSunriseEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "SUNRISE"; makruhEndFormatted = payload.makruhSunriseEndFormatted; makruhEndMs = payload.makruhSunriseEndMs
+                        }
+                        payload.makruhZawaalStartMs > 0L && now in payload.makruhZawaalStartMs until payload.makruhZawaalEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "ZAWAAL"; makruhEndFormatted = payload.makruhZawaalEndFormatted; makruhEndMs = payload.makruhZawaalEndMs
+                        }
+                        payload.makruhSunsetStartMs > 0L && now in payload.makruhSunsetStartMs until payload.makruhSunsetEndMs -> {
+                            isMakruh = true; makruhWindowLabel = "SUNSET"; makruhEndFormatted = payload.makruhSunsetEndFormatted; makruhEndMs = payload.makruhSunsetEndMs
+                        }
+                    }
+                }
+
+                // 3. Row 1 Header Left: Concise Single-Line Date (or Active Makruh Chip) & 2nd Line on 4x2
                 val conciseDate = try {
                     SimpleDateFormat("MMM d EEE", Locale.US).format(Date(now))
                 } catch (_: Throwable) {
@@ -177,8 +209,18 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 }
                 val cityShort = WidgetStyleHelper.resolveSyncedCity(payload, style)
 
-                if (isTallLayout) {
+                if (isMakruh) {
+                    views.setTextViewText(R.id.widget_date_line, "MAKRUH · $makruhWindowLabel")
+                    views.setTextViewTextSize(R.id.widget_date_line, TypedValue.COMPLEX_UNIT_SP, 9.5f)
+                    if (isTallLayout && makruhEndFormatted.isNotBlank()) {
+                        views.setTextViewText(R.id.widget_city_name, "Ends $makruhEndFormatted")
+                        views.setViewVisibility(R.id.widget_city_name, View.VISIBLE)
+                    } else {
+                        views.setViewVisibility(R.id.widget_city_name, View.GONE)
+                    }
+                } else if (isTallLayout) {
                     views.setTextViewText(R.id.widget_date_line, conciseDate)
+                    views.setTextViewTextSize(R.id.widget_date_line, TypedValue.COMPLEX_UNIT_SP, 11f)
                     views.setTextViewText(R.id.widget_city_name, cityShort)
                     views.setViewVisibility(R.id.widget_city_name, if (style.showCity) View.VISIBLE else View.GONE)
                 } else {
@@ -188,6 +230,7 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                         conciseDate
                     }
                     views.setTextViewText(R.id.widget_date_line, singleLineLeft)
+                    views.setTextViewTextSize(R.id.widget_date_line, TypedValue.COMPLEX_UNIT_SP, 11f)
                     views.setViewVisibility(R.id.widget_city_name, View.GONE)
                 }
 
@@ -195,9 +238,9 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 val hijriDisplay = WidgetStyleHelper.resolveSyncedHijri(payload, activeDay, style)
                 views.setTextViewText(R.id.widget_hijri_date, hijriDisplay)
 
-                val accentCol = try { Color.parseColor(style.accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
-                views.setTextColor(R.id.widget_date_line, Color.WHITE)
-                views.setTextColor(R.id.widget_city_name, Color.parseColor("#B3FFFFFF"))
+                val accentCol = try { Color.parseColor(if (isMakruh) "#EF4444" else style.accentHex) } catch (_: Throwable) { Color.parseColor("#D4AF37") }
+                views.setTextColor(R.id.widget_date_line, if (isMakruh) Color.parseColor("#FCA5A5") else Color.WHITE)
+                views.setTextColor(R.id.widget_city_name, if (isMakruh) Color.parseColor("#EF4444") else Color.parseColor("#B3FFFFFF"))
                 views.setTextColor(R.id.widget_hijri_date, Color.parseColor("#FFF5F2EB"))
                 views.setTextColor(R.id.widget_btn_refresh, Color.parseColor("#B3FFFFFF"))
 
@@ -207,7 +250,8 @@ class NoorCompactStripWidget : AppWidgetProvider() {
                 // 5. Row 1 Header Center: Compact Zero-Battery Chronometer Countdown Pill
                 if (style.showCountdown) {
                     views.setViewVisibility(R.id.widget_countdown_pill_container, View.VISIBLE)
-                    val remainingMs = (nextPrayer.time - now).coerceAtLeast(0L)
+                    val targetMs = if (isMakruh && makruhEndMs > now) makruhEndMs else nextPrayer.time
+                    val remainingMs = (targetMs - now).coerceAtLeast(0L)
                     val baseElapsed = SystemClock.elapsedRealtime() + remainingMs
                     views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
                     views.setChronometer(R.id.widget_countdown_chrono, baseElapsed, "%s", true)

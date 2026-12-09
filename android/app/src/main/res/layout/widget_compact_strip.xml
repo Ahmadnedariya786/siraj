@@ -52,30 +52,25 @@
                     android:id="@+id/widget_date_line"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:maxWidth="108dp"
                     android:text="Nov 29 Sun"
                     android:textColor="#FFFFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:includeFontPadding="false"
-                    android:maxLines="1"
-                    android:singleLine="true"
-                    android:ellipsize="end" />
+                    android:maxLines="1" />
 
                 <TextView
                     android:id="@+id/widget_city_name"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
-                    android:maxWidth="108dp"
+                    android:maxWidth="128dp"
                     android:text="Chhāpi"
                     android:textColor="#B3FFFFFF"
                     android:textSize="9.5sp"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:singleLine="true"
-                    android:ellipsize="end"
                     android:visibility="gone" />
             </LinearLayout>
 
@@ -132,7 +127,8 @@
                     android:autoSizeStepGranularity="0.5sp"
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
-                    android:maxLines="1" />
+                    android:maxLines="1"
+                    android:visibility="gone" />
 
                 <TextView
                     android:id="@+id/widget_btn_refresh"

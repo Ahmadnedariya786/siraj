@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
@@ -99,6 +100,12 @@ class NoorCircularClockWidget : AppWidgetProvider() {
 
                 val now = System.currentTimeMillis()
                 val style = WidgetStyleHelper.parseConfig(context, payload, now, appWidgetId)
+                val options = try {
+                    mgr.getAppWidgetOptions(appWidgetId)
+                } catch (_: Throwable) {
+                    null
+                }
+                val minWidthDp = options?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
 
                 // ─── Resolve Live State from 7-Day Precomputed Schedule ───
                 var isSunriseMakruh = false
@@ -109,11 +116,36 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 var makruhStartMs = 0L
                 var makruhEndMs = 0L
 
-                if (payload.upcomingDays.isNotEmpty()) {
+                val todaySchedule = WidgetStyleHelper.resolveTodaySchedule(payload)
+                if (todaySchedule != null) {
+                    when {
+                        todaySchedule.makruhSunriseStartMs > 0L && now in todaySchedule.makruhSunriseStartMs until todaySchedule.makruhSunriseEndMs -> {
+                            isSunriseMakruh = true
+                            makruhWindowLabel = "SUNRISE"
+                            makruhEndFormatted = todaySchedule.makruhSunriseEndFormatted
+                            makruhStartMs = todaySchedule.makruhSunriseStartMs
+                            makruhEndMs = todaySchedule.makruhSunriseEndMs
+                        }
+                        todaySchedule.makruhZawaalStartMs > 0L && now in todaySchedule.makruhZawaalStartMs until todaySchedule.makruhZawaalEndMs -> {
+                            isZawaalMakruh = true
+                            makruhWindowLabel = "ZAWAAL"
+                            makruhEndFormatted = todaySchedule.makruhZawaalEndFormatted
+                            makruhStartMs = todaySchedule.makruhZawaalStartMs
+                            makruhEndMs = todaySchedule.makruhZawaalEndMs
+                        }
+                        todaySchedule.makruhSunsetStartMs > 0L && now in todaySchedule.makruhSunsetStartMs until todaySchedule.makruhSunsetEndMs -> {
+                            isSunsetMakruh = true
+                            makruhWindowLabel = "SUNSET"
+                            makruhEndFormatted = todaySchedule.makruhSunsetEndFormatted
+                            makruhStartMs = todaySchedule.makruhSunsetStartMs
+                            makruhEndMs = todaySchedule.makruhSunsetEndMs
+                        }
+                    }
+                } else if (payload.upcomingDays.isNotEmpty()) {
                     for (day in payload.upcomingDays) {
                         if (day.makruhSunriseStartMs > 0L && now in day.makruhSunriseStartMs until day.makruhSunriseEndMs) {
                             isSunriseMakruh = true
-                            makruhWindowLabel = "Sunrise"
+                            makruhWindowLabel = "SUNRISE"
                             makruhEndFormatted = day.makruhSunriseEndFormatted
                             makruhStartMs = day.makruhSunriseStartMs
                             makruhEndMs = day.makruhSunriseEndMs
@@ -121,7 +153,7 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                         }
                         if (day.makruhZawaalStartMs > 0L && now in day.makruhZawaalStartMs until day.makruhZawaalEndMs) {
                             isZawaalMakruh = true
-                            makruhWindowLabel = "Zawaal"
+                            makruhWindowLabel = "ZAWAAL"
                             makruhEndFormatted = day.makruhZawaalEndFormatted
                             makruhStartMs = day.makruhZawaalStartMs
                             makruhEndMs = day.makruhZawaalEndMs
@@ -129,7 +161,7 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                         }
                         if (day.makruhSunsetStartMs > 0L && now in day.makruhSunsetStartMs until day.makruhSunsetEndMs) {
                             isSunsetMakruh = true
-                            makruhWindowLabel = "Sunset"
+                            makruhWindowLabel = "SUNSET"
                             makruhEndFormatted = day.makruhSunsetEndFormatted
                             makruhStartMs = day.makruhSunsetStartMs
                             makruhEndMs = day.makruhSunsetEndMs
@@ -141,17 +173,17 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                     isZawaalMakruh = payload.makruhZawaalStartMs > 0L && now in payload.makruhZawaalStartMs until payload.makruhZawaalEndMs
                     isSunsetMakruh = payload.makruhSunsetStartMs > 0L && now in payload.makruhSunsetStartMs until payload.makruhSunsetEndMs
                     if (isSunriseMakruh) {
-                        makruhWindowLabel = "Sunrise"
+                        makruhWindowLabel = "SUNRISE"
                         makruhEndFormatted = payload.makruhSunriseEndFormatted
                         makruhStartMs = payload.makruhSunriseStartMs
                         makruhEndMs = payload.makruhSunriseEndMs
                     } else if (isZawaalMakruh) {
-                        makruhWindowLabel = "Zawaal"
+                        makruhWindowLabel = "ZAWAAL"
                         makruhEndFormatted = payload.makruhZawaalEndFormatted
                         makruhStartMs = payload.makruhZawaalStartMs
                         makruhEndMs = payload.makruhZawaalEndMs
                     } else if (isSunsetMakruh) {
-                        makruhWindowLabel = "Sunset"
+                        makruhWindowLabel = "SUNSET"
                         makruhEndFormatted = payload.makruhSunsetEndFormatted
                         makruhStartMs = payload.makruhSunsetStartMs
                         makruhEndMs = payload.makruhSunsetEndMs
@@ -228,26 +260,45 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 }
 
                 // 3. Center Pill + Live <Chronometer countDown="true" /> + Qaza / Makruh Subline
+                val useStackedMakruhChip = isMakruh && (minWidthDp == 0 || minWidthDp < 196)
                 if (isMakruh) {
-                    views.setTextViewText(R.id.widget_prayer_pill, "● MAKRUH • $makruhWindowLabel")
-                    if (style.showCountdown && makruhEndMs > now) {
-                        val remMakruh = (makruhEndMs - now).coerceAtLeast(0L)
-                        views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
-                        views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remMakruh, "%s", true)
-                        views.setViewVisibility(R.id.widget_countdown_chrono, View.VISIBLE)
+                    val makruhStatusText = "MAKRUH · $makruhWindowLabel"
+                    val remMakruh = (makruhEndMs - now).coerceAtLeast(0L)
+                    if (useStackedMakruhChip) {
+                        views.setViewVisibility(R.id.widget_prayer_pill_row, View.GONE)
+                        views.setViewVisibility(R.id.widget_makruh_pill_col, View.VISIBLE)
+                        views.setTextViewText(R.id.widget_makruh_label, makruhStatusText)
+                        if (style.showCountdown && makruhEndMs > now) {
+                            views.setChronometerCountDown(R.id.widget_makruh_countdown_chrono, true)
+                            views.setChronometer(R.id.widget_makruh_countdown_chrono, SystemClock.elapsedRealtime() + remMakruh, "%s", true)
+                            views.setViewVisibility(R.id.widget_makruh_countdown_chrono, View.VISIBLE)
+                        } else {
+                            views.setViewVisibility(R.id.widget_makruh_countdown_chrono, View.GONE)
+                        }
                     } else {
-                        views.setViewVisibility(R.id.widget_countdown_chrono, View.GONE)
+                        views.setViewVisibility(R.id.widget_makruh_pill_col, View.GONE)
+                        views.setViewVisibility(R.id.widget_prayer_pill_row, View.VISIBLE)
+                        views.setTextViewText(R.id.widget_prayer_pill, makruhStatusText)
+                        if (style.showCountdown && makruhEndMs > now) {
+                            views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
+                            views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remMakruh, "%s", true)
+                            views.setViewVisibility(R.id.widget_countdown_chrono, View.VISIBLE)
+                        } else {
+                            views.setViewVisibility(R.id.widget_countdown_chrono, View.GONE)
+                        }
                     }
                     views.setTextViewText(R.id.widget_subline, "Ends $makruhEndFormatted")
                     views.setViewVisibility(R.id.widget_subline, View.VISIBLE)
                 } else {
+                    views.setViewVisibility(R.id.widget_makruh_pill_col, View.GONE)
+                    views.setViewVisibility(R.id.widget_prayer_pill_row, View.VISIBLE)
                     val shortTime = nextPrayer.formattedTime.replace(" AM", "").replace(" PM", "").trim()
                     views.setTextViewText(R.id.widget_prayer_pill, "${nextPrayer.name} $shortTime")
 
                     if (style.showCountdown) {
                         val remainingMs = (nextPrayer.time - now).coerceAtLeast(0L)
                         views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
-                        views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remainingMs, "· %s", true)
+                        views.setChronometer(R.id.widget_countdown_chrono, SystemClock.elapsedRealtime() + remainingMs, "%s", true)
                         views.setViewVisibility(R.id.widget_countdown_chrono, View.VISIBLE)
                     } else {
                         views.setViewVisibility(R.id.widget_countdown_chrono, View.GONE)
@@ -302,7 +353,8 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                 }
 
                 // 6. Font Scale
-                val scaledClockSp = (31f * style.fontScale / 100f).coerceIn(24f, 36f)
+                val baseClockSp = if (useStackedMakruhChip) 26f else 31f
+                val scaledClockSp = (baseClockSp * style.fontScale / 100f).coerceIn(21f, 36f)
                 views.setTextViewTextSize(R.id.widget_clock, TypedValue.COMPLEX_UNIT_SP, scaledClockSp)
 
                 // 7. Main Dial Tap -> Direct Deep Link to Home Screen Widgets Customisation
@@ -363,6 +415,16 @@ class NoorCircularClockWidget : AppWidgetProvider() {
         } catch (t: Throwable) {
             Log.e(TAG, "onUpdate error", t)
         }
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle?
+    ) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
+        updateWidget(context, appWidgetManager, appWidgetId)
     }
 
     override fun onEnabled(context: Context) {

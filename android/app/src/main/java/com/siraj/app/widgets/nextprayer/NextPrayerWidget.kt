@@ -197,7 +197,7 @@ class NextPrayerWidget : AppWidgetProvider() {
 
                 views.setTextViewText(
                     R.id.widget_section_label,
-                    if (isMakruh) "● MAKRUH • ${makruhWindowLabel.uppercase()}" else context.getString(R.string.widget_next_prayer_section)
+                    if (isMakruh) "MAKRUH · ${makruhWindowLabel.uppercase()}" else context.getString(R.string.widget_next_prayer_section)
                 )
                 views.setTextViewText(R.id.widget_prayer_name, nextPrayer.name)
                 views.setTextViewText(R.id.widget_prayer_time, nextPrayer.formattedTime)
