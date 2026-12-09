@@ -5,15 +5,14 @@ import { Input } from '@/components/ui/input';
 import { useLanguage } from "@/contexts/LanguageContext-new";
 import { Equalizer } from '@/components/Equalizer';
 import {
-    Search, Play, Music2, ExternalLink,
+    Search, Play, Music2,
     Heart, Clock, Shuffle, ListMusic, X, CheckCircle2
 } from 'lucide-react';
 import nasheedsData from '@/data/nasheeds.json';
 import { useGlobalNasheed, type NasheedTrack } from '@/lib/global-nasheed';
 import { nasheedCache } from '@/lib/nasheed-cache';
 import { markP2FeatureVisited } from '@/lib/boot-scheduler';
-
-const CDN_URL = "https://noor-nasheed-cdn.arifubaid0345.workers.dev";
+import { NASHEED_CDN_BASE } from '@/lib/constants';
 
 type Tab = 'all' | 'favorites' | 'recent';
 
@@ -137,11 +136,15 @@ export default function NasheedPlayer() {
     }, []);
     useEffect(() => () => { if (debounceRef.current) clearTimeout(debounceRef.current); }, []);
 
-    const allTracks = useMemo(() =>
-        nasheedsData.tracks.map(t => ({
+    const allTracks = useMemo<NasheedTrack[]>(() => {
+        if (!NASHEED_CDN_BASE) return [];
+        const rawTracks = (nasheedsData as { tracks?: NasheedTrack[] }).tracks ?? [];
+        return rawTracks.map((t) => ({
             ...t,
-            url: t.url.startsWith('http') ? t.url : `${CDN_URL}${t.url}`
-        })), []);
+            url: t.url.startsWith('http') ? t.url : `${NASHEED_CDN_BASE}${t.url.startsWith('/') ? '' : '/'}${t.url}`,
+        }));
+    }, []);
+    const isCatalogAvailable = Boolean(NASHEED_CDN_BASE) && allTracks.length > 0;
 
     const uniqueArtists = useMemo(() =>
         [...new Set(allTracks.map(t => t.artist))].sort(), [allTracks]);
@@ -255,11 +258,15 @@ export default function NasheedPlayer() {
                                 </div>
                                 <div className="flex items-center gap-1.5 bg-[var(--accent-soft)] px-3 py-1 rounded-full border border-[var(--border)]">
                                     <div className="w-1.5 h-1.5 bg-[var(--accent)] rounded-full" />
-                                    <span className="text-xs font-bold text-[var(--accent-text)]">{allTracks.length} Tracks</span>
+                                    <span className="text-xs font-bold text-[var(--accent-text)]">
+                                        {isCatalogAvailable ? `${allTracks.length} Tracks` : 'Coming Soon'}
+                                    </span>
                                 </div>
                             </div>
 
-                            <h2 className="text-xl font-extrabold mb-1 tracking-tight" style={{ color: 'var(--text-primary)' }}>Copyright Free Nasheeds</h2>
+                            <h2 className="text-xl font-extrabold mb-1 tracking-tight" style={{ color: 'var(--text-primary)' }}>
+                                {t("islamicNasheeds") || "Islamic Nasheeds"}
+                            </h2>
                             <p className="text-sm mb-4 leading-relaxed max-w-[260px]" style={{ color: 'var(--text-secondary)' }}>
                                 Beautiful vocals-only nasheeds for your spiritual journey
                             </p>
@@ -267,14 +274,16 @@ export default function NasheedPlayer() {
                             <div className="flex items-center gap-2">
                                 <button
                                     onClick={handlePlayAll}
-                                    className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)] active:opacity-90 text-[var(--on-accent)] font-bold rounded-full h-10 text-sm transition-opacity"
+                                    disabled={!isCatalogAvailable}
+                                    className="flex-1 flex items-center justify-center gap-2 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-2)] active:opacity-90 disabled:opacity-45 disabled:pointer-events-none text-[var(--on-accent)] font-bold rounded-full h-10 text-sm transition-opacity"
                                 >
                                     <Play className="w-4 h-4 fill-current" />
                                     Play All
                                 </button>
                                 <button
                                     onClick={toggleShuffle}
-                                    className={`w-10 h-10 rounded-full flex items-center justify-center border transition-colors ${
+                                    disabled={!isCatalogAvailable}
+                                    className={`w-10 h-10 rounded-full flex items-center justify-center border transition-colors disabled:opacity-45 disabled:pointer-events-none ${
                                         isShuffled
                                             ? 'text-[var(--accent)] border-[var(--accent)] bg-[var(--accent-soft)]'
                                             : 'text-[var(--text-secondary)] border-[var(--border)] bg-[var(--surface-2)]'
@@ -286,28 +295,37 @@ export default function NasheedPlayer() {
                         </div>
                     </div>
 
-                    {/* ── Attribution ──────────────────────────────────────── */}
-                    <div
-                        className="flex items-center justify-between px-3 py-2.5 rounded-xl border"
-                        style={{
-                            background: 'var(--surface-2)',
-                            borderColor: 'var(--border)',
-                        }}
-                    >
-                        <p className="text-[11px] leading-tight" style={{ color: 'var(--text-primary)' }}>
-                            Licensed from <strong>NoCopyrightNasheeds</strong><br />
-                            <span className="opacity-70 text-[10px]" style={{ color: 'var(--text-secondary)' }}>NCN Community License</span>
-                        </p>
-                        <a
-                            href={nasheedsData?.attribution?.website ?? '#'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-1.5 text-xs bg-[var(--accent)] active:opacity-90 px-3 py-1.5 rounded-full text-[var(--on-accent)] font-medium shrink-0 transition-opacity"
+                    {!isCatalogAvailable ? (
+                        <div
+                            data-testid="nasheed-empty-state"
+                            className="rounded-2xl border px-5 py-10 text-center space-y-3"
+                            style={{
+                                background: 'var(--surface)',
+                                borderColor: 'var(--border)',
+                            }}
                         >
-                            Visit <ExternalLink className="w-3 h-3" />
-                        </a>
-                    </div>
-
+                            <div className="w-12 h-12 rounded-2xl mx-auto flex items-center justify-center bg-[var(--accent-soft)] border border-[var(--border)]">
+                                <Music2 className="w-6 h-6 text-[var(--accent)]" />
+                            </div>
+                            <div className="space-y-1">
+                                <h3 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+                                    Catalog coming soon
+                                </h3>
+                                <p className="text-xs leading-relaxed max-w-[260px] mx-auto" style={{ color: 'var(--text-secondary)' }}>
+                                    Curated vocals-only Islamic nasheeds are being prepared for self-hosted streaming.
+                                </p>
+                            </div>
+                            <p
+                                dir="rtl"
+                                lang="ur"
+                                className="text-sm font-medium pt-1"
+                                style={{ color: 'var(--accent-text)' }}
+                            >
+                                نعت و نشید کی فہرست جلد دستیاب ہوگی
+                            </p>
+                        </div>
+                    ) : (
+                    <>
                     {/* ── Search (debounced) ───────────────────────────────── */}
                     <div className="relative">
                         <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
@@ -493,6 +511,8 @@ export default function NasheedPlayer() {
                                 />
                             ))}
                         </div>
+                    )}
+                    </>
                     )}
                 </div>
             </div>

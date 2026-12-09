@@ -12,7 +12,6 @@
 [![CodeQL: 0 Alerts](https://img.shields.io/badge/CodeQL-0%20Security%20Alerts-brightgreen.svg)](https://github.com/Ahmadnedariya786/siraj/security/code-scanning)
 [![F-Droid Ready](https://img.shields.io/badge/F--Droid-Ready-blue.svg)](metadata/com.siraj.app.yml)
 [![Zero Analytics](https://img.shields.io/badge/Privacy-100%25%20Zero%20Trackers-success.svg)](#-privacy-first-architecture)
-[![Nasheed Partner](https://img.shields.io/badge/Partner-No%20Copyright%20Nasheed-purple.svg)](https://nocopyrightnasheed.com/)
 
 <p align="center">
   <a href="https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk">
@@ -28,7 +27,15 @@
 
 ---
 
+## 🙏 Attribution
+
+Siraj is a modified fork of Noor Connect by Ubaid ur Rehman ([github.com/theredhacker0345/Noor-connect](https://github.com/theredhacker0345/Noor-connect)), distributed under GPL-3.0.
+
+---
+
 ## 📖 Table of Contents
+
+- [🙏 Attribution](#-attribution)
 
 - [🌙 Overview](#-overview)
 - [📲 Direct Downloads & Installation](#-direct-downloads--installation)
@@ -278,7 +285,8 @@ Siraj is open-source software licensed under the **GNU General Public License v3
 
 ```
 Siraj — Your Sacred Islamic Companion
-Copyright (C) 2026 Ahmad Nedariya and Siraj Contributors.
+Copyright (C) 2026 Ubaid ur Rehman (Noor Connect)
+Copyright (C) 2026 Ahmadnedariya786 (Siraj modifications)
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by

@@ -6,6 +6,14 @@
 export const CURRENT_APP_VERSION = '3.0.0';
 
 /**
+ * Optional base URL for self-hosted Nasheed audio CDN (e.g. Cloudflare R2 / Workers).
+ * When unset, the Nasheed player renders a local empty state with zero network calls.
+ */
+export const NASHEED_CDN_BASE = (
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_NASHEED_CDN_BASE) || ''
+).trim().replace(/\/+$/, '');
+
+/**
 * Metal Price Constants and Configuration
 * Fallback prices and conversion ratios for Zakat calculations
 */
