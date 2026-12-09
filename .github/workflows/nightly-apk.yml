@@ -246,9 +246,14 @@ jobs:
         if: steps.monotonic_guard.outputs.skip_publish != 'true'
         run: |
           set -euo pipefail
+          APP_VERSION=$(node -p "require('./package.json').version")
+          if [ -z "$APP_VERSION" ]; then
+            echo "❌ Failed to resolve APP_VERSION from package.json"
+            exit 1
+          fi
           for f in \
-            "Siraj-v${{ steps.prep.outputs.version }}.apk" \
-            "Siraj-v${{ steps.prep.outputs.version }}.apk.sha256" \
+            "Siraj-v${APP_VERSION}.apk" \
+            "Siraj-v${APP_VERSION}.apk.sha256" \
             "siraj-nightly.apk" \
             "siraj-nightly.apk.sha256" \
             "build-info.json" \
