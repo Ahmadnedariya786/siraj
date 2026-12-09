@@ -242,6 +242,41 @@ jobs:
               --cache-control "no-cache" || true
           fi
 
+      - name: Release Asset Hygiene Guard
+        if: steps.monotonic_guard.outputs.skip_publish != 'true'
+        run: |
+          set -euo pipefail
+          for f in \
+            "Siraj-v${{ steps.prep.outputs.version }}.apk" \
+            "Siraj-v${{ steps.prep.outputs.version }}.apk.sha256" \
+            "siraj-nightly.apk" \
+            "siraj-nightly.apk.sha256" \
+            "build-info.json" \
+            "version.json"; do
+            if [ ! -f "$f" ]; then
+              echo "❌ Missing expected release asset: $f"
+              exit 1
+            fi
+            if echo "$f" | grep -qiE "noor-?connect"; then
+              echo "❌ Forbidden legacy artifact name detected: $f"
+              exit 1
+            fi
+            case "$f" in
+              siraj-nightly.apk|siraj-nightly.apk.sha256|Siraj-v*.apk|Siraj-v*.apk.sha256|version.json|build-info.json)
+                echo "✅ Approved release asset: $f"
+                ;;
+              *)
+                echo "❌ Unapproved release asset pattern: $f"
+                exit 1
+                ;;
+            esac
+          done
+
+          if ls *noor* *Noor* 2>/dev/null | grep -qiE "noor-?connect"; then
+            echo "❌ Forbidden legacy artifact found in release workspace!"
+            exit 1
+          fi
+
       - name: Publish Official GitHub Release
         if: steps.monotonic_guard.outputs.skip_publish != 'true'
         env:
@@ -276,7 +311,7 @@ jobs:
           - **Smart Home Screen & Top Qaza Reminder:** Persistent top Qaza makeup banner, collapsible Nafl accordion, Makruh Waqt engine, and Phase 2 Worship & Fasting Journal with 3-month consistency heatmap.
           - **Phase 3 Quran & Cloud E-Books Suite:** Knuth-Plass DP balanced 7L/13L/15L Mushaf with 6-page memory prefetch, Smart Khatmah planner + Juz hub, 47 authentic reciters, 14+ Tafsir sources, and 5-Volume Tafseer Anwar-ul-Bayan Cloud CDN downloader.
           - **Home Screen Widgets & Security:** 1-tap pin widgets (including interactive Tasbeeh widget), SHA-256 Owner Security Vault, and 8/8 Deep X-Ray Diagnostics on com.siraj.app.
-          - **Visual Consistency & Polish:** 20-point visual sweep with sequential page fade transitions, themed custom bottom-sheet selectors for Zakat Calculator, 360px viewport zero-truncation guarantee, and full Urdu, Gujarati, & Hindi localization.
+          - **Visual Consistency & Polish:** 20-point visual sweep with sequential page fade transitions, themed custom bottom-sheet selectors for Zakat Calculator, 360px viewport zero-truncation guarantee, and English & Urdu (RTL Nastaliq) localization.
           EOF
 
           RELEASE_TITLE="Siraj v3.0.0 — Latest Official APK (Build ${{ steps.prep.outputs.sha_short }})"

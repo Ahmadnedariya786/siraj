@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Repo Hygiene Guard
+        run: npm run verify:hygiene
+
       - name: Run ESLint
         run: npm run lint
 

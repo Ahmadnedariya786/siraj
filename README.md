@@ -9,7 +9,8 @@
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Release: v3.0.0](https://img.shields.io/badge/Release-v3.0.0-emerald.svg)](https://github.com/Ahmadnedariya786/siraj/releases/latest)
 [![Status: Production Stable](https://img.shields.io/badge/Status-Production%20Stable-gold.svg)](https://github.com/Ahmadnedariya786/siraj)
-[![CodeQL: 0 Alerts](https://img.shields.io/badge/CodeQL-0%20Security%20Alerts-brightgreen.svg)](https://github.com/Ahmadnedariya786/siraj/security/code-scanning)
+[![Lint & TypeCheck](https://github.com/Ahmadnedariya786/siraj/actions/workflows/lint-typecheck.yml/badge.svg)](https://github.com/Ahmadnedariya786/siraj/actions/workflows/lint-typecheck.yml)
+[![Nightly APK Factory](https://github.com/Ahmadnedariya786/siraj/actions/workflows/nightly-apk.yml/badge.svg)](https://github.com/Ahmadnedariya786/siraj/actions/workflows/nightly-apk.yml)
 [![F-Droid Ready](https://img.shields.io/badge/F--Droid-Ready-blue.svg)](metadata/com.siraj.app.yml)
 [![Zero Analytics](https://img.shields.io/badge/Privacy-100%25%20Zero%20Trackers-success.svg)](#-privacy-first-architecture)
 
@@ -43,7 +44,7 @@ Siraj is a modified fork of Noor Connect by Ubaid ur Rehman ([github.com/theredh
 - [🌟 Flagship Subsystems & Capabilities](#-flagship-subsystems--capabilities)
   - [🕌 Deeniyat-Grade 4-Season Prayer Engine](#-deeniyat-grade-4-season-prayer-engine)
   - [🎨 8 Royal Dark-Luxury Themes & 5 Living Logo Editions](#-8-royal-dark-luxury-themes--5-living-logo-editions)
-  - [📱 7 Native Android Home Screen Widgets](#-7-native-android-home-screen-widgets)
+  - [📱 10 Native Android Home Screen Widgets](#-10-native-android-home-screen-widgets)
   - [🧭 True-North Qibla Finder & Nearby Mosques](#-true-north-qibla-finder--nearby-mosques)
   - [⚖️ Single-Source Qaza Tracker & Fidya Ledger](#-single-source-qaza-tracker--fidya-ledger)
   - [📖 Noble Quran, Audio Suite & Tafsir Explorer](#-noble-quran-audio-suite--tafsir-explorer)
@@ -71,15 +72,17 @@ Unlike conventional commercial Islamic mobile apps that monetize spiritual habit
 
 | Asset | Target | Size | Direct Link | Checksum |
 | :--- | :--- | :--- | :--- | :--- |
-| **siraj-nightly.apk** | Android 8.0+ (ARM64 / ARMv7 / x86_64) | ~14 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk.sha256) |
-| **Siraj-v3.0.0.apk** | Official Stable Release Asset | ~14 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk.sha256) |
+| **siraj-nightly.apk** | Android 8.0+ (ARM64 / ARMv7) | ~88 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk.sha256) |
+| **Siraj-v3.0.0.apk** | Android 8.0+ (ARM64 / ARMv7) — Official Release | ~88 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk.sha256) |
 | **version.json** | Fast In-App Auto-Updater Manifest | <1 KB | [View Manifest](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/version.json) | — |
+
+*(The ~88 MB package bundles the 100% offline Mushaf, 16 Hadith collections, Adhan audio, and 99 Names audio.)*
 
 ### Installing the APK on Android
 1. Tap **[Download Latest APK](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk)** directly on your Android phone.
 2. When prompted by your browser, select **Download anyway** and tap **Install**.
 3. If this is your first manual APK install, enable *"Allow from this source"* in Android Settings.
-4. Siraj includes an in-app turbo 4-thread parallel downloader: future updates can be checked and installed in 1 tap from `Settings > About Siraj` or the Home update banner.
+4. Siraj includes an in-app 6-stream parallel resumable downloader: future updates can be checked and installed in 1 tap from `Settings > About Siraj` or the Home update banner.
 
 ---
 
@@ -113,18 +116,18 @@ Captured directly from the live v3.0.0 production build across the **Royal Theme
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="assets/screenshots/4_zakat_calculator.png" alt="Zakat Calculator (Kiswah Noir)" width="100%" />
+      <img src="assets/screenshots/4_zakat_calculator.png" alt="Zakat Calculator (Haramain Noir)" width="100%" />
       <br/>
       <b>Zakat Calculator</b>
       <br/>
-      <sub>Kiswah Noir • Multi-Currency Nisab Assessment</sub>
+      <sub>Haramain Noir • Multi-Currency Nisab Assessment</sub>
     </td>
     <td align="center" width="33%">
-      <img src="assets/screenshots/5_tafsir_hadith.png" alt="Tafsir & Hadith (Istanbul Sapphire)" width="100%" />
+      <img src="assets/screenshots/5_tafsir_hadith.png" alt="Tafsir & Hadith (Royal Sapphire)" width="100%" />
       <br/>
       <b>Tafsir & Hadith Hub</b>
       <br/>
-      <sub>Istanbul Sapphire • 25+ Authentic Commentaries</sub>
+      <sub>Royal Sapphire • 25+ Authentic Commentaries</sub>
     </td>
     <td align="center" width="33%">
       <img src="assets/screenshots/6_qibla_compass.png" alt="Qibla Compass (Imperial Violet)" width="100%" />
@@ -147,7 +150,7 @@ Captured directly from the live v3.0.0 production build across the **Royal Theme
       <br/>
       <b>Services Hub</b>
       <br/>
-      <sub>Desert Scroll • 17 Integrated Spiritual Tools</sub>
+      <sub>Desert Scroll • 21 Integrated Spiritual Tools</sub>
     </td>
     <td align="center" width="33%">
       <img src="assets/screenshots/9_settings_themes.png" alt="Settings & Themes (Oxford Gold)" width="100%" />
@@ -176,17 +179,18 @@ Captured directly from the live v3.0.0 production build across the **Royal Theme
 - **Auto-DND Silent Mode**: Automatically mutes the phone during Jamaat prayer windows to prevent disruptions.
 
 ### 🎨 8 Royal Dark-Luxury Themes & 5 Living Logo Editions
-- **8 Exquisite Themes**: `Kiswah Noir`, `Istanbul Sapphire`, `Oxford Gold`, `Imperial Violet`, `Burgundy Velvet`, `Desert Scroll`, `Madinah Emerald`, and `Persian Indigo`—all enforced with 17 root CSS tokens and plain CSS fallbacks.
+- **8 Exquisite Themes**: `Oxford Gold`, `Haramain Noir`, `Imperial Violet`, `Burgundy Velvet`, `Desert Scroll`, `Royal Sapphire`, `Madinah Emerald`, and `Persian Indigo`—all enforced with 17 root CSS tokens and plain CSS fallbacks.
 - **8 Adaptive Navigation Bars**: Floating glass, segmented pill, and luxury dock styles with Navbar Style Override settings.
 - **5 Theme-Adaptive Living Logo Editions**:
-  1. **Edition 1 — Luminous Sanctuary Arch (Flagship)**: Layered translucent pointed Islamic arch with glowing dome and radiant crescent & star.
-  2. **Edition 2 — Kaaba Orbit**: Minimal isometric Kaaba surrounded by a luminous geometric Tawaf orbital ring and 3 celestial light orbs.
-  3. **Edition 3 — Prayer Niche Arch**: Layered dual-arch silhouette with muqarnas stepped fringe accents and central crescent.
-  4. **Edition 4 — Dawn Horizon**: Spherical Fajr/Maghrib dome rising over crisp geometric horizontal reflection lines.
-  5. **Edition 5 — Siraj Star Emblem**: Luminous central lamp (Fanous) framed within an 8-point Rub el Hizb architectural star.
+  1. **Edition 1 — Royal Mihrab (Flagship)**: Layered translucent pointed Islamic arch with glowing dome and radiant crescent & flame.
+  2. **Edition 2 — Kaaba Orbit**: Minimal isometric Kaaba surrounded by a luminous geometric Tawaf orbital ring and celestial light orb.
+  3. **Edition 3 — Haramain Crest**: Layered dual-arch silhouette with twin minaret spires and central crescent.
+  4. **Edition 4 — Mamluk Star**: Interlocking 8-point Rub el Hizb architectural star framing a central jewel.
+  5. **Edition 5 — Siraj Star**: Luminous central lamp (Fanous) framed within an octagonal star sanctuary.
   *(All logos use pure layered SVG `<linearGradient>` and `<radialGradient>` without any performance-degrading `backdrop-filter` or SVG `drop-shadow`).*
+- **Languages**: `English & Urdu (RTL Nastaliq)`.
 
-### 📱 7 Native Android Home Screen Widgets
+### 📱 10 Native Android Home Screen Widgets
 Fully native Android app widgets optimized for direct-boot awareness, battery conservation, and zero UI stutter:
 1. **Siraj • Circular Progress-Arc Clock (`2×2` / `3×2`)**: Canvas-rendered circular prayer arc with native `TextClock`.
 2. **Siraj • 6-Prayer Compact Strip (`4×1`)**: Ultra-compact 1-row prayer launcher highlighting the active/next prayer.
@@ -195,6 +199,9 @@ Fully native Android app widgets optimized for direct-boot awareness, battery co
 5. **Siraj • Daily Hadith (`4×2`)**: Daily Prophetic guidance with narrator, grade, and source citation.
 6. **Siraj • Quran Progress & Streak (`4×2`)**: Real-time tracking of daily pages, active streak, and Khatmah percentage.
 7. **Siraj • Live Interactive Tasbeeh (`2×2`)**: Direct tap-to-increment dhikr counter with native haptic pulses.
+8. **Siraj • Qibla Compass (`4×2`)**: Live Qibla bearing & distance indicator from your home screen.
+9. **Siraj • Ramadan Countdown (`4×1`)**: Hijri Ramadan countdown & daily fasting window strip.
+10. **Siraj • Daily Asma-ul-Husna (`2×2`)**: Daily Name of Allah with Arabic calligraphy and English/Urdu meaning.
 
 ### 🧭 True-North Qibla Finder & Nearby Mosques
 - **Sensor Fusion**: Combines accelerometer, magnetometer, and gyroscope readings with NOAA solar azimuth cross-validation and shortest-arc angular smoothing.
@@ -213,7 +220,7 @@ Fully native Android app widgets optimized for direct-boot awareness, battery co
 - **Balanced Knuth-Plass Mushaf**: Uniform font scaling across `7L`, `13L`, and `15L` traditional page layouts with anti-orphan word distribution.
 - **Synchronous In-Memory Cache**: 6-page memory prefetch sliding window ($N-2$ to $N+4$) delivers instantaneous page flips.
 - **47 Authentic Reciters**: Background continuous audio playback with verse-by-verse highlighting.
-- **25+ Commentary Editions**: Authentic offline commentaries in English, Urdu, Arabic, Bengali, and French.
+- **25+ Commentary Editions**: Authentic offline commentaries in English & Urdu (RTL Nastaliq) and Arabic.
 
 ### 📚 Cloud E-Books Library (5-Volume Tafseer Anwar-ul-Bayan)
 - **Multi-Threaded CDN Downloader**: Download and read the complete 5-Volume *Tafseer Anwar-ul-Bayan* in high fidelity.
@@ -241,7 +248,7 @@ Fully native Android app widgets optimized for direct-boot awareness, battery co
    - Protected by salted SHA-256 zero-knowledge cryptographic verification.
    - Zero plain-text key storage in source code or Git history.
 3. **Deep X-Ray Diagnostics Engine**:
-   - Built-in 8-point automated health scan covering storage integrity, notification channels, exact alarms, widget sync, and sensors.
+   - Built-in 14-point automated health scan covering storage integrity, notification channels, exact alarms, widget sync, and sensors.
 
 ---
 
