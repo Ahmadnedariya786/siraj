@@ -4,15 +4,13 @@
  * with strict timeouts, clear permission handling, and zero freeze.
  */
 
-import { Capacitor } from '@capacitor/core';
 import { Geolocation } from '@capacitor/geolocation';
+import { platformCapabilities } from './platform-capabilities';
 
 export const isAndroidWebView = (): boolean => {
   if (typeof window === 'undefined') return false;
   const hasAndroidBridge = Boolean((window as unknown as Record<string, unknown>).AndroidBridge);
-  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-  const isWvOrAndroidVer = /wv|Android.*Version\/[0-9]/i.test(ua);
-  return hasAndroidBridge || isWvOrAndroidVer;
+  return hasAndroidBridge || platformCapabilities.isNativeAndroid;
 };
 
 export interface LocationCoordinates {
@@ -33,7 +31,7 @@ export class GeolocationService {
    * Check if geolocation is supported
    */
   static isSupported(): boolean {
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       return true;
     }
     return typeof navigator !== 'undefined' && 'geolocation' in navigator;
@@ -43,7 +41,7 @@ export class GeolocationService {
    * Check current permission status
    */
   static async checkPermissions(): Promise<PermissionStatus> {
-    const isNative = Capacitor.isNativePlatform() || (typeof window !== 'undefined' && Boolean(window.AndroidBridge));
+    const isNative = platformCapabilities.isNativeAndroid || (typeof window !== 'undefined' && Boolean(window.AndroidBridge));
 
     // Helper: check if location or city is already configured in localStorage
     const hasStoredLocation = (): boolean => {
@@ -143,7 +141,7 @@ export class GeolocationService {
       return true;
     }
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         const result = await Geolocation.requestPermissions({
           permissions: ['location', 'coarseLocation']
@@ -250,7 +248,7 @@ export class GeolocationService {
       return Promise.race([androidPromise, timeoutPromise]);
     }
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       const nativePromise = (async (): Promise<LocationCoordinates> => {
         // Check and request permissions first if needed
         try {
@@ -353,7 +351,7 @@ export class GeolocationService {
     const enableHighAccuracy = options?.enableHighAccuracy ?? true;
     const maximumAge = options?.maximumAge ?? 300000;
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         if (!Geolocation || typeof Geolocation.watchPosition !== 'function') {
           return "";
@@ -423,7 +421,7 @@ export class GeolocationService {
     if (!watchId) return;
 
     try {
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         if (Geolocation && typeof Geolocation.clearWatch === 'function') {
           await Geolocation.clearWatch({ id: watchId });
         }

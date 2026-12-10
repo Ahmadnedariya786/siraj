@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { offlineSyncService } from './offline-sync-service';
 import { offlineQuranStorage } from './offline-quran-storage';
 
@@ -59,7 +60,7 @@ export class BackgroundSyncManager {
 
   private async isBackgroundSyncSupported(): Promise<boolean> {
     // Check if running on native platform
-    if (!Capacitor.isNativePlatform()) {
+    if (!platformCapabilities.isNativeAndroid) {
       return false;
     }
 
@@ -321,7 +322,7 @@ if (typeof window !== 'undefined') {
 
 // Service Worker registration for web platforms
 export async function registerServiceWorker(): Promise<void> {
-  if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
+  if ('serviceWorker' in navigator && !platformCapabilities.isNativeAndroid) {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js');
       
@@ -342,7 +343,7 @@ export async function registerServiceWorker(): Promise<void> {
 
 // Periodic Sync API for web platforms
 export async function requestPeriodicSync(): Promise<void> {
-  if ('serviceWorker' in navigator && !Capacitor.isNativePlatform()) {
+  if ('serviceWorker' in navigator && !platformCapabilities.isNativeAndroid) {
     try {
       const registration = await navigator.serviceWorker.ready;
       

@@ -6,6 +6,7 @@
 import { unifiedNotifications } from './unified-notifications';
 import { GeolocationService } from './geolocation-service';
 import { openDeviceAppSettings } from './device-settings';
+import { platformCapabilities } from './platform-capabilities';
 
 export type PermissionType = 'location' | 'notifications';
 
@@ -47,8 +48,7 @@ class PermissionManager {
   }
 
   private detectPlatform(): PlatformType {
-    const capacitor = (window as any).Capacitor;
-    if (capacitor && capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       return 'mobile';
     }
     return 'web';

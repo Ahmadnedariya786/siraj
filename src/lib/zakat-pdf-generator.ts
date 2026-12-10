@@ -20,6 +20,7 @@ import {
 } from '@/components/NoorDynamicLogo';
 import type { PdfPrintMode } from './logo-spec';
 import { buildA4CertificatePdfVectorStream } from './pdf-vector-logo';
+import { exportWebFileWithShareFallback, platformCapabilities } from './platform-capabilities';
 
 const PDF_PRINT_MODE_KEY = 'siraj_pdf_print_mode';
 
@@ -1298,7 +1299,7 @@ export async function shareZakatPdfReport(
   const pdfBlob = await generateZakatReportPdf(data);
 
   // Priority 1: Native AndroidBridge (via MainActivity.java)
-  if (typeof window !== 'undefined') {
+  if (platformCapabilities.isNativeAndroid && typeof window !== 'undefined') {
     const androidBridge = (window as unknown as { AndroidBridge?: { shareBase64Pdf?: (b64: string, name: string, title: string) => void } }).AndroidBridge;
     if (androidBridge && typeof androidBridge.shareBase64Pdf === 'function') {
       try {
@@ -1311,46 +1312,21 @@ export async function shareZakatPdfReport(
     }
   }
 
-  // Priority 2: Web Share Level 2 File Sharing
-  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.canShare) {
-    try {
-      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-      if (navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({
-          files: [pdfFile],
-          title: 'Siraj — Zakat Al-Māl Report',
-          text: summaryText,
-        });
-        return { success: true, method: 'web-share-file' };
-      }
-    } catch {
-      // User cancelled share or file sharing unsupported, fallback to download
-    }
-  }
-
-  // Priority 3: Automatic .pdf Download + Text Share Fallback
+  // Priority 2 & 3: Web Share Level 2 File Sharing, else direct .pdf download
   try {
-    const blobUrl = URL.createObjectURL(pdfBlob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
-
-    // If text share is available, also invoke for user convenience
-    if (typeof navigator !== 'undefined' && navigator.share) {
-      try {
-        await navigator.share({
-          title: 'Siraj — Zakat Al-Māl Report',
-          text: summaryText,
-        });
-      } catch {
-        // Handled silently
-      }
+    const outcome = await exportWebFileWithShareFallback({
+      blob: pdfBlob,
+      filename: fileName,
+      mimeType: 'application/pdf',
+      title: 'Siraj — Zakat Al-Māl Report',
+      text: summaryText,
+    });
+    if (outcome === 'shared') {
+      return { success: true, method: 'web-share-file' };
     }
-
+    if (outcome === 'cancelled') {
+      return { success: true, method: 'web-share-cancelled' };
+    }
     return { success: true, method: 'download-fallback' };
   } catch (err) {
     console.error('[ZakatPdfGenerator] Failed to download PDF fallback:', err);

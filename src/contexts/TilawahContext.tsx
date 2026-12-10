@@ -32,6 +32,7 @@ import {
   logHandledOfflineAudio,
   resolveAudioPlaybackUrl,
 } from '@/lib/offline-audio';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import {
   emitAudioTilawahDiag,
   getAudioReliabilityStrings,
@@ -510,7 +511,7 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Update MediaSession lock-screen & notification metadata
   useEffect(() => {
-    if (typeof window === 'undefined' || !('mediaSession' in navigator) || !surahInfo) return;
+    if (!platformCapabilities.supportsMediaSession || !surahInfo) return;
 
     try {
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -518,10 +519,14 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
         artist: reciter.name,
         album: 'Siraj Tilawah',
         artwork: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
         ],
       });
+
+      if ('playbackState' in navigator.mediaSession) {
+        navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+      }
 
       navigator.mediaSession.setActionHandler('play', () => {
         audioRef.current?.play().catch(() => {});
@@ -538,8 +543,19 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     } catch {
       // MediaSession safe catch
     }
+
+    return () => {
+      try {
+        navigator.mediaSession.setActionHandler('play', null);
+        navigator.mediaSession.setActionHandler('pause', null);
+        navigator.mediaSession.setActionHandler('previoustrack', null);
+        navigator.mediaSession.setActionHandler('nexttrack', null);
+      } catch {
+        // MediaSession cleanup safe catch
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentSurah, currentAyah, surahInfo, reciter]);
+  }, [currentSurah, currentAyah, surahInfo, reciter, isPlaying]);
 
   // Execute playback of a given ayah with 8s timeout, 1x retry, mirror failover, and stale-load guard
   const playAyahInternal = useCallback(

@@ -55,8 +55,16 @@ import {
   type AdvanceReminderMinutes,
   type AutoDndDurationMinutes,
 } from '@/lib/smart-salah';
-import { Capacitor } from '@capacitor/core';
 import { rerunPermissionOnboarding } from '@/lib/onboarding-permissions';
+import {
+  ANDROID_APK_RELEASE_URL,
+  platformCapabilities,
+} from '@/lib/platform-capabilities';
+import {
+  getWebFallbackCopy,
+  resolveWebFallbackLocale,
+} from '@/lib/web-fallback-strings';
+import { WebCapabilityMatrixCard } from '@/components/WebCapabilityMatrixCard';
 import {
   getDiagnosticEntries,
   getRecentBreadcrumbs,
@@ -388,6 +396,12 @@ const SettingsSubPage: React.FC = () => {
   const { toast } = useToast();
   const { language, setLanguage, t, ui, isRTL } = useLanguage();
   const appearanceStrings = useMemo(() => getAppearanceUIStrings(language), [language]);
+  const webLocale = resolveWebFallbackLocale(language);
+  const webCopy = getWebFallbackCopy(webLocale);
+  const isNativeAndroid = platformCapabilities.isNativeAndroid;
+  const supportsExactAlarms = platformCapabilities.supportsExactAlarms;
+  const supportsOtaApk = platformCapabilities.supportsOtaApk;
+  const supportsLauncherAlias = platformCapabilities.supportsLauncherAlias;
   const {
     animationEnabled,
     setAnimationEnabled,
@@ -852,7 +866,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
     let nativeCount = 0;
     let kDiag: AlarmKernelDiagnostics | null = null;
 
-    if (Capacitor.isNativePlatform()) {
+    if (supportsExactAlarms) {
       const [diagRes, oem] = await Promise.all([
         nativeAdhan.getAlarmKernelDiagnostics().catch(() => null),
         BatteryOptimization.getOemGuidance().catch(() => null),
@@ -883,6 +897,17 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       if (oem) {
         setOemGuidance(oem);
       }
+    }
+
+    if (!supportsExactAlarms) {
+      const browserAllowed =
+        typeof Notification !== 'undefined' && Notification.permission === 'granted';
+      setOsNotificationStatus({
+        notifications: browserAllowed,
+        exactAlarm: false,
+        pendingCount: 0,
+      });
+      return;
     }
 
     const bridge = typeof window !== 'undefined' ? (window as any).AndroidBridge : undefined;
@@ -927,7 +952,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       try {
         const pending = await LocalNotifications.getPending();
         const items = pending.notifications || [];
-        if (Capacitor.isNativePlatform()) {
+        if (supportsExactAlarms) {
           reminderCount = items.filter(
             (n) =>
               n.extra?.type !== 'prayer_reminder' &&
@@ -948,7 +973,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       exactAlarm: exactAllowed !== null ? exactAllowed : true,
       pendingCount: nativeCount + reminderCount,
     });
-  }, []);
+  }, [supportsExactAlarms]);
 
   const handleResyncPrayerAlarms = async () => {
     setIsResyncingAlarms(true);
@@ -981,6 +1006,35 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
     const rakah = PRAYER_RAKAH_BREAKDOWN[pName] || '2 Sunnah • 2 Fardh';
 
     // Single-Pipeline: on native Android use AndroidBridge exclusively (no duplicate LocalNotifications!)
+    if (!supportsExactAlarms) {
+      if (typeof Notification !== 'undefined') {
+        try {
+          if (Notification.permission === 'default') {
+            await Notification.requestPermission();
+          }
+          if (Notification.permission === 'granted') {
+            new Notification(`🕌 ${pName} Prayer • ${pTime}`, {
+              body: `${hadith.arabic} — ${cleanRef} (${hadith.reference})`,
+              icon: '/icon-192x192.png',
+              tag: 'siraj-test-prayer',
+            });
+          }
+        } catch (webNotifErr) {
+          console.debug('[WebNotif] Test notification skipped:', webNotifErr);
+        }
+      }
+      refreshOsNotificationStatus(false);
+      setTimeout(() => setIsTestingDrawer(false), 600);
+      toast({
+        title: webCopy.testBrowserNotifBtn,
+        description:
+          typeof Notification !== 'undefined' && Notification.permission === 'granted'
+            ? `${pName} (${pTime})`
+            : webCopy.adhanWebBannerDesc,
+      });
+      return;
+    }
+
     const bridge = typeof window !== 'undefined' ? (window as any).AndroidBridge : undefined;
     if (bridge && typeof bridge.triggerTestPrayerNotification === 'function') {
       try {
@@ -1044,14 +1098,11 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
 
   const handleTest60sAlarm = async () => {
     const { name: pName, time: pTime } = getNextUpcomingPrayerInfo();
-    const hadith = getPrayerHadith(pName, hadithLang);
-    const cleanRef = stripTrailingHadithRef(hadith.translation, hadith.reference);
-    const rakah = PRAYER_RAKAH_BREAKDOWN[pName] || '2 Sunnah • 2 Fardh';
 
     setAlarmCountdown(60);
 
     // 100% identical AlarmManager.setAlarmClock() -> PrayerAlarmReceiver path for now + 60_000ms
-    if (Capacitor.isNativePlatform()) {
+    if (supportsExactAlarms) {
       try {
         await nativeAdhan.scheduleTest60sAlarm(pName, pTime, true);
         setTimeout(() => {
@@ -1059,28 +1110,6 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
         }, 300);
       } catch (err) {
         console.warn('Native scheduleTest60sAlarm failed:', err);
-      }
-    } else {
-      try {
-        await localNotifications.ensureHadithChannel();
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: 9901,
-              title: `🕌 ${pName} Prayer • ${pTime}`,
-              body: `${hadith.arabic} — ${cleanRef} (${hadith.reference})`,
-              largeBody: `Hayya 'alas-Salah — Time for ${pName}\n📿 ${rakah}\n${hadith.arabic}\n${cleanRef}\n— ${hadith.reference}`,
-              summaryText: `${pName} Prayer • Siraj`,
-              channelId: 'siraj_prayers_v3',
-              schedule: { at: new Date(Date.now() + 60000), allowWhileIdle: true },
-              sound: 'default',
-              smallIcon: 'ic_stat_siraj',
-              iconColor: '#D4AF37',
-            },
-          ],
-        });
-      } catch (err) {
-        console.warn('LocalNotifications 60s alarm schedule failed:', err);
       }
     }
 
@@ -1204,27 +1233,29 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       refreshData();
       const unsubscribe = subscribeDiagnostics(refreshData);
 
-      checkNightlyUpdate(false)
-        .then(setUpdateResult)
-        .catch((err) => {
-          // Handled initial background update check error
-          const msg = formatUpdateError(err);
-          setUpdateResult({
-            hasUpdate: false,
-            status: 'Check failed',
-            statusReason: msg,
-            installedCommit: BUILD_COMMIT,
-            installedBuildTime: BUILD_TIME,
-            currentBuildTime: BUILD_TIME,
-            currentBuildCommit: BUILD_COMMIT,
-            remoteCommit: undefined,
-            latestApkUploadedAt: undefined,
-            release: null,
-            lastChecked: Date.now(),
-            fromCache: false,
-            error: msg,
+      if (supportsOtaApk) {
+        checkNightlyUpdate(false)
+          .then(setUpdateResult)
+          .catch((err) => {
+            // Handled initial background update check error
+            const msg = formatUpdateError(err);
+            setUpdateResult({
+              hasUpdate: false,
+              status: 'Check failed',
+              statusReason: msg,
+              installedCommit: BUILD_COMMIT,
+              installedBuildTime: BUILD_TIME,
+              currentBuildTime: BUILD_TIME,
+              currentBuildCommit: BUILD_COMMIT,
+              remoteCommit: undefined,
+              latestApkUploadedAt: undefined,
+              release: null,
+              lastChecked: Date.now(),
+              fromCache: false,
+              error: msg,
+            });
           });
-        });
+      }
 
       return () => {
         unsubscribe();
@@ -1239,7 +1270,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       window.removeEventListener('apkDownloadProgress', handleApkProgress as EventListener);
       window.removeEventListener('noor-ota-event-logged', handleOtaEventLogged);
     };
-  }, [sectionId]);
+  }, [sectionId, supportsOtaApk]);
 
   const handleManualCheckUpdate = async () => {
     recordBreadcrumb('UPDATE_CHECK', 'Manual check triggered in Settings > About');
@@ -1657,23 +1688,34 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 />
               </div>
 
-              <div className="flex items-center justify-between py-1 border-t border-[var(--border)] pt-3 gap-3">
-                <div className="min-w-0 flex-1">
-                  <Label className="text-sm font-bold">{appearanceStrings.themedIconsTitle}</Label>
-                  <p className="text-xs text-[var(--text-secondary)]">{appearanceStrings.themedIconsSubtitle}</p>
+              {supportsLauncherAlias ? (
+                <div className="flex items-center justify-between py-1 border-t border-[var(--border)] pt-3 gap-3">
+                  <div className="min-w-0 flex-1">
+                    <Label className="text-sm font-bold">{appearanceStrings.themedIconsTitle}</Label>
+                    <p className="text-xs text-[var(--text-secondary)]">{appearanceStrings.themedIconsSubtitle}</p>
+                  </div>
+                  <Switch
+                    checked={followSystemThemedIcons}
+                    onCheckedChange={(checked) => {
+                      setFollowSystemThemedIcons(checked);
+                      toast({
+                        title: checked
+                          ? 'System themed monochrome icons enabled'
+                          : 'System themed icons disabled (Royal Jewel active)',
+                      });
+                    }}
+                  />
                 </div>
-                <Switch
-                  checked={followSystemThemedIcons}
-                  onCheckedChange={(checked) => {
-                    setFollowSystemThemedIcons(checked);
-                    toast({
-                      title: checked
-                        ? 'System themed monochrome icons enabled'
-                        : 'System themed icons disabled (Royal Jewel active)',
-                    });
-                  }}
-                />
-              </div>
+              ) : (
+                <div
+                  dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                  className="border-t border-[var(--border)] pt-3"
+                >
+                  <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                    {webCopy.launcherIconAndroidOnlyNote}
+                  </p>
+                </div>
+              )}
             </Card>
 
             {/* Icon Identity Preview Card (6 real optical & surface sizes + deep-link to About grid) */}
@@ -1690,8 +1732,10 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   <div className="flex items-center justify-between gap-2 min-w-0">
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        <Label className="text-sm font-bold truncate">Icon Identity</Label>
-                        {followSystemThemedIcons && (
+                        <Label className="text-sm font-bold truncate">
+                          {supportsLauncherAlias ? 'Icon Identity' : webCopy.appAndSplashLogoTitle}
+                        </Label>
+                        {supportsLauncherAlias && followSystemThemedIcons && (
                           <span className="px-1.5 py-0.5 rounded-full text-[9.5px] font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--border)] shrink-0">
                             Themed
                           </span>
@@ -1809,21 +1853,35 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
           <div className="space-y-4">
             <ThemePicker />
 
-            {/* App Logo & Home Icon (5 Royal Emblems) Card */}
+            {/* App Logo & Home Icon / App & Splash Logo (5 Royal Emblems) Card */}
             <Card className="p-4 space-y-3 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
-              <div>
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">App Logo & Home Icon</h3>
+              <div dir={!supportsLauncherAlias && webLocale === 'ur' ? 'rtl' : 'ltr'}>
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">
+                  {supportsLauncherAlias ? 'App Logo & Home Icon' : webCopy.appAndSplashLogoTitle}
+                </h3>
                 <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Choose from 5 royal emblem editions. Synchronized across splash, in-app headers, and Android home screen icon.
+                  {supportsLauncherAlias
+                    ? 'Choose from 5 royal emblem editions. Synchronized across splash, in-app headers, and Android home screen icon.'
+                    : webCopy.appAndSplashLogoDesc}
                 </p>
               </div>
               <NoorLogoVisualPicker
                 onSelect={(ed) => {
                   toast({
-                    title: `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`,
+                    title: supportsLauncherAlias
+                      ? `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`
+                      : `✓ ${webCopy.appAndSplashLogoToastPrefix} ${NOOR_LOGO_EDITIONS[ed]?.name}`,
                   });
                 }}
               />
+              {!supportsLauncherAlias && (
+                <p
+                  dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                  className="text-[11px] text-[var(--text-secondary)] leading-relaxed pt-1 border-t border-[var(--border)]"
+                >
+                  {webCopy.launcherIconAndroidOnlyNote}
+                </p>
+              )}
             </Card>
           </div>
         )}
@@ -1980,7 +2038,90 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
         {/* NOTIFICATIONS SECTION */}
         {sectionId === 'notifications' && (
           <div className="space-y-4">
-            {/* Live OS Alarm Status Card & Kernel Inspector */}
+            {!supportsExactAlarms ? (
+              <Card
+                dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                data-testid="web-notifications-card"
+                className="p-4 space-y-3 rounded-2xl border overflow-hidden"
+                style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
+              >
+                <div className="flex items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0 flex-1">
+                    <Label className="text-xs font-bold uppercase tracking-wider text-[var(--accent-text)] flex items-center gap-1.5">
+                      <Bell className="w-4 h-4 shrink-0" />
+                      <span>{webCopy.webNotificationsCardTitle}</span>
+                    </Label>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                      {webCopy.webNotificationsCardSub}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => refreshOsNotificationStatus(false)}
+                    title="Refresh status"
+                    className="p-1.5 rounded-lg border text-[var(--text-secondary)] hover:text-[var(--text-primary)] active:scale-95 transition-all shrink-0"
+                    style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div
+                  className="p-3 rounded-xl border space-y-2"
+                  style={{ background: 'var(--surface-2)', borderColor: 'var(--border)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                      {webCopy.browserPermLabel}:
+                    </span>
+                    <span className="text-xs font-bold text-[var(--accent-text)]">
+                      {typeof Notification === 'undefined'
+                        ? webCopy.permUnsupported
+                        : Notification.permission === 'granted'
+                        ? webCopy.permGranted
+                        : Notification.permission === 'denied'
+                        ? webCopy.permDenied
+                        : webCopy.permPrompt}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                    {webCopy.adhanWebBannerDesc}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={isTestingDrawer}
+                    onClick={handleTestDrawerNow}
+                    className="rounded-xl font-bold text-xs h-10 px-3 gap-1.5 active:scale-95 transition-all"
+                    style={{ borderColor: 'var(--border)', background: 'var(--surface-2)' }}
+                  >
+                    <Bell className="w-3.5 h-3.5 text-[var(--accent-text)] shrink-0" />
+                    <span>
+                      {typeof Notification !== 'undefined' && Notification.permission === 'granted'
+                        ? webCopy.testBrowserNotifBtn
+                        : webCopy.enableBrowserNotifBtn}
+                    </span>
+                  </Button>
+                  <a
+                    href={ANDROID_APK_RELEASE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="h-10 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95"
+                    style={{
+                      background: 'var(--accent)',
+                      color: 'var(--on-accent)',
+                    }}
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>{webCopy.getAndroidApk}</span>
+                  </a>
+                </div>
+              </Card>
+            ) : (
+            /* Live OS Alarm Status Card & Kernel Inspector (Native Android Only) */
             <Card
               className="p-4 space-y-3 rounded-2xl border overflow-hidden"
               style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
@@ -2015,7 +2156,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   const anyFardEnabled =
                     Object.values(fardAlerts).some(Boolean) &&
                     localNotifications.arePrayerNotificationsEnabled();
-                  const isNative = Capacitor.isNativePlatform();
+                  const isNative = isNativeAndroid;
                   const osNext = kernelDiag?.osNextAlarmClock || 'NONE';
                   const fallbackNext = kernelDiag?.nextScheduledPrayer || 'NONE';
                   const nativeArmedCount = kernelDiag?.scheduledCount ?? 0;
@@ -2079,7 +2220,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
                     Battery Mode:
                   </span>
-                  {!Capacitor.isNativePlatform() || kernelDiag?.batteryUnrestricted !== false ? (
+                  {!isNativeAndroid || kernelDiag?.batteryUnrestricted !== false ? (
                     <span className="text-xs font-bold text-emerald-400">
                       Unrestricted ✓
                     </span>
@@ -2096,7 +2237,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   )}
                 </div>
 
-                {Capacitor.isNativePlatform() && oemGuidance?.tip && (
+                {isNativeAndroid && oemGuidance?.tip && (
                   <div className="pt-1.5 border-t border-[var(--border)] space-y-1.5">
                     <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
                       <span className="font-semibold text-[var(--text-primary)]">
@@ -2218,7 +2359,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               </div>
 
               {/* Collapsible Native Alarm Trace Log */}
-              {Capacitor.isNativePlatform() && (
+              {isNativeAndroid && (
                 <div className="pt-1 border-t border-[var(--border)]">
                   <button
                     type="button"
@@ -2251,6 +2392,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 </div>
               )}
             </Card>
+            )}
 
             {/* 5 Fard Prayer OS Notification Drawer Toggles */}
             <Card className="p-4 space-y-3 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
@@ -3025,15 +3167,33 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               <div
                 id="about-logo-edition-grid"
                 data-about-active-edition={logoEdition}
-                className="pt-2 pb-1 w-full max-w-sm mx-auto"
+                className="pt-2 pb-1 w-full max-w-sm mx-auto space-y-2"
               >
+                {!supportsLauncherAlias && (
+                  <p
+                    dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                    className="text-[11px] font-bold text-[var(--accent-text)]"
+                  >
+                    {webCopy.appAndSplashLogoTitle}
+                  </p>
+                )}
                 <NoorLogoVisualPicker
                   onSelect={(ed) => {
                     toast({
-                      title: `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`,
+                      title: supportsLauncherAlias
+                        ? `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`
+                        : `✓ ${webCopy.appAndSplashLogoToastPrefix} ${NOOR_LOGO_EDITIONS[ed]?.name}`,
                     });
                   }}
                 />
+                {!supportsLauncherAlias && (
+                  <p
+                    dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                    className="text-[10.5px] text-[var(--text-secondary)] leading-relaxed"
+                  >
+                    {webCopy.launcherIconAndroidOnlyNote}
+                  </p>
+                )}
               </div>
               <div className="pt-2 space-y-1 max-w-xs mx-auto">
                 <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -3053,7 +3213,69 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               View Release Changelog
             </Button>
 
-            {/* Software Updates / Nightly Build */}
+            {/* Software Updates (Android OTA vs Web App Build) */}
+            {!supportsOtaApk ? (
+              <Card
+                dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                data-testid="web-software-updates-card"
+                className="p-4 space-y-3 rounded-2xl border border-border w-full max-w-full box-border overflow-hidden"
+                style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Globe className="w-4 h-4 text-[var(--accent)] shrink-0" />
+                    <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      {webCopy.webAppBuildLabel}
+                    </Label>
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--success)]">
+                    <Check className="w-3.5 h-3.5 shrink-0" />
+                    <span>{webCopy.webBuildStatusReady}</span>
+                  </span>
+                </div>
+
+                <div className="space-y-1.5 p-3 rounded-xl bg-muted/40 text-xs">
+                  <div className="flex items-baseline gap-1.5 truncate">
+                    <span className="font-semibold text-foreground/80 shrink-0">
+                      {webCopy.webBuildVersionLabel}:
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground truncate" dir="ltr">
+                      <bdi dir="ltr">v{CURRENT_APP_VERSION}</bdi>
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 truncate">
+                    <span className="font-semibold text-foreground/80 shrink-0">
+                      {webCopy.webBuildCommitLabel}:
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground truncate" dir="ltr">
+                      <bdi dir="ltr">{formatCommit(BUILD_COMMIT)}</bdi>
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-1.5 truncate">
+                    <span className="font-semibold text-foreground/80 shrink-0">
+                      {webCopy.webBuildTimeLabel}:
+                    </span>
+                    <span className="font-mono text-[11px] text-muted-foreground truncate" dir="ltr">
+                      <bdi dir="ltr">{formatDateTime(BUILD_TIME)}</bdi>
+                    </span>
+                  </div>
+                </div>
+
+                <a
+                  href={ANDROID_APK_RELEASE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full h-10 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                  style={{
+                    background: 'var(--accent)',
+                    color: 'var(--on-accent)',
+                  }}
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>{webCopy.getAndroidApk}</span>
+                </a>
+              </Card>
+            ) : (
             <Card
               className="p-4 space-y-3 rounded-2xl border border-border w-full max-w-full box-border overflow-hidden"
               style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflow: 'hidden' }}
@@ -3236,6 +3458,10 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 )
               )}
             </Card>
+            )}
+
+            {/* Web & Android Capabilities Matrix (Web Only) */}
+            {!isNativeAndroid && <WebCapabilityMatrixCard language={language} />}
 
             {/* OWNER SECURITY VAULT & DEEP X-RAY DIAGNOSTICS (Stealth 5-Tap Mode: Both Appear & Lock Together) */}
             {isOwnerUnlocked && (
@@ -3286,7 +3512,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 <div className="px-2.5 py-1 rounded-lg bg-muted/40 border border-border/60 flex items-center gap-1.5">
                   <span className="text-muted-foreground text-[10px]">Device:</span>
                   <span className="font-semibold text-foreground/80 text-[10px]">
-                    {Capacitor.isNativePlatform() ? 'Android' : 'Web'} • {typeof window !== 'undefined' ? `${window.innerWidth}×${window.innerHeight}` : '360×800'}
+                    {isNativeAndroid ? 'Android' : 'Web'} • {typeof window !== 'undefined' ? `${window.innerWidth}×${window.innerHeight}` : '360×800'}
                   </span>
                 </div>
               </div>
@@ -3946,7 +4172,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   className="w-full h-8 text-xs rounded-xl border-[var(--border)] hover:bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium flex items-center justify-center gap-1.5"
                   onClick={async () => {
                     const rerunAction = async () => {
-                      if (!Capacitor.isNativePlatform()) {
+                      if (!supportsExactAlarms) {
                         toast({
                           title: 'Native Only',
                           description: 'Permission onboarding flow is only available on Android native app.',

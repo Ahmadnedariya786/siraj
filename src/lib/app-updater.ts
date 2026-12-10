@@ -8,6 +8,8 @@
  * 4. Error code management and terminal state interval cleanup
  */
 
+import { platformCapabilities } from './platform-capabilities';
+
 export type OtaPhase = 'check' | 'connect' | 'firstByte' | 'stream' | 'verify' | 'install';
 
 export type OtaState =
@@ -205,7 +207,7 @@ export function stopOtaPolling(): void {
  * Query native bridge getOtaStatusJson() synchronously
  */
 export function pollNativeOtaStatus(): OtaStatus | null {
-  if (typeof window === 'undefined' || !window.AndroidBridge?.getOtaStatusJson) {
+  if (!platformCapabilities.supportsOtaApk || typeof window === 'undefined' || !window.AndroidBridge?.getOtaStatusJson) {
     return null;
   }
 
@@ -383,7 +385,7 @@ export function startOtaDownload(
     message: `Initiating 6-stream download (${mirrors.length} mirror(s)): ${apkUrl.slice(-30)}`,
   });
 
-  const bridge = window.AndroidBridge;
+  const bridge = platformCapabilities.supportsOtaApk ? window.AndroidBridge : undefined;
 
   if (bridge?.startUpdateDownloadWithMirrors) {
     bridge.startUpdateDownloadWithMirrors(
@@ -450,10 +452,12 @@ export function startOtaDownload(
  */
 export function cancelOtaDownload(): void {
   stopOtaPolling();
-  try {
-    window.AndroidBridge?.cancelApkDownload?.();
-  } catch {
-    // Handled native cancel call fallback
+  if (platformCapabilities.supportsOtaApk) {
+    try {
+      window.AndroidBridge?.cancelApkDownload?.();
+    } catch {
+      // Handled native cancel call fallback
+    }
   }
 
   logOtaEvent('stream', 'cancelled', {
@@ -481,6 +485,7 @@ export function cancelOtaDownload(): void {
  * Re-trigger installer intent for ready APK
  */
 export function installReadyApk(): void {
+  if (!platformCapabilities.supportsOtaApk) return;
   logOtaEvent('install', 'installing', {
     message: 'User requested package installer launch',
   });

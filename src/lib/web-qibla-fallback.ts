@@ -1,6 +1,7 @@
 import { QiblaDirectionData, PermissionStatus } from './native-qibla-service';
 import { GeolocationService, type LocationCoordinates } from './geolocation-service';
 import { calculateQiblaBearing, calculateDistanceToKaabaKm, getCardinalDirection } from './qibla';
+import { canRequestDeviceOrientationPermission, platformCapabilities } from './platform-capabilities';
 
 export class WebQibla {
   private isListening = false;
@@ -31,11 +32,11 @@ export class WebQibla {
       }
 
       // Try to use device orientation if available, otherwise simulate
-      if (typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      if (platformCapabilities.supportsDeviceOrientation) {
         console.log('Device orientation available, trying to use it...');
 
         // Try to request permission for iOS, but don't fail if it doesn't work
-        if (typeof (DeviceOrientationEvent as any).requestPermission === 'function') {
+        if (canRequestDeviceOrientationPermission()) {
           try {
             const permission = await (DeviceOrientationEvent as any).requestPermission();
             if (permission === 'granted') {
@@ -121,7 +122,7 @@ export class WebQibla {
 
   async checkPermissions(): Promise<PermissionStatus> {
     // Check if DeviceOrientationEvent is available
-    const hasOrientation = typeof window !== 'undefined' && 'DeviceOrientationEvent' in window;
+    const hasOrientation = platformCapabilities.supportsDeviceOrientation;
 
     return {
       permissions: {
@@ -147,7 +148,7 @@ export class WebQibla {
   }
 
   private setupOrientationListener(): void {
-    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+    if (!platformCapabilities.supportsDeviceOrientation) {
       console.warn('DeviceOrientationEvent not supported');
       return;
     }

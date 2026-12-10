@@ -4,6 +4,7 @@
  */
 
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { platformCapabilities } from './platform-capabilities';
 import { PRAYER_QUOTES } from './prayer-quotes';
 import { getPrayerDisplayName } from './prayer-utils';
 import { getPrayerNotificationMessage } from './local-notifications';
@@ -26,7 +27,7 @@ class UnifiedNotificationService {
 
   constructor() {
     this.isSupported = 'Notification' in window;
-    this.isCapacitor = !!(window as unknown as { Capacitor?: unknown }).Capacitor;
+    this.isCapacitor = platformCapabilities.isNativeAndroid;
     this.permission = this.isSupported ? Notification.permission : 'default';
   }
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { useClockStyle } from '@/lib/clock-style';
 import { ClockRenderer } from './ClockRenderer';
 import { getPrayerDisplayName } from '@/lib/prayer-utils';
@@ -188,7 +188,7 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
     document.addEventListener('visibilitychange', handleVisibility);
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) handleResume();
       }).then(h => { appStateHandle = h; }).catch((_err) => { void _err; });

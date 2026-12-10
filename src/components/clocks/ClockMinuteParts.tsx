@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, memo } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { getPrayerDisplayName } from '@/lib/prayer-utils';
 import { getLocalizedPrayerName, formatLocalizedCountdown } from '@/lib/home-prayer-i18n';
 import { cn } from '@/lib/utils';
@@ -60,7 +60,7 @@ export function useClockMinuteTick(isStaticPreview = false, externalNow?: Date):
     }
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) {
           stopTimer();

@@ -19,6 +19,7 @@ import { serviceWorkerManager, type NotificationHistoryItem } from '@/lib/servic
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from "@/contexts/LanguageContext-new";
 import { unifiedNotifications } from '@/lib/unified-notifications';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 export default function NotificationHistory() {
   const { t } = useLanguage();
@@ -48,7 +49,7 @@ export default function NotificationHistory() {
       }
 
       // 3. Check native Android via Capacitor LocalNotifications directly
-      if (typeof window !== 'undefined' && (window as any).Capacitor?.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         try {
           const { LocalNotifications } = await import('@capacitor/local-notifications');
           const check = await LocalNotifications.checkPermissions();
@@ -65,7 +66,7 @@ export default function NotificationHistory() {
       const prayerNotif = localStorage.getItem('prayer-notifications-enabled');
       const notifPerm = localStorage.getItem('notification-permission');
       const onboardingCompleted = localStorage.getItem('onboarding-completed');
-      const isNative = typeof window !== 'undefined' && Boolean((window as any).Capacitor?.isNativePlatform());
+      const isNative = platformCapabilities.isNativeAndroid;
 
       if (prayerNotif !== 'false' && (notifPerm === 'granted' || onboardingCompleted === 'true' || isNative)) {
         setNotificationsSupported(true);

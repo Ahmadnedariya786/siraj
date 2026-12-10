@@ -4,8 +4,8 @@
  */
 
 import { useState, useEffect, useCallback } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { platformCapabilities } from './platform-capabilities';
 import { type ThemeId, type ThemeTokens, type AppTheme, type ThemeSignature } from '@/types/theme';
 export type { ThemeId, ThemeTokens, AppTheme, ThemeSignature } from '@/types/theme';
 import { recordBreadcrumb } from './diagnostics-engine';
@@ -517,8 +517,11 @@ export function applyThemeToDOM(themeId: ThemeId): void {
 
   // 5. Defer native status bar and Android Bridge background sync off the tap frame
   const bgHex = THEME_BG_HEX_MAP[validId] || theme.tokens['--bg-base'] || '#000000';
+  if (!platformCapabilities.isNativeAndroid) {
+    return;
+  }
   setTimeout(() => {
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         StatusBar.setStyle({ style: Style.Dark }).catch((err) => {
           console.warn('Native status bar style set failed:', err);

@@ -18,6 +18,7 @@
  */
 
 import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import type {
   PrayerPayload,
   DailyContentPayload,
@@ -72,7 +73,7 @@ let nativePluginInstance: NativeWidgetBridge | null = null;
  */
 function getNativePlugin(): NativeWidgetBridge | null {
   if (nativePluginInstance) return nativePluginInstance;
-  if (!Capacitor.isNativePlatform()) return null;
+  if (!platformCapabilities.supportsWidgets) return null;
 
   try {
     // Capacitor.registerPlugin returns a synchronous Proxy object.
@@ -134,7 +135,7 @@ function validateQuranProgressPayload(payload: QuranProgressPayload): string | n
  * Safe to call anywhere; no-ops on web with resolved promise.
  */
 export async function syncPrayerData(payload: PrayerPayload): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!platformCapabilities.supportsWidgets) return;
 
   const err = validatePrayerPayload(payload);
   if (err) {
@@ -156,7 +157,7 @@ export async function syncPrayerData(payload: PrayerPayload): Promise<void> {
  * Safe to call anywhere; no-ops on web with resolved promise.
  */
 export async function syncDailyContent(payload: DailyContentPayload): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!platformCapabilities.supportsWidgets) return;
 
   const err = validateDailyContentPayload(payload);
   if (err) {
@@ -178,7 +179,7 @@ export async function syncDailyContent(payload: DailyContentPayload): Promise<vo
  * Safe to call anywhere; no-ops on web with resolved promise.
  */
 export async function syncQuranProgress(payload: QuranProgressPayload): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!platformCapabilities.supportsWidgets) return;
 
   const err = validateQuranProgressPayload(payload);
   if (err) {
@@ -200,7 +201,7 @@ export async function syncQuranProgress(payload: QuranProgressPayload): Promise<
  * Safe to call anywhere; no-ops on web with resolved promise.
  */
 export async function pushTasbeehIncrement(count: number): Promise<void> {
-  if (!Capacitor.isNativePlatform() || count <= 0) return;
+  if (!platformCapabilities.supportsWidgets || count <= 0) return;
 
   try {
     const plugin = getNativePlugin();
@@ -218,7 +219,7 @@ export async function getTasbeehState(): Promise<{
   targetPerSession: number;
   lastIncrementAt: number;
 } | null> {
-  if (!Capacitor.isNativePlatform()) return null;
+  if (!platformCapabilities.supportsWidgets) return null;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.getTasbeehState !== 'function') return null;
@@ -233,7 +234,7 @@ export async function syncPrayerCheckIns(
   dateKey: string,
   checkIns: Record<string, boolean>
 ): Promise<void> {
-  if (!Capacitor.isNativePlatform()) return;
+  if (!platformCapabilities.supportsWidgets) return;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.syncPrayerCheckIns !== 'function') return;
@@ -256,7 +257,7 @@ export interface NativePendingWidgetCheckIn {
 }
 
 export async function consumePendingWidgetCheckIns(): Promise<NativePendingWidgetCheckIn[]> {
-  if (!Capacitor.isNativePlatform()) return [];
+  if (!platformCapabilities.supportsWidgets) return [];
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.consumePendingWidgetCheckIns !== 'function') return [];
@@ -281,7 +282,7 @@ export interface NativeWidgetTickStats {
 }
 
 export async function getWidgetTickStats(): Promise<NativeWidgetTickStats | null> {
-  if (!Capacitor.isNativePlatform()) return null;
+  if (!platformCapabilities.supportsWidgets) return null;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.getWidgetTickStats !== 'function') return null;
@@ -293,7 +294,7 @@ export async function getWidgetTickStats(): Promise<NativeWidgetTickStats | null
 }
 
 export async function getWidgetInstanceConfig(widgetId: number): Promise<string | null> {
-  if (!Capacitor.isNativePlatform() || !Number.isFinite(widgetId) || widgetId <= 0) return null;
+  if (!platformCapabilities.supportsWidgets || !Number.isFinite(widgetId) || widgetId <= 0) return null;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.getWidgetInstanceConfig !== 'function') return null;
@@ -310,7 +311,7 @@ export async function saveWidgetInstanceConfig(
   widgetType: string,
   configJson: string
 ): Promise<boolean> {
-  if (!Capacitor.isNativePlatform() || !Number.isFinite(widgetId) || widgetId <= 0) return false;
+  if (!platformCapabilities.supportsWidgets || !Number.isFinite(widgetId) || widgetId <= 0) return false;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.saveWidgetInstanceConfig !== 'function') return false;
@@ -326,7 +327,7 @@ export async function applyConfigToWidgetTypeNative(
   widgetType: string,
   configJson: string
 ): Promise<number> {
-  if (!Capacitor.isNativePlatform()) return 0;
+  if (!platformCapabilities.supportsWidgets) return 0;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.applyConfigToWidgetType !== 'function') return 0;
@@ -341,7 +342,7 @@ export async function applyConfigToWidgetTypeNative(
 export async function listNativeWidgetInstances(): Promise<
   Array<{ widgetId: number; widgetType: string; hasCustomConfig?: boolean }>
 > {
-  if (!Capacitor.isNativePlatform()) return [];
+  if (!platformCapabilities.supportsWidgets) return [];
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.listWidgetInstances !== 'function') return [];
@@ -356,7 +357,7 @@ export async function listNativeWidgetInstances(): Promise<
 }
 
 export async function getNativeMaterialYouAccent(): Promise<string | null> {
-  if (!Capacitor.isNativePlatform()) return null;
+  if (!platformCapabilities.supportsWidgets) return null;
   try {
     const plugin = getNativePlugin();
     if (!plugin || typeof plugin.getMaterialYouAccentColor !== 'function') return null;

@@ -12,6 +12,7 @@ import { LayoutManager } from "@/components/LayoutManager";
 import { useToast } from "@/hooks/use-toast";
 import { goBackOrFallback } from "@/lib/navigation";
 import { useLanguage } from "@/contexts/LanguageContext-new";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import { getSavedCurrency, getCurrencyConfig, SUPPORTED_CURRENCIES } from "@/lib/zakat-market-api";
 import { 
   getQazaPrayers, 
@@ -487,16 +488,18 @@ export default function QazaPage() {
 (Calculated in Siraj)`;
 
     let shared = false;
-    try {
-      const { Share } = await import('@capacitor/share');
-      await Share.share({
-        title: "Fidya Calculation — Siraj",
-        text,
-        dialogTitle: "Share Fidya Calculation",
-      });
-      shared = true;
-    } catch {
-      // Fallback
+    if (platformCapabilities.isNativeAndroid) {
+      try {
+        const { Share } = await import('@capacitor/share');
+        await Share.share({
+          title: "Fidya Calculation — Siraj",
+          text,
+          dialogTitle: "Share Fidya Calculation",
+        });
+        shared = true;
+      } catch {
+        // Fallback
+      }
     }
 
     if (!shared && typeof navigator !== 'undefined' && navigator.share) {

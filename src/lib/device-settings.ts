@@ -8,6 +8,7 @@
 
 import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
+import { platformCapabilities } from './platform-capabilities';
 
 declare global {
   interface Window {
@@ -26,6 +27,10 @@ declare global {
  * and falls back safely across Web and iOS.
  */
 export async function openDeviceAppSettings(type?: 'location' | 'notifications' | 'alarms'): Promise<void> {
+  if (platformCapabilities.isWeb) {
+    return;
+  }
+
   // 1. Android Native Bridge priority
   if (typeof window !== 'undefined' && window.AndroidBridge?.openAppSettings) {
     try {

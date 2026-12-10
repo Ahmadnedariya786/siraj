@@ -3,6 +3,7 @@
 // 100% offline-first with zero personal data loss guarantee
 
 import { evaluateContrastGuard, contrastRatio } from './widget-contrast.ts';
+import { platformCapabilities } from './platform-capabilities.ts';
 
 export type WidgetSurfaceStyle = 'theme' | 'oled' | 'frosted';
 export type WidgetAccentPreset =
@@ -657,6 +658,7 @@ export function cleanConciseHijri(raw?: string): string {
  * Dispatch widget style configuration to Native Android Bridge.
  */
 export function syncWidgetStyleToNative(config: WidgetStyleConfig, extra?: Partial<WidgetSyncPayload>): boolean {
+  if (!platformCapabilities.supportsWidgets) return false;
   try {
     const bridge = (window as any).AndroidBridge;
     const themeHex = extra?.themeHex || getActiveThemeHex();
@@ -711,6 +713,7 @@ export function syncWidgetStyleToNative(config: WidgetStyleConfig, extra?: Parti
  * Request system 1-tap widget pin prompt.
  */
 export function pinWidgetNative(widgetType: string): boolean {
+  if (!platformCapabilities.supportsWidgets) return false;
   try {
     const bridge = (window as any).AndroidBridge;
     if (bridge && typeof bridge.requestPinWidget === 'function') {

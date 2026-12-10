@@ -16,6 +16,7 @@ import {
 import { getSelectedLogoEdition } from '@/components/NoorDynamicLogo';
 import type { PdfPrintMode } from './logo-spec';
 import { buildA4CertificatePdfVectorStream } from './pdf-vector-logo';
+import { exportWebFileWithShareFallback, platformCapabilities } from './platform-capabilities';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -270,7 +271,7 @@ export async function shareYearJournalPdf(
   const pdfBlob = await generateYearJournalPdf(year);
 
   // Priority 1: Native AndroidBridge (via MainActivity.java)
-  if (typeof window !== 'undefined') {
+  if (platformCapabilities.isNativeAndroid && typeof window !== 'undefined') {
     const androidBridge = (window as unknown as { AndroidBridge?: { shareBase64Pdf?: (b64: string, name: string, title: string) => void } }).AndroidBridge;
     if (androidBridge && typeof androidBridge.shareBase64Pdf === 'function') {
       try {
@@ -284,34 +285,22 @@ export async function shareYearJournalPdf(
     }
   }
 
-  // Priority 2: Web Share Level 2 File Sharing
-  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.canShare) {
-    try {
-      const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-      if (navigator.canShare({ files: [pdfFile] })) {
-        await navigator.share({
-          files: [pdfFile],
-          title: `Siraj — Worship Journal ${year}`,
-          text: `Annual Salah & Fasting Journal Report for ${year}`,
-        });
-        onToast?.('Year PDF report shared successfully.');
-        return { success: true, method: 'web-share-file' };
-      }
-    } catch {
-      // User cancelled share, fallback to download
-    }
-  }
-
-  // Priority 3: Automatic .pdf Download Fallback
+  // Priority 2 & 3: Web Share Level 2 File Sharing, else direct .pdf download
   try {
-    const blobUrl = URL.createObjectURL(pdfBlob);
-    const link = document.createElement('a');
-    link.href = blobUrl;
-    link.download = fileName;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+    const outcome = await exportWebFileWithShareFallback({
+      blob: pdfBlob,
+      filename: fileName,
+      mimeType: 'application/pdf',
+      title: `Siraj — Worship Journal ${year}`,
+      text: `Annual Salah & Fasting Journal Report for ${year}`,
+    });
+    if (outcome === 'shared') {
+      onToast?.('Year PDF report shared successfully.');
+      return { success: true, method: 'web-share-file' };
+    }
+    if (outcome === 'cancelled') {
+      return { success: true, method: 'web-share-cancelled' };
+    }
     onToast?.(`Downloaded ${fileName}`);
     return { success: true, method: 'download-fallback' };
   } catch (err) {

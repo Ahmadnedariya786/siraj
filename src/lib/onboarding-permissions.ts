@@ -1,5 +1,6 @@
-import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
+import { type PluginListenerHandle } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from './platform-capabilities';
 import BatteryOptimization from './battery-optimization';
 import { nativeAdhan, openExactAlarmSettings } from './native-adhan';
 import { toast } from '@/hooks/use-toast';
@@ -101,7 +102,7 @@ function waitForUserReturn(options?: WaitForUserReturnOptions): Promise<void> {
  * 5. Sets onboarding_step_b_done and onboarding_perms_v2_done flags so it never repeats.
  */
 export async function executeStepB(): Promise<boolean> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!platformCapabilities.supportsExactAlarms) {
     return true;
   }
 
@@ -156,7 +157,7 @@ export async function executeStepB(): Promise<boolean> {
  *    and must never run on web.
  */
 export async function runFirstLaunchPermissionOnboarding(force = false): Promise<void> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!platformCapabilities.supportsExactAlarms) {
     return;
   }
 
@@ -232,7 +233,7 @@ export async function runFirstLaunchPermissionOnboarding(force = false): Promise
  * This guarantees STEP B happens even if the return event was missed.
  */
 export async function checkPendingOnboardingStepB(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!platformCapabilities.supportsExactAlarms) {
     return;
   }
   if (isSequenceRunning) {
@@ -274,7 +275,7 @@ export async function healPermissionOnboardingFlags(): Promise<{
   stepB: boolean;
   permsV2: boolean;
 }> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!platformCapabilities.supportsExactAlarms) {
     return { stepA: true, stepB: true, permsV2: true };
   }
 
@@ -311,7 +312,7 @@ export async function healPermissionOnboardingFlags(): Promise<{
  * Clears onboarding flags and immediately runs the full sequence (native only).
  */
 export async function rerunPermissionOnboarding(): Promise<void> {
-  if (!Capacitor.isNativePlatform()) {
+  if (!platformCapabilities.supportsExactAlarms) {
     return;
   }
   localStorage.removeItem(ONBOARDING_STEP_A_KEY);
@@ -322,7 +323,7 @@ export async function rerunPermissionOnboarding(): Promise<void> {
 }
 
 // Auto-attach lifecycle listener for Step B and self-healing recovery on native resume
-if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+if (typeof window !== 'undefined' && platformCapabilities.supportsExactAlarms) {
   // Run eager heal on startup
   healPermissionOnboardingFlags().catch(() => {
     // Safe startup heal fallback

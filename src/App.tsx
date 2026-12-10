@@ -21,7 +21,7 @@ import i18n from "@/lib/i18n-new";
 import { LOCATION_STORAGE_KEY } from "@/lib/location-config";
 import { useWidgetSync } from "@/hooks/useWidgetSync";
 import { App as CapacitorApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import { useAutoBackup } from "@/hooks/useAutoBackup";
 import { useAnimationTier } from "@/hooks/useAnimationTier";
 import { isMotionAllowed } from "@/hooks/useFadeThroughSwitch";
@@ -99,6 +99,10 @@ function DeepLinkListener() {
 
   // Direct cold-start & warm-resume native widget route handoff (AndroidBridge + siraj-native-route)
   useEffect(() => {
+    if (!platformCapabilities.isNativeAndroid) {
+      return;
+    }
+
     const navigateToNativeRoute = (rawRoute?: string | null) => {
       if (!rawRoute || !rawRoute.trim()) return;
       const targetPath = normalizeAppRoute(rawRoute);
@@ -176,25 +180,27 @@ function DeepLinkListener() {
       }
     }
 
-    // Warm start: subsequent URL opens while app is running
-    const cleanupPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
-      routeFromUrl(url);
-    });
+    // Warm start & cold start native deep links + notification actions
+    let cleanupPromise: Promise<{ remove: () => Promise<void> }> | null = null;
+    let notifHandle: { remove?: () => Promise<void> } | null = null;
 
-    // Cold start: if app was launched from a widget tap, get the launch URL
-    CapacitorApp.getLaunchUrl()
-      .then((data) => {
-        if (data?.url) {
-          routeFromUrl(data.url);
-        }
-      })
-      .catch((err) => {
-        console.debug('DeepLink getLaunchUrl skipped:', err);
+    if (platformCapabilities.isNativeAndroid) {
+      cleanupPromise = CapacitorApp.addListener('appUrlOpen', ({ url }) => {
+        routeFromUrl(url);
       });
 
-    // Handle taps on native Sajdah-e-Tilawat reminder notifications cleanly (deferred dynamic import)
-    let notifHandle: { remove?: () => Promise<void> } | null = null;
-    if (Capacitor.isNativePlatform()) {
+      // Cold start: if app was launched from a widget tap, get the launch URL
+      CapacitorApp.getLaunchUrl()
+        .then((data) => {
+          if (data?.url) {
+            routeFromUrl(data.url);
+          }
+        })
+        .catch((err) => {
+          console.debug('DeepLink getLaunchUrl skipped:', err);
+        });
+
+      // Handle taps on native Sajdah-e-Tilawat reminder notifications cleanly (deferred dynamic import)
       import('@capacitor/local-notifications')
         .then(async ({ LocalNotifications }) => {
           if (cancelled) return;
@@ -214,7 +220,7 @@ function DeepLinkListener() {
 
     return () => {
       cancelled = true;
-      cleanupPromise.then((h) => h?.remove?.()).catch((err) => console.debug('appUrlOpen cleanup:', err));
+      cleanupPromise?.then((h) => h?.remove?.()).catch((err) => console.debug('appUrlOpen cleanup:', err));
       notifHandle?.remove?.().catch((err) => console.debug('localNotificationActionPerformed cleanup:', err));
     };
   }, [navigate, location.pathname, location.search]);
@@ -662,6 +668,7 @@ function AppShell() {
 
   // Sync native Android window and WebView background color immediately on startup
   useEffect(() => {
+    if (!platformCapabilities.isNativeAndroid) return;
     try {
       const savedTheme = (localStorage.getItem('noor-theme') || localStorage.getItem('noor_theme') || 'oxford-gold') as ThemeId;
       const bgHex = THEME_BG_HEX_MAP[savedTheme] || '#000000';
@@ -799,7 +806,7 @@ function AppShell() {
           run: async () => {
             markStartupStep('service-worker-init');
             try {
-              if (Capacitor.isNativePlatform()) {
+              if (platformCapabilities.isNativeAndroid) {
                 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
                   navigator.serviceWorker.getRegistrations()
                     .then((regs) => Promise.all(regs.map((r) => r.unregister())))
@@ -839,7 +846,7 @@ function AppShell() {
               await localNotifications.schedulePrayerNotificationsFromAPI();
               const currentTrace = getLatestBootTrace();
               if (currentTrace.alarmArmedAtMs === null) {
-                if (Capacitor.isNativePlatform()) {
+                if (platformCapabilities.isNativeAndroid) {
                   const { nativeAdhan } = await import('@/lib/native-adhan');
                   const st = await nativeAdhan.getStatus();
                   if (st.count > 0) {
@@ -863,6 +870,7 @@ function AppShell() {
           run: async () => {
             markStartupStep('widget-auto-update-init');
             try {
+              if (!platformCapabilities.supportsWidgets) return;
               const savedLocation = localStorage.getItem(LOCATION_STORAGE_KEY);
               if (savedLocation) {
                 const parsed = JSON.parse(savedLocation);
@@ -947,7 +955,7 @@ function AppShell() {
           run: async () => {
             markStartupStep('onboarding-permissions-init');
             try {
-              if (Capacitor.isNativePlatform()) {
+              if (platformCapabilities.supportsExactAlarms) {
                 const { healPermissionOnboardingFlags, runFirstLaunchPermissionOnboarding } = await import('@/lib/onboarding-permissions');
                 await healPermissionOnboardingFlags().catch((err) => console.debug('Heal onboarding skipped:', err));
                 await yieldToMainThread(true, 120);
@@ -1037,7 +1045,7 @@ function AppShell() {
     // ── Defensive Resume Handler (idempotent, guarded) ──
     const handleResume = () => {
       try {
-        if (Capacitor.isNativePlatform()) {
+        if (platformCapabilities.supportsExactAlarms) {
           import('@/lib/onboarding-permissions').then(({ checkPendingOnboardingStepB, healPermissionOnboardingFlags }) => {
             healPermissionOnboardingFlags?.().catch((err) => console.debug('Resume heal skipped:', err));
             checkPendingOnboardingStepB?.().catch((err) => {
@@ -1052,7 +1060,7 @@ function AppShell() {
       }
 
       try {
-        if (Capacitor.isNativePlatform()) {
+        if (platformCapabilities.supportsExactAlarms) {
           import('@/lib/native-adhan').then(({ isExactAlarmPermissionGranted }) => {
             isExactAlarmPermissionGranted?.().catch((err) => {
               console.warn('Resume exact alarm check skipped:', err);
@@ -1065,21 +1073,23 @@ function AppShell() {
         console.warn('Resume: exact-alarm check error', e);
       }
 
-      try {
-        const loc = localStorage.getItem(LOCATION_STORAGE_KEY);
-        if (loc) {
-          const parsed = JSON.parse(loc);
-          if (parsed && typeof parsed === 'object' && typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
-            const { latitude, longitude, locationName } = parsed;
-            import('@/lib/widget-service').then(({ WidgetService }) => {
-              WidgetService.startAutoUpdate?.(latitude, longitude, locationName);
-            }).catch((err) => {
-              console.warn('Background widget resume update error:', err);
-            });
+      if (platformCapabilities.supportsWidgets) {
+        try {
+          const loc = localStorage.getItem(LOCATION_STORAGE_KEY);
+          if (loc) {
+            const parsed = JSON.parse(loc);
+            if (parsed && typeof parsed === 'object' && typeof parsed.latitude === 'number' && typeof parsed.longitude === 'number') {
+              const { latitude, longitude, locationName } = parsed;
+              import('@/lib/widget-service').then(({ WidgetService }) => {
+                WidgetService.startAutoUpdate?.(latitude, longitude, locationName);
+              }).catch((err) => {
+                console.warn('Background widget resume update error:', err);
+              });
+            }
           }
+        } catch (e) {
+          console.warn('Resume: widget sync error', e);
         }
-      } catch (e) {
-        console.warn('Resume: widget sync error', e);
       }
 
       import('@/lib/notification-manager')
@@ -1092,17 +1102,19 @@ function AppShell() {
     };
 
     let resumeSubCleanup: (() => void) | null = null;
-    try {
-      const subPromise = CapacitorApp.addListener('appStateChange', (state) => {
-        if (state.isActive) {
-          handleResume();
-        }
-      });
-      resumeSubCleanup = () => {
-        subPromise.then(handle => handle.remove?.()).catch((err) => console.debug('appStateChange cleanup:', err));
-      };
-    } catch (e) {
-      console.debug('CapacitorApp listener unavailable on web:', e);
+    if (platformCapabilities.isNativeAndroid) {
+      try {
+        const subPromise = CapacitorApp.addListener('appStateChange', (state) => {
+          if (state.isActive) {
+            handleResume();
+          }
+        });
+        resumeSubCleanup = () => {
+          subPromise.then(handle => handle.remove?.()).catch((err) => console.debug('appStateChange cleanup:', err));
+        };
+      } catch (e) {
+        console.debug('CapacitorApp listener unavailable on web:', e);
+      }
     }
 
     const onVisibilityChange = () => {
@@ -1132,10 +1144,12 @@ function AppShell() {
     <TooltipProvider>
       <Toaster />
       <Sonner />
-      {/* Exact-alarm rationale modal — lazy singleton, shown before system settings */}
-      <Suspense fallback={null}>
-        <ExactAlarmPermissionDialog />
-      </Suspense>
+      {/* Exact-alarm rationale modal — native Android only */}
+      {platformCapabilities.supportsExactAlarms && (
+        <Suspense fallback={null}>
+          <ExactAlarmPermissionDialog />
+        </Suspense>
+      )}
       {showSplash && splashEnabled && (
         <SplashScreen
           animationsEnabled={animationEnabled}

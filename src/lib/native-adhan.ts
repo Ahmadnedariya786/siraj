@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { showExactAlarmRationale } from '@/components/ExactAlarmPermissionDialog';
 import { recordAlarmArmed } from '@/lib/boot-scheduler';
 
@@ -52,7 +53,7 @@ const EXACT_ALARM_PROMPT_KEY = 'exact-alarm-prompted-session';
 
 class NativeAdhanBridge {
   private isNative(): boolean {
-    return Capacitor.isNativePlatform();
+    return platformCapabilities.supportsExactAlarms;
   }
 
   /**

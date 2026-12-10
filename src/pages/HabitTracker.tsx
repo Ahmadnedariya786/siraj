@@ -1,8 +1,8 @@
 import { useState, useCallback, useMemo, useEffect, useRef, memo } from "react";
 import { createPortal } from "react-dom";
-import { Capacitor } from "@capacitor/core";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import {
   Check,
   Flame,
@@ -859,7 +859,7 @@ export default function HabitTrackerPage() {
     const jsonString = buildExportPayload();
     const fileName = `siraj-habits-${today}.json`;
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         await Filesystem.writeFile({
           path: fileName,

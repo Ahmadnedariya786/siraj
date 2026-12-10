@@ -22,6 +22,11 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import {
+  exportWebFileWithShareFallback,
+  platformCapabilities,
+  supportsMediaRecorder,
+} from '@/lib/platform-capabilities';
 import { OFFLINE_AUDIO_CACHE_NAME } from '@/lib/offline-audio';
 import { getSelectedLogoEdition, LOGO_EDITION_CHANGED_EVENT } from '@/components/NoorDynamicLogo';
 import { getClipStudioSealSpec } from '@/lib/logo-spec';
@@ -2641,23 +2646,20 @@ export function drawClipOverlay(
  * SAFEGUARD 5 — Android Social Share Codec Priority (.mp4 First)
  */
 export function getOptimalVideoMimeType(): { mimeType: string; extension: string } {
-  if (typeof MediaRecorder === 'undefined') {
+  if (!supportsMediaRecorder()) {
     return { mimeType: 'video/webm', extension: '.webm' };
   }
   const candidates = [
     { mimeType: 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', extension: '.mp4' },
     { mimeType: 'video/mp4', extension: '.mp4' },
     { mimeType: 'video/webm;codecs=vp9,opus', extension: '.webm' },
+    { mimeType: 'video/webm;codecs=vp9', extension: '.webm' },
     { mimeType: 'video/webm;codecs=vp8,opus', extension: '.webm' },
     { mimeType: 'video/webm', extension: '.webm' },
   ];
   for (const c of candidates) {
-    try {
-      if (MediaRecorder.isTypeSupported(c.mimeType)) {
-        return c;
-      }
-    } catch {
-      // Safe next candidate
+    if (supportsMediaRecorder(c.mimeType)) {
+      return c;
     }
   }
   return { mimeType: 'video/webm', extension: '.webm' };
@@ -3589,7 +3591,7 @@ export async function exportAndShareClip(params: {
   const sanitizedMime = cleanMimeType(rawMime);
 
   // 1. Capacitor Native Android Path
-  if (Capacitor.isNativePlatform()) {
+  if (platformCapabilities.isNativeAndroid) {
     try {
       await writeBlobToNativeCache(blob, fileName);
       try {
@@ -3630,13 +3632,12 @@ export async function exportAndShareClip(params: {
     }
   }
 
-  // 2. Web Browser Fallback
-  const downloadUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = downloadUrl;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
+  // 2. Web Browser Fallback (navigator.share({ files }) when supported, else <a download>)
+  await exportWebFileWithShareFallback({
+    blob,
+    filename: fileName,
+    mimeType: sanitizedMime,
+    title,
+    text,
+  });
 }

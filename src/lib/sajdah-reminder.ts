@@ -1,5 +1,5 @@
-import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { platformCapabilities } from './platform-capabilities';
 import type { LanguageCode } from '@/lib/i18n-ui';
 import { formatSajdahString, getSajdahI18n } from '@/lib/sajdah-i18n';
 import {
@@ -31,7 +31,7 @@ export interface SajdahReminderAdapter {
 }
 
 const defaultAdapter: SajdahReminderAdapter = {
-  isNative: () => Capacitor.isNativePlatform(),
+  isNative: () => platformCapabilities.isNativeAndroid,
   hasPermission: async () => {
     try {
       const status = await LocalNotifications.checkPermissions();
@@ -42,7 +42,7 @@ const defaultAdapter: SajdahReminderAdapter = {
     }
   },
   ensureChannel: async () => {
-    if (!Capacitor.isNativePlatform()) return;
+    if (!platformCapabilities.isNativeAndroid) return;
     try {
       await LocalNotifications.createChannel({
         id: SAJDAH_REMINDER_CHANNEL_ID,
@@ -193,7 +193,7 @@ export async function setSajdahReminderEnabled(
   language?: LanguageCode,
 ): Promise<SyncSajdahReminderResult> {
   setSajdahReminderPreference(enabled);
-  if (enabled && Capacitor.isNativePlatform()) {
+  if (enabled && platformCapabilities.isNativeAndroid) {
     try {
       const current = await LocalNotifications.checkPermissions();
       if (current.display !== 'granted') {

@@ -23,6 +23,7 @@ import { AppBar } from "@/components/AppBar";
 import { PageTransition } from "@/components/PageTransition";
 import { useToast } from "@/hooks/use-toast";
 import { useLocationState } from "@/lib/location-state";
+import { exportWebFileWithShareFallback, platformCapabilities } from "@/lib/platform-capabilities";
 import { useSettings } from "@/contexts/SettingsContext";
 import { getHijriBasisInfo, getStoredHijriOffset } from "@/lib/hijri-date";
 import { useLanguage } from "@/contexts/LanguageContext-new";
@@ -479,7 +480,7 @@ export default function MonthlyTimetable() {
       const fileName = `siraj-timetable-${currentYear}-${String(currentMonth).padStart(2, "0")}.png`;
 
       // Native AndroidBridge share method check
-      if (typeof window !== "undefined" && (window as any).AndroidBridge?.shareTimetablePng) {
+      if (platformCapabilities.isNativeAndroid && typeof window !== "undefined" && (window as any).AndroidBridge?.shareTimetablePng) {
         try {
           const dataUrl = canvas.toDataURL("image/png");
           (window as any).AndroidBridge.shareTimetablePng(dataUrl, fileName);
@@ -497,27 +498,16 @@ export default function MonthlyTimetable() {
           return;
         }
 
-        const file = new File([blob], fileName, { type: "image/png" });
-
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({
-              title: `Siraj Timetable — ${monthName} ${currentYear}`,
-              text: `Monthly prayer timetable for ${location.locationName} (${monthName} ${currentYear})`,
-              files: [file]
-            });
-            toast({ title: "Timetable Shared", description: "Timetable PNG sent successfully." });
-          } catch {
-            // User cancelled share
-          }
-        } else {
-          // Direct download fallback
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = fileName;
-          a.click();
-          URL.revokeObjectURL(url);
+        const outcome = await exportWebFileWithShareFallback({
+          blob,
+          filename: fileName,
+          mimeType: "image/png",
+          title: `Siraj Timetable — ${monthName} ${currentYear}`,
+          text: `Monthly prayer timetable for ${location.locationName} (${monthName} ${currentYear})`,
+        });
+        if (outcome === "shared") {
+          toast({ title: "Timetable Shared", description: "Timetable PNG sent successfully." });
+        } else if (outcome === "downloaded") {
           toast({ title: "Timetable Downloaded", description: "Saved high-DPI timetable PNG." });
         }
         setIsSharingImage(false);
@@ -531,7 +521,7 @@ export default function MonthlyTimetable() {
   // 1-Tap Share PDF / Print (A4) with native AndroidBridge integration
   const handlePrintPDF = () => {
     const jobName = `Siraj-Timetable-${monthName}-${currentYear}`;
-    if (typeof window !== "undefined" && (window as any).AndroidBridge?.printTimetablePdf) {
+    if (platformCapabilities.isNativeAndroid && typeof window !== "undefined" && (window as any).AndroidBridge?.printTimetablePdf) {
       try {
         (window as any).AndroidBridge.printTimetablePdf(jobName);
         return;

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { markStartupStep, completeStartupStep } from '@/lib/startup-breadcrumb';
 import { subscribeP3NetworkIdle } from '@/lib/boot-scheduler';
 
@@ -44,7 +44,7 @@ export const SalamGreeting = ({ splashActive = false }: SalamGreetingProps) => {
         return;
       }
 
-      const isNative = Capacitor.isNativePlatform();
+      const isNative = platformCapabilities.isNativeAndroid;
 
       const playGreeting = () => {
         markStartupStep('greeting-audio-init');

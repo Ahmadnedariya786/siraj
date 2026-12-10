@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useEffect, useState, ReactNode, useMemo, useCallback } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { Preferences } from '@capacitor/preferences';
 import { isLowEndDevice } from '@/lib/performance-optimizations';
 import { setNativeThemedIconsEnabled } from '@/lib/launcher-icon';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type TimeFormat = '12h' | '24h';
@@ -210,7 +210,7 @@ export const SettingsProvider = ({ children }: { children: ReactNode }) => {
 
   // Force native status bar icon style to LightContent (Style.Dark) unconditionally
   useEffect(() => {
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       StatusBar.setStyle({
         style: Style.Dark,
       }).catch(() => {

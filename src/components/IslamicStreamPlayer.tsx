@@ -7,7 +7,7 @@
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import Hls from 'hls.js';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import {
   Maximize,
   Minimize,
@@ -86,7 +86,7 @@ export default function IslamicStreamPlayer() {
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
   const playStartRef = useRef<number>(0);
-  const isNative = Capacitor.isNativePlatform();
+  const isNative = platformCapabilities.isNativeAndroid;
   const streamUrlsRef = useRef<Record<StreamLocation, { primary: string; fallback: string | null }>>({
     makkah: {
       primary: isNative ? FALLBACK_STREAMS.makkah?.nativeUrl || '' : FALLBACK_STREAMS.makkah?.webUrl || '',

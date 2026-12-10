@@ -5,6 +5,7 @@
 
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { Preferences } from '@capacitor/preferences';
+import { platformCapabilities, triggerWebVibrate } from './platform-capabilities';
 
 export type HapticPattern = 
   | 'light'     // Subtle tap
@@ -40,6 +41,9 @@ const STORAGE_KEY = 'haptic-settings';
  * Load haptic settings from Capacitor Preferences
  */
 const loadSettingsFromPreferences = async (): Promise<HapticSettings> => {
+  if (platformCapabilities.isWeb) {
+    return syncReadSettingsFromLocalStorage();
+  }
   try {
     const { value } = await Preferences.get({ key: STORAGE_KEY });
     if (value) {
@@ -68,6 +72,14 @@ const loadSettingsFromPreferences = async (): Promise<HapticSettings> => {
  * Save haptic settings to Capacitor Preferences
  */
 const saveSettingsToPreferences = async (settings: HapticSettings): Promise<void> => {
+  if (platformCapabilities.isWeb) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Storage disabled or quota exceeded
+    }
+    return;
+  }
   try {
     await Preferences.set({ key: STORAGE_KEY, value: JSON.stringify(settings) });
   } catch (error) {
@@ -181,6 +193,17 @@ class HapticService {
     // Check if specific type is enabled
     const type = this.getPatternType(pattern);
     if (!this.isTypeEnabled(type)) return;
+
+    if (platformCapabilities.isWeb) {
+      if (platformCapabilities.supportsHaptics) {
+        if (pattern === 'prayer' || pattern === 'adhan') {
+          triggerWebVibrate([15, 180, 15, 180, 15]);
+        } else {
+          triggerWebVibrate(15);
+        }
+      }
+      return;
+    }
 
     try {
       // Map pattern to haptic intensity

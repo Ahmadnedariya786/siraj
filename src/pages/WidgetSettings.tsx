@@ -89,6 +89,14 @@ import {
   type NoorLogoEditionId,
 } from '@/components/NoorDynamicLogo';
 import { getWidgetWordmarkSealSpec } from '@/lib/logo-spec';
+import {
+  ANDROID_APK_RELEASE_URL,
+  platformCapabilities,
+} from '@/lib/platform-capabilities';
+import {
+  getWebFallbackCopy,
+  resolveWebFallbackLocale,
+} from '@/lib/web-fallback-strings';
 
 const ONGOING_ACCENT_SWATCH_MAP: Record<
   string,
@@ -141,6 +149,9 @@ export const WidgetSettings: React.FC = () => {
   }, []);
   const widgetSeal = useMemo(() => getWidgetWordmarkSealSpec(logoEdition), [logoEdition]);
   const strings = useMemo(() => getWidgetCustomizerI18n(language), [language]);
+  const webLocale = resolveWebFallbackLocale(language);
+  const webCopy = getWebFallbackCopy(webLocale);
+  const supportsWidgets = platformCapabilities.supportsWidgets;
   useIslamicCalendar();
   const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
   const [nowTick, setNowTick] = useState<number>(() => Date.now());
@@ -209,12 +220,13 @@ export const WidgetSettings: React.FC = () => {
 
   // Resolve Material You native ?attr/colorAccent when available on Android 12+
   useEffect(() => {
+    if (!supportsWidgets) return;
     getNativeMaterialYouAccent().then((hex) => {
       if (hex) setMaterialYouDynamicHex(hex);
     }).catch((err) => {
       console.debug('[WidgetSettings] getNativeMaterialYouAccent skipped:', err);
     });
-  }, []);
+  }, [supportsWidgets]);
 
   // Load per-instance config when ?instanceId=<id> changes
   useEffect(() => {
@@ -227,6 +239,7 @@ export const WidgetSettings: React.FC = () => {
     if (paramWidgetType && WIDGET_TYPE_CATALOG.some((w) => w.id === paramWidgetType)) {
       setPreviewTab(paramWidgetType);
     }
+    if (!supportsWidgets) return;
     getWidgetInstanceConfig(activeInstanceId).then((nativeJson) => {
       if (!nativeJson) return;
       try {
@@ -716,7 +729,44 @@ export const WidgetSettings: React.FC = () => {
 
       {/* Main Content */}
       <main className="max-w-md mx-auto px-4 pt-5 space-y-5" style={{ paddingBottom: 'calc(156px + var(--tilawah-dock-space, 0px))' }}>
-        {/* ── 1-TAP PIN WIDGET CARD ── */}
+        {!supportsWidgets ? (
+          <Card
+            dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+            data-testid="web-widgets-notice"
+            className="p-4 rounded-3xl border space-y-3"
+            style={{
+              background: 'var(--surface)',
+              borderColor: 'var(--border)',
+            }}
+          >
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
+                <Smartphone className="w-4 h-4" />
+              </div>
+              <div className="flex-1 min-w-0 space-y-1">
+                <p className="text-sm font-bold text-[var(--text-primary)] leading-snug break-words">
+                  {webCopy.widgetsAndroidOnlyNote}
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed break-words">
+                  {webCopy.widgetsPreviewHint}
+                </p>
+              </div>
+            </div>
+            <a
+              href={ANDROID_APK_RELEASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full h-10 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+              style={{
+                background: 'var(--accent)',
+                color: 'var(--on-accent)',
+              }}
+            >
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span>{webCopy.downloadAndroidApk}</span>
+            </a>
+          </Card>
+        ) : (
         <Card className="p-4 rounded-3xl border border-[var(--accent)]/30 bg-gradient-to-br from-[var(--surface)] via-[var(--surface-2)] to-[var(--surface)] shadow-lg space-y-3.5">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shadow-sm">
@@ -930,6 +980,7 @@ export const WidgetSettings: React.FC = () => {
             <p className="flex-1">{strings.pinNoteTip}</p>
           </div>
         </Card>
+        )}
 
         {/* ── 3-STYLE LIVE PREVIEW SWITCHER ── */}
         <section className="space-y-2.5">
@@ -2323,47 +2374,51 @@ export const WidgetSettings: React.FC = () => {
           </div>
         </Card>
 
-        {/* ── APPLY & REFRESH + APPLY-TO-ALL BUTTONS ── */}
-        <div className="space-y-2">
-          <Button
-            onClick={handleApply}
-            className="w-full h-12 rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
-            style={{
-              backgroundColor: 'var(--accent)',
-              color: 'var(--on-accent)',
-            }}
-          >
-            {syncedRecently ? <Check className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
-            <span>{syncedRecently ? strings.syncedToastTitle : strings.applyButton}</span>
-          </Button>
+        {/* ── APPLY & REFRESH + APPLY-TO-ALL BUTTONS & ANDROID HOW-TO (Native Android Only) ── */}
+        {supportsWidgets && (
+          <>
+            <div className="space-y-2">
+              <Button
+                onClick={handleApply}
+                className="w-full h-12 rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
+                style={{
+                  backgroundColor: 'var(--accent)',
+                  color: 'var(--on-accent)',
+                }}
+              >
+                {syncedRecently ? <Check className="w-4 h-4" /> : <Sparkles className="w-4 h-4" />}
+                <span>{syncedRecently ? strings.syncedToastTitle : strings.applyButton}</span>
+              </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            data-testid="btn-apply-to-all"
-            onClick={handleApplyToAllType}
-            className="w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] cursor-pointer"
-          >
-            <Copy className="w-3.5 h-3.5 text-[var(--accent-text)]" />
-            <span>
-              {strings.applyToAllType} ({WIDGET_TYPE_CATALOG.find((w) => w.id === (paramWidgetType || previewTab))?.label || previewTab})
-            </span>
-          </Button>
-        </div>
+              <Button
+                type="button"
+                variant="outline"
+                data-testid="btn-apply-to-all"
+                onClick={handleApplyToAllType}
+                className="w-full h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] cursor-pointer"
+              >
+                <Copy className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                <span>
+                  {strings.applyToAllType} ({WIDGET_TYPE_CATALOG.find((w) => w.id === (paramWidgetType || previewTab))?.label || previewTab})
+                </span>
+              </Button>
+            </div>
 
-        {/* ── HELPER CARD: HOW TO ADD WIDGETS ON ANDROID ── */}
-        <Card className="p-4 space-y-3 rounded-2xl bg-[var(--surface-2)]/60 border-[var(--border)]">
-          <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-text)] uppercase tracking-wider">
-            <Smartphone className="w-4 h-4" />
-            <span>{strings.howToAddTitle}</span>
-          </div>
-          <ol className="text-xs text-[var(--text-secondary)] space-y-2 list-decimal pl-4 leading-relaxed">
-            <li>{strings.howToAddStep1}</li>
-            <li>{strings.howToAddStep2}</li>
-            <li>{strings.howToAddStep3}</li>
-            <li>{strings.howToAddStep4}</li>
-          </ol>
-        </Card>
+            {/* ── HELPER CARD: HOW TO ADD WIDGETS ON ANDROID ── */}
+            <Card className="p-4 space-y-3 rounded-2xl bg-[var(--surface-2)]/60 border-[var(--border)]">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-text)] uppercase tracking-wider">
+                <Smartphone className="w-4 h-4" />
+                <span>{strings.howToAddTitle}</span>
+              </div>
+              <ol className="text-xs text-[var(--text-secondary)] space-y-2 list-decimal pl-4 leading-relaxed">
+                <li>{strings.howToAddStep1}</li>
+                <li>{strings.howToAddStep2}</li>
+                <li>{strings.howToAddStep3}</li>
+                <li>{strings.howToAddStep4}</li>
+              </ol>
+            </Card>
+          </>
+        )}
       </main>
     </div>
   );

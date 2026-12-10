@@ -8,6 +8,8 @@
  *  3. Embedded WMM-lite approximation — always offline fallback, ±0.5° accuracy
  */
 
+import { canRequestDeviceOrientationPermission, platformCapabilities } from './platform-capabilities';
+
 export {
   KAABA_LAT,
   KAABA_LNG,
@@ -246,13 +248,12 @@ export function getRotationInstruction(
  */
 export async function detectOrientationSensor(): Promise<'supported' | 'unsupported' | 'permission-required'> {
   try {
-    if (typeof window === 'undefined' || !('DeviceOrientationEvent' in window)) {
+    if (!platformCapabilities.supportsDeviceOrientation) {
       return 'unsupported';
     }
 
     // iOS 13+ requires permission
-    const ctor = window.DeviceOrientationEvent as typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
-    if (typeof ctor.requestPermission === 'function') {
+    if (canRequestDeviceOrientationPermission()) {
       return 'permission-required';
     }
 

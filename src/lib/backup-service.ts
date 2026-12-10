@@ -18,10 +18,10 @@
  *      latest snapshot — zero instructions required.
  */
 
-import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { platformCapabilities } from './platform-capabilities';
 import { clearAllBooks, getDownloadedBooks, type DownloadedBook } from './ebooks-storage';
 
 // ─── Format & retention ───────────────────────────────────────────────────────
@@ -56,7 +56,7 @@ const SNAPSHOT_BUDGET_WEB = 1.2 * 1024 * 1024;
 const EXPORT_BUDGET = 4 * 1024 * 1024;
 
 function snapshotBudget(): number {
-  return Capacitor.isNativePlatform() ? SNAPSHOT_BUDGET_NATIVE : SNAPSHOT_BUDGET_WEB;
+  return platformCapabilities.isNativeAndroid ? SNAPSHOT_BUDGET_NATIVE : SNAPSHOT_BUDGET_WEB;
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -279,7 +279,7 @@ export const buildBackup = async (
   try {
     const { pretty = false, includeEbooks = true, includePrefs = true } = options;
     const budget = options.budget ?? EXPORT_BUDGET;
-    const isNative = Capacitor.isNativePlatform();
+    const isNative = platformCapabilities.isNativeAndroid;
 
     const storage = captureLocalStorage();
 
@@ -810,7 +810,7 @@ export const downloadBackup = async (): Promise<BackupResult<{ platform: ExportP
     const json = built.data.json;
     const filename = `siraj-backup-${new Date().toISOString().split('T')[0]}.json`;
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         const written = await Filesystem.writeFile({
           path: filename,

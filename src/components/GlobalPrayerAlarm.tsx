@@ -5,7 +5,7 @@ import { getAdhanUrlForPrayer, type PrayerName } from '@/lib/adhan-preferences';
 import { localNotifications } from '@/lib/local-notifications';
 import { adhanService, type AdhanConfig } from '@/lib/adhan-service';
 import { nativeAdhan } from '@/lib/native-adhan';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { getFallbackLocationByTimezone, readAuthoritativeSavedLocation } from '@/lib/location-config';
 import { yieldToMainThread } from '@/lib/boot-scheduler';
 import {
@@ -81,7 +81,7 @@ export const GlobalPrayerAlarm = () => {
       initializedRef.current = true;
       initializeAlarmSync();
 
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         const isAlarmEnabled = localStorage.getItem(STORAGE_KEY) === 'true';
         if (isAlarmEnabled) {
           nativeAdhan.ensureExactAlarmPermission(false).catch((err) => {
@@ -223,8 +223,7 @@ export const GlobalPrayerAlarm = () => {
 
       // Push to native adhan scheduler via single authoritative API schedule path
       try {
-        const { Capacitor } = await import('@capacitor/core');
-        if (Capacitor.isNativePlatform()) {
+        if (platformCapabilities.isNativeAndroid) {
           const { localNotifications } = await import('@/lib/local-notifications');
           await localNotifications.schedulePrayerNotificationsFromAPI();
         }
@@ -283,7 +282,7 @@ export const GlobalPrayerAlarm = () => {
         emitPlaybackState(false, null);
       };
 
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: `${prayerName} Adhan`,
           artist: 'Siraj',
@@ -310,7 +309,7 @@ export const GlobalPrayerAlarm = () => {
         duration: 30000,
       });
 
-      if (!Capacitor.isNativePlatform()) {
+      if (!platformCapabilities.isNativeAndroid) {
         localNotifications.showNativeNotification(
           `${displayPrayerName} Prayer Time`,
           `It is time for ${displayPrayerName} prayer.`,
@@ -342,7 +341,7 @@ export const GlobalPrayerAlarm = () => {
       duration: 10000,
     });
 
-    if (!Capacitor.isNativePlatform()) {
+    if (!platformCapabilities.isNativeAndroid) {
       localNotifications.showNativeNotification(
         `${prayerName} Prayer Coming Up`,
         `${prayerName} prayer will begin in ${minutesBefore} minutes`,

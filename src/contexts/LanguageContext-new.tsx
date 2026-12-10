@@ -124,7 +124,7 @@ async function sendWidgetStrings(tFn: (key: string) => string) {
   if (!isNativePlatform()) return;
   try {
     const { registerPlugin, Capacitor } = await import('@capacitor/core');
-    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('WidgetPlugin')) {
+    if (!isNativePlatform() || !Capacitor.isPluginAvailable('WidgetPlugin')) {
       return;
     }
 

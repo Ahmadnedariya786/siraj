@@ -6,6 +6,7 @@
  */
 
 import { registerPlugin } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities.ts';
 
 export interface LauncherAliasPluginInterface {
   setLauncherIcon(options: { alias?: string; edition?: number; themed?: boolean }): Promise<{
@@ -59,6 +60,7 @@ export async function setNativeLauncherIcon(
   aliasKey?: string,
   themed?: boolean
 ): Promise<void> {
+  if (!platformCapabilities.supportsLauncherAlias) return;
   const safeId = Math.max(0, Math.min(4, Math.floor(editionId)));
   const targetAlias = aliasKey || ALIAS_MAP[safeId] || 'royal-mihrab';
 
@@ -98,6 +100,7 @@ export async function setNativeLauncherIcon(
 }
 
 export async function setNativeThemedIconsEnabled(enabled: boolean): Promise<void> {
+  if (!platformCapabilities.supportsLauncherAlias) return;
   try {
     if (LauncherAlias && typeof LauncherAlias.setThemedIconsEnabled === 'function') {
       await LauncherAlias.setThemedIconsEnabled({ enabled });
@@ -124,6 +127,7 @@ export async function setNativeThemedIconsEnabled(enabled: boolean): Promise<voi
 }
 
 export async function getNativeIconPropagationStatus() {
+  if (!platformCapabilities.supportsLauncherAlias) return null;
   try {
     if (LauncherAlias && typeof LauncherAlias.getPropagationStatus === 'function') {
       return await LauncherAlias.getPropagationStatus();

@@ -1,17 +1,17 @@
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 
 /**
  * Check if running on a native platform (iOS/Android)
  */
 export const isNativePlatform = (): boolean => {
-  return Capacitor.isNativePlatform();
+  return platformCapabilities.isNativeAndroid;
 };
 
 /**
  * Check if running on web platform
  */
 export const isWebPlatform = (): boolean => {
-  return !Capacitor.isNativePlatform();
+  return platformCapabilities.isWeb;
 };
 
 /**

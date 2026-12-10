@@ -1,4 +1,5 @@
 import { safeSetLocalStorageItem } from './cache-manager';
+import { platformCapabilities } from './platform-capabilities';
 
 export type PrayerHadithLang = 'en' | 'ur';
 
@@ -182,7 +183,7 @@ export function setPrayerHadithLang(lang: PrayerHadithLang): void {
     }
 
     try {
-      if ((window as any).AndroidBridge?.setPrayerNotificationLang) {
+      if (platformCapabilities.isNativeAndroid && (window as any).AndroidBridge?.setPrayerNotificationLang) {
         (window as any).AndroidBridge.setPrayerNotificationLang(target);
       }
     } catch (bridgeErr) {

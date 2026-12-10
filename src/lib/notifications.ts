@@ -3,7 +3,7 @@
  * Uses Web Notifications API + Capacitor LocalNotifications for native
  */
 
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { PRAYER_QUOTES } from './prayer-quotes';
 import { getPrayerDisplayName } from './prayer-utils';
 import { getPrayerNotificationMessage } from './local-notifications';
@@ -46,7 +46,7 @@ export const shouldRequestPermission = (): boolean => {
   if (!isNotificationSupported()) return false;
 
   const permission = getNotificationPermission();
-  const isNative = Capacitor.isNativePlatform();
+  const isNative = platformCapabilities.isNativeAndroid;
   const isStandalone = isStandaloneMode();
 
   // On native platform, always allow re-prompting even after denial
@@ -91,7 +91,7 @@ export const forceRequestPermission = (): boolean => {
   if (!isNotificationSupported()) return false;
 
   const permission = getNotificationPermission();
-  const isNative = Capacitor.isNativePlatform();
+  const isNative = platformCapabilities.isNativeAndroid;
   const isStandalone = isStandaloneMode();
 
   // On native, allow force even when denied
@@ -104,7 +104,7 @@ export const forceRequestPermission = (): boolean => {
 
 // Open native notification settings (for APK users who permanently denied)
 export const openNotificationSettings = async (): Promise<void> => {
-  if (Capacitor.isNativePlatform()) {
+  if (platformCapabilities.isNativeAndroid) {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
       // On Android, requesting permissions when denied opens the system settings
@@ -128,7 +128,7 @@ export const requestNotificationPermission = async (): Promise<boolean> => {
   }
 
   try {
-    const isNative = Capacitor.isNativePlatform();
+    const isNative = platformCapabilities.isNativeAndroid;
     const isStandalone = isStandaloneMode();
 
     // Store when we last asked

@@ -9,6 +9,7 @@ import { nasheedCache } from "@/lib/nasheed-cache";
 import { useGlobalRadio, getGlobalAudioRef } from "@/lib/global-radio";
 import { useGlobalQuran } from "@/lib/global-quran";
 import { usePlayerInsetRef } from "@/lib/player-inset";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import { Equalizer } from "./Equalizer";
 
 const formatTime = (time: number): string => {
@@ -373,7 +374,7 @@ export function GlobalNasheedPlayer() {
 
     // ── Media Session API ──────────────────────────────────────────────────
     useEffect(() => {
-        if (!('mediaSession' in navigator) || !currentTrack) return;
+        if (!platformCapabilities.supportsMediaSession || !currentTrack) return;
 
         navigator.mediaSession.metadata = new MediaMetadata({
             title: currentTrack.title,

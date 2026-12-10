@@ -12,7 +12,8 @@
  */
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { CapacitorHttp } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { formatIslamicProse, getHonorificLabels, getReaderLineHeight } from '@/lib/reader-typography';
 
@@ -304,7 +305,7 @@ export function splitTranslationChunks(text: string, maxChunkSize = 850): string
 // ─── CORS-Free Native + Web Transport ─────────────────────────────────────
 
 async function safeHttpGetJson<T = unknown>(url: string, timeoutMs = 5500): Promise<T | null> {
-  if (Capacitor.isNativePlatform()) {
+  if (platformCapabilities.isNativeAndroid) {
     try {
       const res = await CapacitorHttp.get({
         url,

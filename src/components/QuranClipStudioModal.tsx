@@ -24,7 +24,15 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Capacitor } from '@capacitor/core';
+import {
+  hasSupportedClipVideoRecorder,
+  platformCapabilities,
+} from '@/lib/platform-capabilities';
+import {
+  getWebFallbackCopy,
+  resolveWebFallbackLocale,
+} from '@/lib/web-fallback-strings';
+import { useLanguage } from '@/contexts/LanguageContext-new';
 import {
   type AspectRatioType,
   type SceneId,
@@ -77,6 +85,10 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
   initialVerses,
 }) => {
   const { reciter: currentGlobalReciter } = useTilawah();
+  const { language } = useLanguage();
+  const webLocale = resolveWebFallbackLocale(language);
+  const webCopy = getWebFallbackCopy(webLocale);
+  const isVideoRecorderSupported = hasSupportedClipVideoRecorder();
   useModalScrollLock(isOpen);
 
   // Mode: Video Reel vs Ayah Image Card
@@ -681,6 +693,10 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
   // Video Generation Trigger
   const handleGenerateVideo = async () => {
     if (isGenerating) return;
+    if (!isVideoRecorderSupported) {
+      toast.info(webCopy.clipVideoUnsupportedTitle);
+      return;
+    }
 
     const controller = new AbortController();
     abortControllerRef.current = controller;
@@ -733,7 +749,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
         try {
           const filename = `siraj-clip-s${surahNumber}-a${fromAyah}-${toAyah}${result.extension}`;
           const cleanMime = cleanMimeType(result.mimeType);
-          if (Capacitor.isNativePlatform()) {
+          if (platformCapabilities.supportsMediaStore) {
             const cacheFile = await writeBlobToNativeCache(result.blob, filename);
             const res = await NoorMediaBridge.saveToGallery({
               cacheFileName: cacheFile,
@@ -794,7 +810,7 @@ export const QuranClipStudioModal: React.FC<QuranClipStudioModalProps> = ({
       if (autoSaveToGallery && result.blob) {
         try {
           const filename = `siraj-ayah-s${surahNumber}-a${fromAyah}.png`;
-          if (Capacitor.isNativePlatform()) {
+          if (platformCapabilities.supportsMediaStore) {
             const cacheFile = await writeBlobToNativeCache(result.blob, filename);
             const res = await NoorMediaBridge.saveToGallery({
               cacheFileName: cacheFile,
@@ -945,7 +961,7 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
     const filename = `siraj-clip-s${surahNumber}-a${fromAyah}-${toAyah}${videoResult.extension}`;
     const sanitizedMime = cleanMimeType(videoResult.mimeType);
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.supportsMediaStore) {
       try {
         toast.info(`Saving to Gallery (${GALLERY_MOVIES_FOLDER})...`);
         await writeBlobToNativeCache(videoResult.blob, filename);
@@ -1008,7 +1024,7 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
     if (!currentBlob) return;
     const filename = `siraj-ayah-s${surahNumber}-a${fromAyah}.png`;
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.supportsMediaStore) {
       try {
         toast.info(`Saving to Gallery (${GALLERY_PICTURES_FOLDER})...`);
         await writeBlobToNativeCache(currentBlob, filename);
@@ -1797,6 +1813,33 @@ ${firstTranslation}📖 Surah ${surahNameEnglish} [${surahNumber}:${fromAyah}]
                   <RotateCcw className="w-4 h-4" />
                 </button>
               </>
+            ) : !isVideoRecorderSupported ? (
+              <div
+                dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+                className="w-full p-3 rounded-2xl border space-y-2"
+                style={{
+                  background: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                }}
+              >
+                <p className="text-xs font-bold text-[var(--accent-text)]">
+                  {webCopy.clipVideoUnsupportedTitle}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                  {webCopy.clipVideoUnsupportedDesc}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('image')}
+                  className="w-full py-2 px-3 rounded-xl font-bold text-xs transition-all active:scale-95"
+                  style={{
+                    background: 'var(--accent)',
+                    color: 'var(--on-accent)',
+                  }}
+                >
+                  {webCopy.switchToAyahImage}
+                </button>
+              </div>
             ) : (
               <button
                 type="button"

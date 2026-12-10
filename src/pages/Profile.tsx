@@ -21,6 +21,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { CURRENT_APP_VERSION } from '@/lib/constants';
 import { CLOCK_STYLES } from '@/types/clock';
 import { THEMES } from '@/lib/theme-engine';
@@ -349,7 +350,7 @@ const Profile: React.FC = () => {
           updates['notifications'] = 'DENIED';
         } else {
           // Check native AndroidBridge first
-          const bridge = typeof window !== 'undefined' ? (window as any).AndroidBridge : null;
+          const bridge = platformCapabilities.isNativeAndroid && typeof window !== 'undefined' ? (window as any).AndroidBridge : null;
           let nativeCount: number | null = null;
           if (bridge && typeof bridge.getNativeScheduledAlarmCount === 'function') {
             try {
@@ -364,7 +365,7 @@ const Profile: React.FC = () => {
 
           if (nativeCount !== null) {
             updates['notifications'] = String(nativeCount);
-          } else if (typeof LocalNotifications !== 'undefined' && LocalNotifications.getPending) {
+          } else if (platformCapabilities.isNativeAndroid && typeof LocalNotifications !== 'undefined' && LocalNotifications.getPending) {
             let pending = await LocalNotifications.getPending();
             if ((!pending || !pending.notifications || pending.notifications.length === 0) && !isDenied) {
               try {

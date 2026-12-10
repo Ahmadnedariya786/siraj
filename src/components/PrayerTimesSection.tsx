@@ -20,8 +20,8 @@ import { evaluateNaflPrayers } from '@/lib/nafl-prayers';
 import { computeFullPrayerSchedule, type FullPrayerSchedule } from '@/lib/prayer-times';
 import { getPrimaryMasjid, type MosqueItem } from '@/lib/mosque-service';
 import { convertGregorianToHijri, getStoredHijriOffset } from '@/lib/hijri-date';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 export interface PrayerItem {
   name: string;
@@ -618,7 +618,7 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) handleResume();
       }).then((handle) => {

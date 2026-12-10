@@ -8,8 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Badge } from './ui/badge';
 import { adhanService, AdhanConfig, Muezzin } from '@/lib/adhan-service';
 import { PRAYER_ALARM_CONTROL_EVENT, PRAYER_ALARM_TOGGLE_EVENT } from '@/lib/prayer-alarm-events';
-import { Capacitor } from '@capacitor/core';
 import { nativeAdhan } from '@/lib/native-adhan';
+import { platformCapabilities, ANDROID_APK_RELEASE_URL } from '@/lib/platform-capabilities';
+import { getWebFallbackCopy, resolveWebFallbackLocale } from '@/lib/web-fallback-strings';
+import { useLanguage } from '@/contexts/LanguageContext-new';
 
 interface AdhanControlProps {
   className?: string;
@@ -22,7 +24,10 @@ export function AdhanControl({ className }: AdhanControlProps) {
   const [showSettings, setShowSettings] = useState(false);
 
   // Check if running on native platform (Android/iOS)
-  const isNativePlatform = Capacitor.isNativePlatform();
+  const { language } = useLanguage();
+  const webLocale = resolveWebFallbackLocale(language);
+  const webCopy = getWebFallbackCopy(webLocale);
+  const isNativePlatform = platformCapabilities.supportsExactAlarms;
 
   // Keep prayer-alarm toggle (used by GlobalPrayerAlarm) in sync with the UI toggle here
   const syncAlarmToggle = (enabled: boolean) => {
@@ -172,6 +177,32 @@ export function AdhanControl({ className }: AdhanControlProps) {
             onCheckedChange={toggleAdhan}
           />
         </div>
+
+        {/* Web honest banner: in-tab Adhan & browser notifications vs Android screen-off alarms */}
+        {!isNativePlatform && (
+          <div
+            dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+            className="p-3 rounded-xl border text-xs space-y-1.5"
+            style={{
+              background: 'var(--surface-2)',
+              borderColor: 'var(--border)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <p className="font-semibold text-[var(--accent-text)]">
+              {webCopy.adhanWebBannerTitle}
+            </p>
+            <p className="leading-relaxed">{webCopy.adhanWebBannerDesc}</p>
+            <a
+              href={ANDROID_APK_RELEASE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-[var(--accent-text)] underline"
+            >
+              {webCopy.getAndroidApk}
+            </a>
+          </div>
+        )}
 
         {/* Status */}
         {config.enabled && (

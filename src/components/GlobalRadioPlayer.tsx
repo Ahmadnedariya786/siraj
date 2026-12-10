@@ -11,6 +11,7 @@ import { getStationImage, getLocalizedStation } from "@/data/radio-stations-extr
 import { useContentLanguage } from "@/lib/content-translator";
 import { recordListeningTime } from "@/lib/radio-stats";
 import { usePlayerInsetRef } from "@/lib/player-inset";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import Hls from 'hls.js';
 
 // Helper to format seconds to MM:SS or HH:MM:SS
@@ -143,7 +144,7 @@ export function GlobalRadioPlayer() {
 
   // Media Session API - for lock screen controls and background stability
   useEffect(() => {
-    if (!('mediaSession' in navigator) || !globalRadio.currentStation) return;
+    if (!platformCapabilities.supportsMediaSession || !globalRadio.currentStation) return;
 
     try {
       const station = globalRadio.currentStation;
@@ -178,11 +179,19 @@ export function GlobalRadioPlayer() {
       updatePlaybackState();
 
       navigator.mediaSession.setActionHandler('play', () => {
-        handlePlayPause();
+        if (!globalRadio.isPlaying) {
+          void handlePlayPause();
+        } else {
+          audioRef.current?.play().catch(() => {});
+        }
       });
 
       navigator.mediaSession.setActionHandler('pause', () => {
-        handlePlayPause();
+        if (globalRadio.isPlaying) {
+          void handlePlayPause();
+        } else {
+          audioRef.current?.pause();
+        }
       });
 
       navigator.mediaSession.setActionHandler('stop', () => {
@@ -198,7 +207,7 @@ export function GlobalRadioPlayer() {
         navigator.mediaSession.setActionHandler('play', null);
         navigator.mediaSession.setActionHandler('pause', null);
         navigator.mediaSession.setActionHandler('stop', null);
-      } catch (e) {
+      } catch {
         // Ignore cleanup errors
       }
     };

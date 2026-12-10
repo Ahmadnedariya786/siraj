@@ -91,8 +91,8 @@ export async function getAdhanUrlForPrayer(prayer: PrayerName): Promise<string> 
     // Critical Fix for Native Platforms (Android/APK)
     // Local assets like "/audio/xxx.mp3" need to be mapped to internal asset paths
     // so the native media player can find them.
-    const { Capacitor } = await import('@capacitor/core');
-    if (Capacitor.isNativePlatform() && url.startsWith('/')) {
+    const { platformCapabilities } = await import('./platform-capabilities');
+    if (platformCapabilities.isNativeAndroid && url.startsWith('/')) {
         // On Android, assets in 'public' are served through the webview but 
         // native intent/players might need a full URL or 'public/' prefix
         // Capacitor.convertFileSrc helps, but for background we usually need 

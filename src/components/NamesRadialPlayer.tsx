@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { Pause, Play, Repeat, RotateCcw, X } from 'lucide-react';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { NAMES_OF_ALLAH } from '@/components/NamesOfAllahData';
@@ -261,7 +261,7 @@ export const NamesRadialPlayer: React.FC<NamesRadialPlayerProps> = ({
 
     let subscribed = true;
     let backHandle: { remove: () => Promise<void> } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('backButton', () => {
         if (subscribed) onClose();
       })

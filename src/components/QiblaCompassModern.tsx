@@ -32,6 +32,14 @@ import { QiblaGlobeCard } from './QiblaGlobeCard';
 import { QiblaCalibrationModal } from './QiblaCalibrationModal';
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/contexts/LanguageContext-new";
+import {
+  canRequestDeviceOrientationPermission,
+  platformCapabilities,
+} from "@/lib/platform-capabilities";
+import {
+  getWebFallbackCopy,
+  resolveWebFallbackLocale,
+} from "@/lib/web-fallback-strings";
 
 // ─── Types ────────────────────────────────────────────────────
 type CompassState =
@@ -45,14 +53,6 @@ type CompassState =
 type DeviceOrientationConstructorWithPermission = typeof DeviceOrientationEvent & {
   requestPermission?: () => Promise<string>;
 };
-
-function isIOSPlatform(): boolean {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
-  );
-}
 
 function getFallbackLocationByTimezone(timezone: string) {
   return (
@@ -157,7 +157,9 @@ const KaabaVector = ({ size = 28, className = "" }: { size?: number; className?:
 
 // ─── Main Component ───────────────────────────────────────────
 export const QiblaCompassModern = () => {
-  const { ui } = useLanguage();
+  const { ui, language } = useLanguage();
+  const webLocale = resolveWebFallbackLocale(language);
+  const webCopy = getWebFallbackCopy(webLocale);
 
   // ── Location State ───────────────────────────────────────────
   const [bootLocation] = useState(loadInitialLocation);
@@ -189,16 +191,18 @@ export const QiblaCompassModern = () => {
   // ── Compass & Sensor State ───────────────────────────────────
   const [deviceHeading, setDeviceHeading] = useState<number | null>(null);
   const [compassState, setCompassState] = useState<CompassState>(() => {
-    if (typeof window !== 'undefined' && isIOSPlatform() && 'DeviceOrientationEvent' in window) {
-      const ctor = window.DeviceOrientationEvent as DeviceOrientationConstructorWithPermission;
-      if (typeof ctor.requestPermission === 'function') {
-        return 'permission-required';
-      }
+    if (!platformCapabilities.supportsDeviceOrientation) {
+      return 'unsupported';
+    }
+    if (canRequestDeviceOrientationPermission()) {
+      return 'permission-required';
     }
     return 'active';
   });
   const [sensorError, setSensorError] = useState<string | null>(null);
-  const [isSensorInactive, setIsSensorInactive] = useState(false);
+  const [isSensorInactive, setIsSensorInactive] = useState<boolean>(
+    () => !platformCapabilities.supportsDeviceOrientation
+  );
   const [compassSignal, setCompassSignal] = useState<number | null>(null);
   const [tiltData, setTiltData] = useState<TiltLevelData>({
     tiltDegrees: 0,
@@ -266,9 +270,10 @@ export const QiblaCompassModern = () => {
     setCompassState('active');
     setIsSensorInactive(false);
 
-    if (typeof window === 'undefined') {
+    if (!platformCapabilities.supportsDeviceOrientation) {
       setCompassState('unsupported');
       setIsSensorInactive(true);
+      setDeviceHeading(null);
       return;
     }
 
@@ -379,15 +384,13 @@ export const QiblaCompassModern = () => {
       window.addEventListener('deviceorientationabsolute', onOrientationChange, true);
       window.addEventListener('deviceorientation', onOrientationChange, true);
 
-      // 2. Fallback: if no sensor data arrives after 2.5 seconds, display manual/true-north fallback
+      // 2. Fallback: if no sensor data arrives after 2.5 seconds, display static True North + Sun Azimuth reference (never a stuck 0° needle)
       sensorFallbackTimerRef.current = window.setTimeout(() => {
         if (!hasReceivedSensorEventRef.current && isMountedRef.current) {
           setIsSensorInactive(true);
-          setCompassState('active');
-          if (smoothedHeadingRef.current === null) {
-            smoothedHeadingRef.current = 0;
-            setDeviceHeading(0);
-          }
+          setCompassState('unsupported');
+          smoothedHeadingRef.current = null;
+          setDeviceHeading(null);
           setCompassSignal(null);
         }
       }, SENSOR_FALLBACK_TIMEOUT_MS);
@@ -400,13 +403,23 @@ export const QiblaCompassModern = () => {
   useEffect(() => {
     isMountedRef.current = true;
 
-    // Check if iOS requires manual user tap for permission (strictly iOS only)
-    if (isIOSPlatform() && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
-      const ctor = window.DeviceOrientationEvent as DeviceOrientationConstructorWithPermission;
-      if (typeof ctor.requestPermission === 'function') {
-        setCompassState('permission-required');
-        return;
-      }
+    if (!platformCapabilities.supportsDeviceOrientation) {
+      setCompassState('unsupported');
+      setIsSensorInactive(true);
+      setDeviceHeading(null);
+      return () => {
+        isMountedRef.current = false;
+        stopCompassTracking();
+      };
+    }
+
+    // Check if iOS Safari requires explicit user tap for permission (pure feature detection)
+    if (canRequestDeviceOrientationPermission()) {
+      setCompassState('permission-required');
+      return () => {
+        isMountedRef.current = false;
+        stopCompassTracking();
+      };
     }
 
     // Modern browsers and Android WebView: Auto-start immediately!
@@ -428,10 +441,9 @@ export const QiblaCompassModern = () => {
 
     try {
       setSensorError(null);
-      setCompassState('active');
 
-      // iOS permission request (strictly guarded for iOS only)
-      if (isIOSPlatform() && typeof window !== 'undefined' && 'DeviceOrientationEvent' in window) {
+      // Explicit user-tap iOS Safari permission request (pure feature detection)
+      if (canRequestDeviceOrientationPermission()) {
         const ctor = window.DeviceOrientationEvent as DeviceOrientationConstructorWithPermission;
         if (typeof ctor.requestPermission === 'function') {
           try {
@@ -439,12 +451,14 @@ export const QiblaCompassModern = () => {
             if (permission !== 'granted') {
               setCompassState('denied');
               setIsSensorInactive(true);
+              setDeviceHeading(null);
               return;
             }
           } catch (permErr) {
             console.warn('DeviceOrientationEvent requestPermission handled:', permErr);
             setCompassState('denied');
             setIsSensorInactive(true);
+            setDeviceHeading(null);
             return;
           }
         }
@@ -641,9 +655,9 @@ export const QiblaCompassModern = () => {
                 {compassState === 'idle'
                   ? 'Compass Paused — Tap to Resume'
                   : compassState === 'permission-required'
-                  ? (ui.tapEnableCompass || 'Tap Enable Live Compass')
-                  : isSensorInactive
-                  ? 'True North Reference'
+                  ? webCopy.qiblaEnableLiveBtn
+                  : isSensorInactive || compassState === 'unsupported'
+                  ? `${Math.round(qiblaAngle)}° ${qiblaData.cardinalDirection} • True North`
                   : 'Starting Live Compass...'}
               </span>
             </button>
@@ -1057,20 +1071,48 @@ export const QiblaCompassModern = () => {
 
       {/* ── Below-The-Dial Content Area ────────────────────────────── */}
       <div className="relative z-10 px-4 pb-6 space-y-3.5">
-        {/* Sensor Inactive / Fallback Notice Card */}
-        {isSensorInactive && (
-          <div className="rounded-2xl p-3.5 bg-[var(--surface-2)] border border-[var(--border)] text-left space-y-2.5">
-            <div className="flex items-center gap-2 text-amber-500 font-bold text-xs">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>No Magnetometer Sensor Detected</span>
+        {/* Static Qibla Bearing & Sun-Azimuth Reference Card (Desktop / No-Sensor / Pre-Tap Fallback) */}
+        {(isSensorInactive || compassState === 'unsupported' || compassState === 'permission-required') && (
+          <div
+            dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+            data-testid="qibla-static-reference-card"
+            className="rounded-2xl p-3.5 bg-[var(--surface-2)] border border-[var(--border)] space-y-3"
+          >
+            <div className="flex items-center gap-2 text-[var(--accent-text)] font-bold text-xs">
+              <Compass className="w-4 h-4 shrink-0" />
+              <span>{webCopy.qiblaStaticCardTitle}</span>
             </div>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              Makkah is <strong className="text-[var(--text-primary)]">{Math.round(qiblaAngle)}° clockwise from True North (0°)</strong>. You can align using the Sun marker above, a physical compass, or rotate the manual heading slider below.
+              {webCopy.qiblaStaticCardDesc}
             </p>
-            {/* Manual Heading Slider */}
-            <div className="flex items-center gap-2.5 pt-1">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-0.5">
+                <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                  {webCopy.qiblaBearingLabel}
+                </span>
+                <span className="text-sm font-black font-mono text-[var(--accent-text)]" dir="ltr">
+                  <bdi dir="ltr">{Math.round(qiblaAngle)}° {qiblaData.cardinalDirection}</bdi>
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-[var(--surface)] border border-[var(--border)] space-y-0.5">
+                <span className="text-[10px] font-semibold text-[var(--text-secondary)] block">
+                  {webCopy.qiblaSunAzimuthLabel}
+                </span>
+                {solarPos.isDaytime ? (
+                  <span className="text-sm font-black font-mono text-[var(--text-primary)]" dir="ltr">
+                    <bdi dir="ltr">{Math.round(solarPos.azimuthDeg)}° {getCardinalDirection(solarPos.azimuthDeg)}</bdi>
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-semibold text-[var(--text-primary)] block leading-snug">
+                    {webCopy.qiblaNightPolarisNote}
+                  </span>
+                )}
+              </div>
+            </div>
+            {/* Optional Manual Heading Slider */}
+            <div className="flex items-center gap-2.5 pt-1" dir="ltr">
               <span className="text-xs font-bold font-mono text-[var(--accent-text)] min-w-[36px]">
-                {Math.round(deviceHeading ?? 0)}°
+                {deviceHeading !== null ? `${Math.round(deviceHeading)}°` : '--°'}
               </span>
               <input
                 type="range"
@@ -1081,7 +1123,6 @@ export const QiblaCompassModern = () => {
                   const val = parseInt(e.target.value, 10);
                   smoothedHeadingRef.current = val;
                   setDeviceHeading(val);
-                  setCompassState('active');
                 }}
                 className="flex-1 accent-[var(--accent)] cursor-pointer h-1.5 bg-[var(--surface)] rounded-lg"
               />
@@ -1090,7 +1131,6 @@ export const QiblaCompassModern = () => {
                 onClick={() => {
                   smoothedHeadingRef.current = qiblaAngle;
                   setDeviceHeading(qiblaAngle);
-                  setCompassState('active');
                 }}
                 className="px-2.5 py-1 rounded-lg bg-[var(--accent-soft)] text-[var(--accent-text)] text-[10px] font-bold border border-[var(--accent)] active:scale-95 shrink-0"
               >

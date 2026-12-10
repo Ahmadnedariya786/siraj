@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, memo } from 'react';
 import { Shield, ShieldCheck, ShieldOff, MapPin, Bell, Clock, Smartphone, Globe, AlertTriangle, RefreshCw, Settings as SettingsIcon, Info } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +62,7 @@ const PermissionManager = ({ className }: PermissionManagerProps) => {
         return permissionMap;
       });
 
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.supportsExactAlarms) {
         try {
           const canSchedule = await nativeAdhan.canScheduleExactAlarms();
           if (mountedRef.current) {
@@ -82,7 +82,7 @@ const PermissionManager = ({ className }: PermissionManagerProps) => {
 
   useEffect(() => {
     mountedRef.current = true;
-    setPlatform(Capacitor.isNativePlatform() ? 'mobile' : 'web');
+    setPlatform(platformCapabilities.isNativeAndroid ? 'mobile' : 'web');
     loadPermissions(false);
 
     // Throttle checks on app resume (max 1 check per page visit + on resume with 30s throttle)
@@ -109,7 +109,7 @@ const PermissionManager = ({ className }: PermissionManagerProps) => {
       const success = await permissionManager.requestPermission(type);
 
       if (success) {
-        if (type === 'notifications' && Capacitor.isNativePlatform()) {
+        if (type === 'notifications' && platformCapabilities.supportsExactAlarms) {
           try {
             await nativeAdhan.ensureExactAlarmPermission(true);
           } catch {
@@ -136,7 +136,7 @@ const PermissionManager = ({ className }: PermissionManagerProps) => {
             });
           }
         } else if (type === 'notifications') {
-          if (Capacitor.isNativePlatform()) {
+          if (platformCapabilities.supportsExactAlarms) {
             try {
               const canSchedule = await nativeAdhan.canScheduleExactAlarms();
               if (!canSchedule) {
@@ -174,6 +174,13 @@ const PermissionManager = ({ className }: PermissionManagerProps) => {
   };
 
   const handleOpenSettings = (type: PermissionType) => {
+    if (platformCapabilities.isWeb) {
+      toast({
+        title: 'Browser Settings',
+        description: `Please allow ${type} access using the lock/settings icon in your browser address bar.`,
+      });
+      return;
+    }
     openDeviceAppSettings(type).catch((err) => {
       console.warn('Failed to open device settings:', err);
     });

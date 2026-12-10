@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { App as CapApp } from '@capacitor/app';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { recordBreadcrumb } from '@/lib/diagnostics-engine';
 
 /**
@@ -142,6 +142,10 @@ export function HardwareBackButtonHandler() {
   const lastHandledTimeRef = useRef<number>(0);
 
   useEffect(() => {
+    if (!platformCapabilities.isNativeAndroid) {
+      return;
+    }
+
     const handleBackButton = async () => {
       const now = Date.now();
       if (now - lastHandledTimeRef.current < 250) {
@@ -208,7 +212,7 @@ export function HardwareBackButtonHandler() {
 
     // Layer B: Capacitor App plugin listener
     let capListenerHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapApp.addListener('backButton', () => {
         handleBackButton();
       }).then(handle => {

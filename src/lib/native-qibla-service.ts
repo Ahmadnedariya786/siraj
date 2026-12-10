@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { GeolocationService, type LocationCoordinates } from './geolocation-service';
 import { calculateQiblaBearing, calculateQiblaBearingMagneticSync, normalizeDegrees } from './qibla';
 
@@ -24,7 +24,7 @@ export interface PermissionStatus {
 
 export class NativeQiblaService {
   private static instance: NativeQiblaService;
-  private isNative = Capacitor.isNativePlatform();
+  private isNative = platformCapabilities.isNativeAndroid;
   private isListening = false;
   private listeners: Set<(data: QiblaDirectionData) => void> = new Set();
 

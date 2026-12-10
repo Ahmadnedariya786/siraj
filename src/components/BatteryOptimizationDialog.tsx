@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { AlertTriangle, Zap, Shield, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -20,7 +20,7 @@ export function BatteryOptimizationDialog({ onClose }: BatteryOptimizationDialog
   }, []);
 
   const checkBatteryOptimization = async () => {
-    if (!Capacitor.isNativePlatform()) {
+    if (!platformCapabilities.supportsExactAlarms) {
       setIsIgnoring(true); // Not applicable on web
       setLoading(false);
       return;

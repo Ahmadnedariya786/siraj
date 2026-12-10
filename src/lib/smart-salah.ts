@@ -2,6 +2,8 @@
 // Seamless Native Android Sync with 8-Language Localization
 // 100% offline-first with zero personal data loss guarantee
 
+import { platformCapabilities } from './platform-capabilities';
+
 export type AdvanceReminderMinutes = 0 | 5 | 10 | 15 | 30;
 export type AutoDndDurationMinutes = 15 | 20 | 30 | 45;
 
@@ -76,6 +78,7 @@ export function saveSmartSalahConfig(config: SmartSalahConfig): void {
 }
 
 export function hasNativeDndAccess(): boolean {
+  if (!platformCapabilities.isNativeAndroid) return true;
   try {
     const bridge = (window as any).AndroidBridge;
     if (bridge && typeof bridge.hasDndPolicyAccess === 'function') {
@@ -88,6 +91,7 @@ export function hasNativeDndAccess(): boolean {
 }
 
 export function openNativeDndSettings(): void {
+  if (!platformCapabilities.isNativeAndroid) return;
   try {
     const bridge = (window as any).AndroidBridge;
     if (bridge && typeof bridge.openDndPolicySettings === 'function') {
@@ -151,6 +155,7 @@ function extractPrayersList(prayerData?: any): Array<{ name: string; time: numbe
 }
 
 export function syncSmartSalahToNative(config: SmartSalahConfig, prayerData?: any): void {
+  if (!platformCapabilities.isNativeAndroid) return;
   try {
     const bridge = (window as any).AndroidBridge;
     if (!bridge) return;

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 export interface ClockHandAngles {
   hourAngle: number;
@@ -178,7 +178,7 @@ export function useAnalogClockHands({
     }
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) {
           startLoop();

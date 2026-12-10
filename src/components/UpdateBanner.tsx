@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Sparkles, Download, X } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import {
   checkNightlyUpdate,
   downloadAndInstallUpdate,
@@ -65,6 +65,7 @@ export const UpdateBanner: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    if (!platformCapabilities.supportsOtaApk) return;
     let isMounted = true;
 
     // 1. Defer silent OTA check strictly to P3 (network-idle after P0 interactive + P1 alarms)
@@ -92,7 +93,7 @@ export const UpdateBanner: React.FC = () => {
     };
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.supportsOtaApk) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) {
           handleResume();
@@ -147,7 +148,7 @@ export const UpdateBanner: React.FC = () => {
     };
   }, [runSilentUpdateCheck]);
 
-  if (!updateInfo?.hasUpdate || dismissed) {
+  if (!platformCapabilities.supportsOtaApk || !updateInfo?.hasUpdate || dismissed) {
     return null;
   }
 

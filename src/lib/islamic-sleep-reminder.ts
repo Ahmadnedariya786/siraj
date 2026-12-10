@@ -1,4 +1,5 @@
 import { isIslamicSleepReminderEnabled, getIslamicSleepOffset } from './storage';
+import { platformCapabilities } from './platform-capabilities';
 
 const SLEEP_CONTENT = [
   { title: 'Islamic Sleep Reminder', body: 'Recite Ayatul Kursi before sleeping — it will protect you until morning.' },
@@ -69,7 +70,7 @@ export function scheduleIslamicSleepReminder() {
   const content = pickContent();
 
   // Use Capacitor LocalNotifications if available, fall back to Web API
-  const isCapacitor = !!(window as unknown as { Capacitor?: unknown }).Capacitor;
+  const isCapacitor = platformCapabilities.isNativeAndroid;
   if (isCapacitor) {
     import('@capacitor/local-notifications').then(({ LocalNotifications }) => {
       LocalNotifications.schedule({
@@ -108,7 +109,7 @@ export function scheduleIslamicSleepReminder() {
 }
 
 export function cancelIslamicSleepReminder() {
-  const isCapacitor = !!(window as unknown as { Capacitor?: unknown }).Capacitor;
+  const isCapacitor = platformCapabilities.isNativeAndroid;
   if (isCapacitor) {
     import('@capacitor/local-notifications').then(({ LocalNotifications }) => {
       LocalNotifications.cancel({ notifications: [{ id: 7777 }] }).catch(() => {});

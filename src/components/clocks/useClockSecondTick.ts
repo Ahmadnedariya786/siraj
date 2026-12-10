@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 /**
  * Isolated leaf-level 1-second ticker hook.
@@ -68,7 +68,7 @@ export function useClockSecondTick(isStaticPreview = false, externalNow?: Date):
     }
 
     let appStateHandle: { remove: () => void } | null = null;
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('appStateChange', (state) => {
         if (state.isActive) {
           startTicker();

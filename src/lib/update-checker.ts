@@ -17,7 +17,7 @@
  * Timeout: 8 seconds via AbortController.
  */
 
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { toast } from 'sonner';
 import { BUILD_TIME, BUILD_COMMIT } from '@/buildInfo';
 import {
@@ -559,6 +559,7 @@ export async function downloadAndInstallUpdate(
   try {
     // 1. Native Android Downloader via AndroidBridge (6-stream Range engine + mirror failover)
     if (
+      platformCapabilities.supportsOtaApk &&
       typeof window !== 'undefined' &&
       (window.AndroidBridge?.startUpdateDownloadWithMirrors ||
         window.AndroidBridge?.startUpdateDownload ||
@@ -575,14 +576,14 @@ export async function downloadAndInstallUpdate(
     }
 
     // 2. Android external browser intent fallback (avoids Chrome Custom Tab hang)
-    if (typeof window !== 'undefined' && window.AndroidBridge?.openExternalBrowser) {
+    if (platformCapabilities.supportsOtaApk && typeof window !== 'undefined' && window.AndroidBridge?.openExternalBrowser) {
       console.log('[UpdateChecker] Using AndroidBridge.openExternalBrowser:', directApkUrl);
       window.AndroidBridge.openExternalBrowser(directApkUrl);
       return true;
     }
 
     // 3. Fallback for Web/Browser environment
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         const { Browser } = await import('@capacitor/browser');
         await Browser.open({
@@ -672,7 +673,7 @@ export function openExternalBrowserFallback(url?: string, downloadMirrors?: stri
   const separator = directUrl.includes('?') ? '&' : '?';
   const cacheBustedUrl = `${directUrl}${separator}t=${Date.now()}`;
 
-  if (typeof window !== 'undefined' && window.AndroidBridge?.openExternalBrowser) {
+  if (platformCapabilities.supportsOtaApk && typeof window !== 'undefined' && window.AndroidBridge?.openExternalBrowser) {
     window.AndroidBridge.openExternalBrowser(cacheBustedUrl);
     return;
   }

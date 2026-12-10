@@ -2,8 +2,8 @@ import React, { useState, useEffect, memo, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
 import { Bell, MapPin, ChevronRight, Activity, Compass, X, Check } from "lucide-react";
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router-dom";
 import { calculateQibla } from "@/lib/qibla";
@@ -579,7 +579,7 @@ function PremiumDashboardInner({
     let backButtonHandle: { remove: () => void } | null = null;
     let isSubscribed = true;
 
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       CapacitorApp.addListener('backButton', () => {
         if (isSubscribed) {
           handleCloseModal();

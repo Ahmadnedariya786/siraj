@@ -4,7 +4,7 @@
  * Version: 2.1.0 - Fixed permission handling
  */
 
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 
 // Extend Window interface for PWA install prompt
 interface BeforeInstallPromptEvent extends Event {
@@ -46,7 +46,7 @@ class ServiceWorkerManager {
 
   // Register Service Worker (Web only)
   async register(): Promise<boolean> {
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       // Service workers are web-only; skip silently on native platforms
       return false;
     }
@@ -165,6 +165,7 @@ class ServiceWorkerManager {
   // Get notification history from Service Worker (or merge native Android history)
   async getNotificationHistory(): Promise<NotificationHistoryItem[]> {
     const mergeNativeHistory = (base: NotificationHistoryItem[]): NotificationHistoryItem[] => {
+      if (!platformCapabilities.isNativeAndroid) return base;
       try {
         const rawNative = (window as unknown as {
           AndroidBridge?: { getNativeNotificationHistory?: () => string };
@@ -226,12 +227,14 @@ class ServiceWorkerManager {
 
   // Clear notification history
   async clearNotificationHistory(): Promise<void> {
-    try {
-      (window as unknown as {
-        AndroidBridge?: { clearNativeNotificationHistory?: () => void };
-      }).AndroidBridge?.clearNativeNotificationHistory?.();
-    } catch (err) {
-      console.debug('Failed to clear native notification history:', err);
+    if (platformCapabilities.isNativeAndroid) {
+      try {
+        (window as unknown as {
+          AndroidBridge?: { clearNativeNotificationHistory?: () => void };
+        }).AndroidBridge?.clearNativeNotificationHistory?.();
+      } catch (err) {
+        console.debug('Failed to clear native notification history:', err);
+      }
     }
 
     if (!this.registration) {

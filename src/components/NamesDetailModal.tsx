@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState, useCallback, memo } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Heart, Volume2, VolumeX, Copy, Check, Share2, ChevronLeft, ChevronRight, Info } from 'lucide-react';
-import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Share } from '@capacitor/share';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { useToast } from '@/hooks/use-toast';
 import type { ContentLang } from '@/lib/content-translator';
@@ -173,7 +173,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
 
   // Android hardware back button closes modal without exiting page
   useEffect(() => {
-    if (!isOpen || !Capacitor.isNativePlatform()) return;
+    if (!isOpen || !platformCapabilities.isNativeAndroid) return;
 
     let subscribed = true;
     let backHandle: { remove: () => Promise<void> } | null = null;
@@ -313,7 +313,7 @@ export const NamesDetailModal: React.FC<NamesDetailModalProps> = memo(({
     const text = `${selectedName.number}. ${selectedName.arabic} (${selectedName.transliteration})\n${loc.meaning}\n\n${loc.reflection}\n\n— Siraj`;
 
     try {
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         await Share.share({ title, text, dialogTitle: title });
         return;
       }

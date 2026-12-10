@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback, useRef } from 'react';
-import { Capacitor } from '@capacitor/core';
 import { toast } from 'sonner';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { getAdhanUrlForPrayer, type PrayerName } from '@/lib/adhan-preferences';
 import { nativeAdhan } from '@/lib/native-adhan';
 import {
@@ -66,7 +66,7 @@ export const usePrayerAlarm = () => {
     // Step 1: On Android native, show the in-app rationale modal FIRST.
     // If the user taps "Allow", nativeAdhan opens "Alarms & reminders" settings.
     // Only continue once we know the permission is (or was already) granted.
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.supportsExactAlarms) {
       const canSchedule = await nativeAdhan.canScheduleExactAlarms();
       if (!canSchedule) {
         await nativeAdhan.ensureExactAlarmPermission(true);

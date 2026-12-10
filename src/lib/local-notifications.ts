@@ -6,7 +6,7 @@
 
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications';
 import { AladhanAPI, type AladhanPrayerTime } from './aladhan-api';
-import { Capacitor } from '@capacitor/core';
+import { platformCapabilities } from './platform-capabilities';
 import { recordAlarmArmed } from '@/lib/boot-scheduler';
 import { getAdhanUrlForPrayer, type PrayerName } from './adhan-preferences';
 import { nativeAdhan, type NativeAdhanAlarm } from './native-adhan';
@@ -140,7 +140,7 @@ export class LocalNotificationManager {
 
   async checkPermissions(): Promise<boolean> {
     try {
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         const permission = await LocalNotifications.checkPermissions();
         return permission.display === 'granted' || permission.display === 'prompt' || permission.display === 'prompt-with-rationale';
       }
@@ -158,12 +158,24 @@ export class LocalNotificationManager {
     try {
       // Step 1: On Android native, check if SCHEDULE_EXACT_ALARM is granted.
       // If NOT, immediately redirect user to system "Alarms & reminders" settings.
-      if (Capacitor.isNativePlatform()) {
+      if (platformCapabilities.isNativeAndroid) {
         const canSchedule = await nativeAdhan.canScheduleExactAlarms();
         if (!canSchedule) {
           await nativeAdhan.ensureExactAlarmPermission(true);
           return false;
         }
+      }
+
+      if (platformCapabilities.isWeb) {
+        if (typeof Notification === 'undefined') return false;
+        if (Notification.permission === 'granted') {
+          this.isInitialized = true;
+          return true;
+        }
+        const webPerm = await Notification.requestPermission();
+        if (webPerm !== 'granted') return false;
+        this.isInitialized = true;
+        return true;
       }
 
       // Step 2: Once exact alarms are granted, request notification permissions via standard dialog
@@ -200,7 +212,7 @@ export class LocalNotificationManager {
    */
   async ensureHadithChannel(): Promise<string> {
     const channelId = 'siraj_prayers_v3';
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       try {
         await LocalNotifications.createChannel({
           id: channelId,
@@ -258,7 +270,7 @@ export class LocalNotificationManager {
         const initialized = await this.initialize();
         // On native Android, AlarmManager.setAlarmClock() must still arm alarms even if
         // POST_NOTIFICATIONS is granted later during onboarding.
-        if (!initialized && !Capacitor.isNativePlatform()) {
+        if (!initialized && !platformCapabilities.isNativeAndroid) {
           if (!osAllowed) {
             recordAlarmArmed(0, 'os-notifications-off');
           }
@@ -276,8 +288,16 @@ export class LocalNotificationManager {
             source: savedLoc.source || 'stored',
           };
         } else {
-          const fallback = getFallbackLocationByTimezone();
-          locationData = { latitude: fallback.latitude, longitude: fallback.longitude, source: 'timezone-fallback' };
+          const tz =
+            typeof Intl !== 'undefined'
+              ? Intl.DateTimeFormat().resolvedOptions().timeZone
+              : 'Asia/Kolkata';
+          const fallback = getFallbackLocationByTimezone(tz);
+          locationData = {
+            latitude: fallback.lat,
+            longitude: fallback.lon,
+            source: 'timezone-fallback',
+          };
         }
 
         const now = new Date();
@@ -303,7 +323,7 @@ export class LocalNotificationManager {
 
         const previousSignature = localStorage.getItem(LAST_SCHEDULE_SIGNATURE_KEY);
         if (previousSignature === signature) {
-          if (Capacitor.isNativePlatform()) {
+          if (platformCapabilities.isNativeAndroid) {
             const nativeStatus = await nativeAdhan.getStatus();
             if (nativeStatus.count > 0 && nativeStatus.enabled) {
               recordAlarmArmed(nativeStatus.count, 'armed');
@@ -494,7 +514,7 @@ export class LocalNotificationManager {
           }
         }
 
-        if (Capacitor.isNativePlatform()) {
+        if (platformCapabilities.isNativeAndroid) {
           // Yield after 7-day prayer batch construction before native bridge serialization
           await new Promise<void>((resolve) => setTimeout(resolve, 0));
           // Native Android Single-Pipeline: NativeAdhanScheduler (AlarmManager.setAlarmClock) is the sole
@@ -521,15 +541,8 @@ export class LocalNotificationManager {
             this.syncWithServiceWorker(syncTimings);
           }
         } else {
-          // Web / browser platform:
+          // Web / browser platform: sync timings cleanly with in-tab & SW timers without Capacitor plugin calls
           if (notifications.length > 0) {
-            try {
-              await LocalNotifications.schedule({
-                notifications
-              });
-            } catch (scheduleErr) {
-              console.debug('[LocalNotifications] Web notification permission fallback:', scheduleErr);
-            }
             recordAlarmArmed(notifications.length, osAllowed ? 'armed' : 'os-notifications-off');
             localStorage.setItem(LAST_SCHEDULE_SIGNATURE_KEY, signature);
             if (Object.keys(syncTimings).length > 0) {
@@ -555,7 +568,7 @@ export class LocalNotificationManager {
         const initialized = await this.initialize();
         // On native Android, AlarmManager.setAlarmClock() must still arm alarms even if
         // POST_NOTIFICATIONS is granted later during onboarding.
-        if (!initialized && !Capacitor.isNativePlatform()) return;
+        if (!initialized && !platformCapabilities.isNativeAndroid) return;
       }
 
       try {
@@ -615,7 +628,7 @@ export class LocalNotificationManager {
           }
         }
 
-        if (Capacitor.isNativePlatform()) {
+        if (platformCapabilities.isNativeAndroid) {
           const nativeAlarms: NativeAdhanAlarm[] = [];
           for (const prayer of prayerTimes) {
             const key = prayerToggleMap[prayer.name];
@@ -805,7 +818,7 @@ export class LocalNotificationManager {
     } catch (error) {
       console.error('Failed to clear prayer notifications:', error);
     } finally {
-      if (clearNative && Capacitor.isNativePlatform()) {
+      if (clearNative && platformCapabilities.isNativeAndroid) {
         await nativeAdhan.clear();
       }
     }
@@ -852,7 +865,7 @@ export class LocalNotificationManager {
    * via AndroidBridge / native alarm kernel diagnostics as well as Capacitor permissions).
    */
   async areOsNotificationsAllowed(): Promise<boolean> {
-    if (!Capacitor.isNativePlatform()) {
+    if (!platformCapabilities.isNativeAndroid) {
       return true;
     }
     try {
@@ -901,7 +914,7 @@ export class LocalNotificationManager {
   }
 
   async ensureExactAlarmPermission(): Promise<boolean> {
-    if (!Capacitor.isNativePlatform()) return true;
+    if (!platformCapabilities.isNativeAndroid) return true;
 
     try {
       const status = await LocalNotifications.checkExactNotificationSetting() as { exact_alarm?: string };
@@ -1128,7 +1141,7 @@ if (typeof window !== 'undefined' && !window.__noorConnectAdhanPrefsListenerAtta
   window.addEventListener('prayer-offsets-changed', handleReschedule);
   window.addEventListener('maghrib-ihtiyat-changed', handleReschedule);
   window.addEventListener('focus', () => {
-    if (Capacitor.isNativePlatform()) {
+    if (platformCapabilities.isNativeAndroid) {
       nativeAdhan.getStatus().then((st) => {
         if (st.count === 0 && localNotifications.arePrayerNotificationsEnabled()) {
           handleReschedule();

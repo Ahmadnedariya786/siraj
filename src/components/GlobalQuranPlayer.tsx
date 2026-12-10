@@ -16,6 +16,7 @@ import { useVisualViewportHeight } from "@/hooks/useVisualViewportHeight";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { recordBreadcrumb } from "@/lib/diagnostics-engine";
 import { getOfflineAudioToastText, logHandledOfflineAudio, logStructuredMediaError } from "@/lib/offline-audio";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import {
     emitAudioTilawahDiag,
     getAudioReliabilityStrings,
@@ -394,7 +395,7 @@ export function GlobalQuranPlayer() {
 
     // Media Session
     useEffect(() => {
-        if ('mediaSession' in navigator && surahName && reciter) {
+        if (platformCapabilities.supportsMediaSession && surahName && reciter) {
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: surahName,
                 artist: reciter.name,

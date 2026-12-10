@@ -14,6 +14,7 @@ import { AdhanControl } from "./AdhanControl";
 import { adhanService } from "@/lib/adhan-service";
 import { audioNotificationService, type AudioNotificationData } from "@/lib/audio-notifications";
 import { NotificationContentGenerator } from "@/lib/notification-content";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 
 // Download storage interface
 interface DownloadedSurah {
@@ -198,7 +199,7 @@ export function QuranAudioPlayer({
 
   // Enhanced Media Session API for robust background playback with notifications
   useEffect(() => {
-    if (!('mediaSession' in navigator)) {
+    if (!(platformCapabilities.supportsMediaSession)) {
       console.warn('Media Session API not available - background controls limited');
       return;
     }
@@ -314,7 +315,7 @@ export function QuranAudioPlayer({
     updateMediaSession();
 
     return () => {
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.setActionHandler('play', null);
         navigator.mediaSession.setActionHandler('pause', null);
         navigator.mediaSession.setActionHandler('stop', null);
@@ -436,7 +437,7 @@ export function QuranAudioPlayer({
       }
       
       // Update media session playback state
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.playbackState = isPlaying && !audio.paused ? 'playing' : 'paused';
       }
     };
@@ -514,7 +515,7 @@ export function QuranAudioPlayer({
       setIsPlaying(true);
       
       // Update media session state
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.playbackState = 'playing';
       }
       
@@ -529,7 +530,7 @@ export function QuranAudioPlayer({
       setIsPlaying(false);
       
       // Update media session state
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.playbackState = 'paused';
       }
     };
@@ -540,7 +541,7 @@ export function QuranAudioPlayer({
       setIsPlaying(false);
       
       // Update media session state
-      if ('mediaSession' in navigator) {
+      if (platformCapabilities.supportsMediaSession) {
         navigator.mediaSession.playbackState = 'none';
       }
     };
@@ -606,7 +607,7 @@ export function QuranAudioPlayer({
       });
     }
 
-    if ('mediaSession' in navigator && navigator.mediaSession.setPositionState) {
+    if (platformCapabilities.supportsMediaSession && navigator.mediaSession.setPositionState) {
       navigator.mediaSession.setPositionState({
         duration: audio.duration,
         playbackRate: audio.playbackRate,
