@@ -65,6 +65,7 @@ import {
   resolveWebFallbackLocale,
 } from '@/lib/web-fallback-strings';
 import { WebCapabilityMatrixCard } from '@/components/WebCapabilityMatrixCard';
+import { StorageQuotaCard } from '@/components/StorageQuotaCard';
 import {
   getDiagnosticEntries,
   getRecentBreadcrumbs,
@@ -3462,6 +3463,9 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
 
             {/* Web & Android Capabilities Matrix (Web Only) */}
             {!isNativeAndroid && <WebCapabilityMatrixCard language={language} />}
+
+            {/* Safe Web Storage Quota UI (Web Only) */}
+            {!isNativeAndroid && <StorageQuotaCard language={language} />}
 
             {/* OWNER SECURITY VAULT & DEEP X-RAY DIAGNOSTICS (Stealth 5-Tap Mode: Both Appear & Lock Together) */}
             {isOwnerUnlocked && (

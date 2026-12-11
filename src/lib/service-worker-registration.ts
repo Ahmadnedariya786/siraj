@@ -34,14 +34,46 @@ export interface NotificationHistoryItem {
   timestamp: number;
 }
 
+export const SW_UPDATE_AVAILABLE_EVENT = 'siraj-sw-update-available';
+
 class ServiceWorkerManager {
   private registration: ServiceWorkerRegistration | null = null;
   private messageChannel: MessageChannel | null = null;
   private notificationHistory: NotificationHistoryItem[] = [];
+  private waitingWorker: ServiceWorker | null = null;
 
   constructor() {
     this.loadNotificationHistory();
     this.setupMessageListener();
+  }
+
+  private notifyUpdateAvailable(worker: ServiceWorker | null): void {
+    if (!worker || typeof window === 'undefined') return;
+    this.waitingWorker = worker;
+    window.dispatchEvent(
+      new CustomEvent(SW_UPDATE_AVAILABLE_EVENT, {
+        detail: { worker },
+      })
+    );
+  }
+
+  /**
+   * Sends SKIP_WAITING to the waiting Service Worker so it activates.
+   * Returns true if a waiting worker was messaged.
+   */
+  applyUpdate(): boolean {
+    const target = this.waitingWorker || this.registration?.waiting || null;
+    if (!target) return false;
+    try {
+      target.postMessage({ type: 'SKIP_WAITING' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  getWaitingWorker(): ServiceWorker | null {
+    return this.waitingWorker || this.registration?.waiting || null;
   }
 
   // Register Service Worker (Web only)
@@ -62,6 +94,22 @@ class ServiceWorkerManager {
       });
 
       console.log('Service Worker registered successfully:', this.registration.scope);
+
+      // If an updated SW is already waiting from a previous visit, notify UI immediately
+      if (this.registration.waiting && navigator.serviceWorker.controller) {
+        this.notifyUpdateAvailable(this.registration.waiting);
+      }
+
+      // Listen for future SW updates entering the installed/waiting state
+      this.registration.addEventListener('updatefound', () => {
+        const installing = this.registration?.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            this.notifyUpdateAvailable(installing);
+          }
+        });
+      });
 
       // Wait for the Service Worker to be active
       await this.waitForActivation();

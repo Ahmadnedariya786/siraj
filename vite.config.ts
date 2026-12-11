@@ -142,111 +142,52 @@ export default defineConfig(({ mode }) => ({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      registerType: "autoUpdate",
+      registerType: 'prompt',
       injectRegister: null,
+      manifest: false,
       includeAssets: [
-        "favicon.ico",
-        "favicon.png",
-        "logo-mark.png",
-        "icon-192x192.png",
-        "icon-512x512.png",
-        "apple-touch-icon.png",
-        "icon-72x72.png",
-        "icon-96x96.png",
-        "icon-128x128.png",
-        "icon-144x144.png",
-        "icon-152x152.png",
-        "icon-384x384.png"
+        'favicon.ico',
+        'icons/icon-192.png',
+        'icons/icon-maskable-192.png',
+        'icons/apple-touch-icon.png',
       ],
-      manifest: {
-        id: "com.siraj.app.v3.0",
-        name: "Siraj — Your Sacred Islamic Companion",
-        short_name: "Siraj",
-        description: "Prayer times, Qur'an, Qibla, Tasbeeh, and Daily Hadith. Your sacred Islamic companion.",
-        theme_color: "#150D2E",
-        background_color: "#150D2E",
-        display: "standalone",
-        orientation: "portrait",
-        start_url: "/",
-        scope: "/",
-        categories: ["books", "education", "productivity"],
-        lang: "en",
-        dir: "ltr",
-        shortcuts: [
-          {
-            name: "Radio",
-            short_name: "Radio",
-            description: "Listen to Quran Radio",
-            url: "/quran-radio",
-            icons: [{ src: "/icon-192x192.png", sizes: "192x192" }]
-          },
-          {
-            name: "Prayer Times",
-            short_name: "Prayers",
-            description: "Check Prayer Times",
-            url: "/dashboard",
-            icons: [{ src: "/icon-192x192.png", sizes: "192x192" }]
-          }
-        ],
-        icons: [
-          {
-            src: "/icon-72x72.png",
-            sizes: "72x72",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-96x96.png",
-            sizes: "96x96",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-128x128.png",
-            sizes: "128x128",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-144x144.png",
-            sizes: "144x144",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-152x152.png",
-            sizes: "152x152",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-192x192.png",
-            sizes: "192x192",
-            type: "image/png",
-            purpose: "any maskable"
-          },
-          {
-            src: "/icon-384x384.png",
-            sizes: "384x384",
-            type: "image/png",
-            purpose: "any"
-          },
-          {
-            src: "/icon-512x512.png",
-            sizes: "512x512",
-            type: "image/png",
-            purpose: "any maskable"
-          }
-        ]
-      },
       devOptions: {
-        enabled: false // Disable SW in dev to prevent caching of Vite internal files
+        enabled: false, // Disable SW in dev to prevent caching of Vite internal files
       },
-      // Exclude large hadith data from PWA precaching
+      // Precaching strictly limited to lightweight app shell (<= 3 MB total).
+      // Heavy Mushaf images, Hadith .jgz/.json packs, Audio, E-books, and secondary vendor chunks are excluded.
       injectManifest: {
-        maximumFileSizeToCacheInBytes: 50 * 1024 * 1024,
-        globIgnores: ['**/*.map', '**/data/hadith-collections/**']
-      }
+        maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
+        globPatterns: [
+          'index.html',
+          'manifest.webmanifest',
+          'favicon.ico',
+          'icons/icon-192.png',
+          'icons/icon-maskable-192.png',
+          'icons/apple-touch-icon.png',
+          'assets/index-*.js',
+          'assets/vendor-router-*.js',
+          'assets/react-query-*.js',
+          'assets/radix-ui-*.js',
+          'assets/animations-*.js',
+          'assets/*.css',
+        ],
+        globIgnores: [
+          '**/*.map',
+          '**/*.gz',
+          '**/*.br',
+          '**/data/**',
+          '**/mushaf/**',
+          '**/audio/**',
+          '**/images/**',
+          '**/optimized/**',
+          '**/screenshots/**',
+          '**/pdf-vendor-*.js',
+          '**/hls-*.js',
+          '**/charts-*.js',
+          '**/html2canvas-*.js',
+        ],
+      },
     }),
     compression({
       algorithm: 'gzip',

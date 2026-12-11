@@ -14,6 +14,23 @@
 export const ALLOW_PINCH_ZOOM_SELECTOR = '[data-allow-pinch-zoom="true"]';
 export const ENUMERATED_PINCH_ZOOM_SURFACES: readonly string[] = [];
 
+export const ANDROID_LOCKED_VIEWPORT =
+  'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
+
+/**
+ * Programmatically enforces the pinch-zoom viewport lock on Capacitor Android
+ * while keeping static HTML accessible (`user-scalable` unrestricted) on Web.
+ */
+export function applyNativeAndroidViewportLock(isNativeAndroid: boolean): boolean {
+  if (!isNativeAndroid || typeof document === 'undefined') {
+    return false;
+  }
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (!meta) return false;
+  meta.setAttribute('content', ANDROID_LOCKED_VIEWPORT);
+  return true;
+}
+
 let zoomLockInstalled = false;
 
 function isAllowedZoomTarget(target: EventTarget | null): boolean {

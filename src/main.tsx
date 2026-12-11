@@ -1,7 +1,8 @@
 import { initThemeEngine } from "@/lib/theme-engine";
 import { initCrashLogger } from "@/lib/crash-logger";
 import { freeUpLocalStorageQuota } from "@/lib/cache-manager";
-import { installGlobalZoomLock } from "@/lib/zoom-lock";
+import { installGlobalZoomLock, applyNativeAndroidViewportLock } from "@/lib/zoom-lock";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import {
   checkAndRecordStartupCrash,
   markStartupStep,
@@ -32,6 +33,13 @@ try {
   // Silent fallback for theme engine bootstrap
 }
 try {
+  applyNativeAndroidViewportLock(platformCapabilities.isNativeAndroid);
+  if (platformCapabilities.isWeb && typeof document !== 'undefined') {
+    document.documentElement.classList.add('siraj-web-shell');
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => undefined);
+    }
+  }
   installGlobalZoomLock();
 } catch (zoomErr) {
   console.warn("Global zoom lock initialization skipped:", zoomErr);

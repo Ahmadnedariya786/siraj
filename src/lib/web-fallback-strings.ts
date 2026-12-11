@@ -169,6 +169,26 @@ export const WEB_FALLBACK_COPY = {
     matrixSubtitle: 'Live feature availability for your current browser session',
     badgeWebReady: 'Web-Ready',
     badgeAndroidOnly: 'Android-Only',
+
+    // Phase 1 / Prompt 2: SW Update Toast & Storage Quota UI
+    swUpdateReady: 'Update ready — Reload',
+    swReloadBtn: 'Reload',
+    swDismissLabel: 'Dismiss update',
+    storageTitle: 'Offline Storage',
+    storageSubtitle: 'Browser cache usage & offline persistence',
+    storagePersistent: 'Persistent',
+    storageBrowserManaged: 'Browser-Managed',
+    storageUsedLabel: 'used',
+    storageAvailableLabel: 'available',
+    storageBreakdownShell: 'App Shell',
+    storageBreakdownMushaf: 'Mushaf & Hadith',
+    storageBreakdownMedia: 'Audio & Media',
+    storageBreakdownOther: 'Other Caches',
+    storageClearBtn: 'Clear Offline Cache',
+    storageClearNote:
+      'Clears browser caches only. Saved city, Qaza, Sajdah, habits, theme, and settings remain safe.',
+    storageClearedToast: 'Offline cache cleared. Personal data preserved.',
+    storageUnsupported: 'Storage estimate unavailable in this browser.',
   },
   ur: {
     // 1. Widgets
@@ -226,6 +246,26 @@ export const WEB_FALLBACK_COPY = {
     matrixSubtitle: 'موجودہ براؤزر میں دستیاب اور اینڈرائیڈ سے مخصوص فیچرز کی فہرست',
     badgeWebReady: 'ویب پر دستیاب',
     badgeAndroidOnly: 'صرف اینڈرائیڈ',
+
+    // Phase 1 / Prompt 2: SW Update Toast & Storage Quota UI
+    swUpdateReady: 'نیا اپ ڈیٹ تیار ہے — دوبارہ لوڈ کریں',
+    swReloadBtn: 'دوبارہ لوڈ کریں',
+    swDismissLabel: 'بند کریں',
+    storageTitle: 'آف لائن اسٹوریج',
+    storageSubtitle: 'براؤزر کیشے کا استعمال اور آف لائن تحفظ',
+    storagePersistent: 'مستقل محفوظ',
+    storageBrowserManaged: 'براؤزر کے زیرِ انتظام',
+    storageUsedLabel: 'استعمال شدہ',
+    storageAvailableLabel: 'دستیاب',
+    storageBreakdownShell: 'ایپ شیل',
+    storageBreakdownMushaf: 'مصحف و حدیث',
+    storageBreakdownMedia: 'آڈیو و میڈیا',
+    storageBreakdownOther: 'دیگر کیشے',
+    storageClearBtn: 'آف لائن کیشے صاف کریں',
+    storageClearNote:
+      'صرف براؤزر کیشے صاف ہوتا ہے۔ محفوظ شہر، قضا، سجدہ، عادات، تھیم اور ترتیبات محفوظ رہتی ہیں۔',
+    storageClearedToast: 'آف لائن کیشے صاف ہو گیا۔ ذاتی ڈیٹا محفوظ ہے۔',
+    storageUnsupported: 'اس براؤزر میں اسٹوریج کا اندازہ دستیاب نہیں ہے۔',
   },
 } as const;
 

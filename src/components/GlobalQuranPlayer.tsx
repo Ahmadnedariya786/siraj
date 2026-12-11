@@ -459,7 +459,7 @@ export function GlobalQuranPlayer() {
         return (
             <>
                 <audio ref={audioRef} data-managed-audio="true" />
-                <div ref={miniPlayerRef} className="fixed bottom-24 left-0 right-0 z-[100] px-4">
+                <div ref={miniPlayerRef} className="siraj-fixed-chrome fixed bottom-24 left-0 right-0 z-[100] px-4">
                     <Card className="w-full max-w-lg mx-auto bg-card border-border shadow-2xl rounded-full p-2 pr-4 flex items-center justify-between transition-transform duration-300 hover:scale-[1.02] animate-in slide-in-from-bottom border relative overflow-hidden">
                         {/* Progress bar in mini player */}
                         <div className="absolute left-4 right-4 bottom-2 h-1 bg-[var(--surface-2)] rounded-full">

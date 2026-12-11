@@ -421,7 +421,7 @@ export function GlobalNasheedPlayer() {
         return (
             <>
                 <audio ref={audioRef} preload="auto" playsInline />
-                <div ref={miniPlayerRef} className="fixed bottom-24 left-0 right-0 z-[100] px-4">
+                <div ref={miniPlayerRef} className="siraj-fixed-chrome fixed bottom-24 left-0 right-0 z-[100] px-4">
                     {/* Solid themed mini player card */}
                     <div
                         className="w-full max-w-lg mx-auto shadow-2xl rounded-2xl overflow-hidden border border-[var(--border)]"

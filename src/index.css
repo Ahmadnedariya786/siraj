@@ -3484,5 +3484,26 @@ html[data-animations="off"] .widget-names-crossfade-enter,
   will-change: auto;
 }
 
+/* Desktop/Tablet Framed Shell (Web-Only >= 640px; 0 idle viewport veils) */
+@media (min-width: 640px) {
+  html.siraj-web-shell .siraj-app-shell {
+    width: 100%;
+    max-width: 480px;
+    margin-left: auto;
+    margin-right: auto;
+    border-left: 1px solid var(--border, rgba(254, 196, 11, 0.22));
+    border-right: 1px solid var(--border, rgba(254, 196, 11, 0.22));
+  }
+
+  html.siraj-web-shell nav[data-bottom-nav="true"],
+  html.siraj-web-shell .siraj-fixed-chrome {
+    max-width: 480px;
+    left: 50% !important;
+    right: auto !important;
+    transform: translateX(-50%);
+    width: 100%;
+  }
+}
+
 
 

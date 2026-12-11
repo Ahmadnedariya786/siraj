@@ -697,7 +697,7 @@ export function GlobalRadioPlayer() {
         return (
           <div
             ref={miniPlayerRef}
-            className="fixed left-0 right-0 z-[100] px-4"
+            className="siraj-fixed-chrome fixed left-0 right-0 z-[100] px-4"
             style={{ bottom: 'calc(82px + env(safe-area-inset-bottom, 0px))' }}
           >
             <Card className="max-w-lg mx-auto shadow-2xl bg-card border-border border shadow-primary/10 overflow-hidden animate-in slide-in-from-bottom duration-300">

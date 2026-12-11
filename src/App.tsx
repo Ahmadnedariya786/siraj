@@ -22,6 +22,7 @@ import { LOCATION_STORAGE_KEY } from "@/lib/location-config";
 import { useWidgetSync } from "@/hooks/useWidgetSync";
 import { App as CapacitorApp } from '@capacitor/app';
 import { platformCapabilities } from "@/lib/platform-capabilities";
+import { ServiceWorkerUpdateToast } from "@/components/ServiceWorkerUpdateToast";
 import { useAutoBackup } from "@/hooks/useAutoBackup";
 import { useAnimationTier } from "@/hooks/useAnimationTier";
 import { isMotionAllowed } from "@/hooks/useFadeThroughSwitch";
@@ -592,7 +593,7 @@ function AppContent({ splashActive }: { splashActive?: boolean }) {
             {/* Global Fixed Theme Signature Pattern Canvas (Layer 1) */}
             <div className="theme-app-pattern sig-pattern-layer" aria-hidden="true" />
 
-            <div className="flex flex-col min-h-screen overflow-x-hidden relative bg-transparent" style={{ position: 'relative', zIndex: 1, background: 'transparent' }}>
+            <div className={`${platformCapabilities.isWeb ? 'siraj-app-shell ' : ''}flex flex-col min-h-screen overflow-x-hidden relative bg-transparent`} style={{ position: 'relative', zIndex: 1, background: 'transparent' }}>
               {overlaysStage >= 2 && (
                 <Suspense fallback={null}>
                   <GlobalTilawahBar />
@@ -628,6 +629,7 @@ function AppContent({ splashActive }: { splashActive?: boolean }) {
             </div>
 
             <BottomNav />
+            {platformCapabilities.isWeb && <ServiceWorkerUpdateToast />}
             {overlaysStage >= 2 && (
               <Suspense fallback={null}>
                 <TilawahPlayerModal />
