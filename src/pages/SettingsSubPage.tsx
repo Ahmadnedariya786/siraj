@@ -78,9 +78,12 @@ import {
   subscribeDiagnostics,
   recordBreadcrumb,
   TOTAL_HEALTH_CHECKS,
+  copyDiagnosticText,
+  shareOrDownloadDiagnosticReport,
   type DiagnosticEvent,
   type FlightBreadcrumb,
   type DeepHealthScanReport,
+  type WebRuntimeTelemetry,
 } from '@/lib/diagnostics-engine';
 import {
   checkNightlyUpdate,
@@ -687,6 +690,69 @@ const SettingsSubPage: React.FC = () => {
   const [diagnosticEvents, setDiagnosticEvents] = useState<DiagnosticEvent[]>([]);
   const [flightBreadcrumbs, setFlightBreadcrumbs] = useState<FlightBreadcrumb[]>([]);
   const [healthScanReport, setHealthScanReport] = useState<DeepHealthScanReport | null>(null);
+  const [webXrayTelemetry, setWebXrayTelemetry] = useState<WebRuntimeTelemetry | null>(null);
+
+  useEffect(() => {
+    if (isNativeAndroid) return;
+    let cancelled = false;
+    (async () => {
+      let swStatus: WebRuntimeTelemetry['swStatus'] = 'unsupported';
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          swStatus = !reg
+            ? 'unregistered'
+            : reg.waiting
+              ? 'waiting'
+              : reg.active
+                ? 'active'
+                : reg.installing
+                  ? 'registering'
+                  : 'unregistered';
+        } catch {
+          swStatus = 'unregistered';
+        }
+      }
+      const manifestValid =
+        typeof document !== 'undefined' &&
+        Boolean(document.querySelector('link[rel="manifest"]')?.getAttribute('href')?.includes('manifest'));
+      let storageSupported = false;
+      let storageUsedMb = '0.0';
+      let storageAvailableMb = '0.0';
+      let storagePersisted = false;
+      if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+        storageSupported = true;
+        try {
+          const [est, persisted] = await Promise.all([
+            navigator.storage.estimate(),
+            typeof navigator.storage.persisted === 'function'
+              ? navigator.storage.persisted().catch(() => false)
+              : Promise.resolve(false),
+          ]);
+          const usage = est.usage ?? 0;
+          const quota = est.quota ?? 0;
+          storageUsedMb = (usage / (1024 * 1024)).toFixed(1);
+          storageAvailableMb = (Math.max(0, quota - usage) / (1024 * 1024)).toFixed(1);
+          storagePersisted = Boolean(persisted);
+        } catch {
+          storageSupported = false;
+        }
+      }
+      if (!cancelled) {
+        setWebXrayTelemetry({
+          swStatus,
+          manifestValid,
+          storageUsedMb,
+          storageAvailableMb,
+          storagePersisted,
+          storageSupported,
+        });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isNativeAndroid]);
   const [isScanningHealth, setIsScanningHealth] = useState(false);
   const [copiedDiagnostics, setCopiedDiagnostics] = useState(false);
   const [copiedAllErrors, setCopiedAllErrors] = useState(false);
@@ -1338,10 +1404,16 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
     try {
       const report = await runDeepSystemHealthScan();
       setHealthScanReport(report);
+      if (report.webTelemetry) {
+        setWebXrayTelemetry(report.webTelemetry);
+      }
       setIsChecklistExpanded(true);
+      const passedSummary = report.platform === 'web'
+        ? `${report.passedCount}/${report.activeCount} Web Subsystems Passed (${report.naCount} N/A, ${report.warnCount} warnings, ${report.failCount} failed).`
+        : `${report.passedCount}/${report.totalChecks} Subsystems Passed (${report.warnCount} warnings, ${report.failCount} failed).`;
       toast({
         title: 'Health Scan Complete',
-        description: `${report.passedCount}/${report.totalChecks} Subsystems Passed (${report.warnCount} warnings, ${report.failCount} failed).`,
+        description: passedSummary,
       });
     } catch (err) {
       toast({
@@ -1357,17 +1429,42 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
   const handleCopyAiReport = async () => {
     try {
       const reportMarkdown = await generateAiDiagnosticReport(healthScanReport);
-      await navigator.clipboard?.writeText(reportMarkdown);
+      const ok = await copyDiagnosticText(reportMarkdown);
+      if (!ok) throw new Error('Clipboard unavailable');
       setCopiedDiagnostics(true);
       toast({
         title: 'Report Copied!',
-        description: 'Full diagnostic report copied! Paste it to AI.',
+        description: webCopy.xrayCopiedToast,
       });
       setTimeout(() => setCopiedDiagnostics(false), 2500);
     } catch {
       toast({
         title: 'Copy Failed',
         description: 'Could not access clipboard to copy diagnostic report.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handleShareOrExportAiReport = async () => {
+    try {
+      const reportMarkdown = await generateAiDiagnosticReport(healthScanReport);
+      const result = await shareOrDownloadDiagnosticReport(reportMarkdown, BUILD_COMMIT);
+      if (result === 'downloaded') {
+        toast({
+          title: 'Report Downloaded',
+          description: webCopy.xrayDownloadedToast,
+        });
+      } else if (result === 'shared') {
+        toast({
+          title: 'Report Shared',
+          description: webCopy.xrayCopiedToast,
+        });
+      }
+    } catch {
+      toast({
+        title: 'Export Failed',
+        description: 'Could not export diagnostic report.',
         variant: 'destructive',
       });
     }
@@ -1476,10 +1573,11 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
     }
   };
 
-  const handleCopyAllErrors = () => {
+  const handleCopyAllErrors = async () => {
     try {
       const text = generateAllErrorsReport();
-      navigator.clipboard?.writeText(text);
+      const ok = await copyDiagnosticText(text);
+      if (!ok) throw new Error('Clipboard unavailable');
       setCopiedAllErrors(true);
       toast({
         title: 'All Errors Copied!',
@@ -3489,10 +3587,48 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                     </span>
                   </div>
                 </div>
-                <div className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--border)]">
-                  Active
+                <div
+                  data-testid="xray-platform-pill"
+                  className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--border)]"
+                >
+                  {isNativeAndroid ? webCopy.xrayPlatformAndroid : webCopy.xrayPlatformWeb}
                 </div>
               </div>
+
+              {/* Web Runtime Telemetry Header (Web Only — Zero backdrop-filter / drop-shadow) */}
+              {!isNativeAndroid && (
+                <div
+                  data-testid="xray-web-telemetry"
+                  className="grid grid-cols-2 gap-1.5 p-2.5 rounded-xl border border-border/60 bg-muted/30 text-[11px]"
+                >
+                  <div className="flex items-center justify-between gap-1 min-w-0">
+                    <span className="text-muted-foreground truncate">{webCopy.xraySwLabel}:</span>
+                    <span className="font-mono font-semibold text-[var(--accent-text)] shrink-0">
+                      {webXrayTelemetry?.swStatus === 'active'
+                        ? webCopy.xraySwActive
+                        : webXrayTelemetry?.swStatus === 'waiting'
+                          ? webCopy.xraySwWaiting
+                          : webXrayTelemetry?.swStatus === 'registering'
+                            ? webCopy.xraySwRegistering
+                            : webCopy.xraySwUnsupported}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-1 min-w-0">
+                    <span className="text-muted-foreground truncate">{webCopy.xrayManifestLabel}:</span>
+                    <span className="font-mono font-semibold text-[var(--success)] shrink-0">
+                      {webXrayTelemetry?.manifestValid ? webCopy.xrayManifestValid : webCopy.xrayManifestMissing}
+                    </span>
+                  </div>
+                  <div className="col-span-2 flex items-center justify-between gap-1 min-w-0">
+                    <span className="text-muted-foreground shrink-0">{webCopy.xrayStorageLabel}:</span>
+                    <span className="font-mono font-semibold text-foreground/90 truncate" dir="ltr">
+                      {webXrayTelemetry?.storageSupported
+                        ? `${webXrayTelemetry.storageUsedMb} MB / ${webXrayTelemetry.storageAvailableMb} MB (${webXrayTelemetry.storagePersisted ? webCopy.storagePersistent : webCopy.storageBrowserManaged})`
+                        : webCopy.storageUnsupported}
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {/* Installed Build & Environment Identity (No-collision pills with gap-2) */}
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono w-full max-w-full box-border">
@@ -3552,26 +3688,41 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                       </div>
                     </div>
 
-                    {/* 8-Point Health Checks */}
+                    {/* Health Checks */}
                     <div className="p-2.5 rounded-xl bg-muted/30 border border-border/50 text-center flex flex-col justify-center items-center">
-                      <div className={`text-base font-bold font-mono ${
-                        healthScanReport
-                          ? healthScanReport.failCount > 0
-                            ? 'text-[var(--danger)]'
-                            : healthScanReport.warnCount > 0
-                            ? 'text-[var(--warning)]'
-                            : 'text-[var(--success)]'
-                          : 'text-amber-500'
-                      }`}>
-                        {healthScanReport ? `${healthScanReport.passedCount}/${healthScanReport.totalChecks}` : `${TOTAL_HEALTH_CHECKS} Ready`}
+                      <div
+                        data-testid="xray-score-summary"
+                        className={`text-base font-bold font-mono ${
+                          healthScanReport
+                            ? healthScanReport.failCount > 0
+                              ? 'text-[var(--danger)]'
+                              : healthScanReport.warnCount > 0
+                              ? 'text-[var(--warning)]'
+                              : 'text-[var(--success)]'
+                            : 'text-amber-500'
+                        }`}
+                      >
+                        {healthScanReport
+                          ? isNativeAndroid
+                            ? `${healthScanReport.passedCount}/${healthScanReport.totalChecks}`
+                            : `${healthScanReport.passedCount}/${healthScanReport.activeCount}`
+                          : `${TOTAL_HEALTH_CHECKS} Ready`}
                       </div>
                       <div className="text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-                        Health Scan
+                        {healthScanReport && !isNativeAndroid ? webCopy.xrayWebPassLabel : 'Health Scan'}
                       </div>
                     </div>
                   </div>
                 );
               })()}
+              {healthScanReport && !isNativeAndroid && healthScanReport.naCount > 0 && (
+                <p
+                  data-testid="xray-na-subtitle"
+                  className="text-[11px] text-muted-foreground text-center pt-0.5"
+                >
+                  {healthScanReport.naCount} {webCopy.xrayAndroidOnlyNaNote}
+                </p>
+              )}
 
               {/* Interactive Action Buttons */}
               <div className="space-y-2 pt-1">
@@ -3599,25 +3750,39 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                   )}
                 </Button>
 
-                {/* Button 2: Copy Full AI Diagnostic Report (Secondary Glass Pill) */}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="w-full h-8 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 text-xs font-medium flex items-center justify-center gap-1.5"
-                  onClick={handleCopyAiReport}
-                >
-                  {copiedDiagnostics ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-[var(--success)]" />
-                      <span className="text-[var(--success)] font-semibold">Diagnostic Report Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5 text-muted-foreground" />
-                      <span>Copy Full AI Diagnostic Report</span>
-                    </>
-                  )}
-                </Button>
+                {/* Button 2: Copy Full AI Diagnostic Report + Share/Export .txt */}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="xray-copy-report-btn"
+                    className="w-full h-8 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 text-xs font-medium flex items-center justify-center gap-1.5"
+                    onClick={handleCopyAiReport}
+                  >
+                    {copiedDiagnostics ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[var(--success)] shrink-0" />
+                        <span className="text-[var(--success)] font-semibold truncate">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <span className="truncate">Copy Full AI Report</span>
+                      </>
+                    )}
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    data-testid="xray-export-report-btn"
+                    className="w-full h-8 rounded-xl border-border/80 bg-muted/20 hover:bg-muted/40 text-xs font-medium flex items-center justify-center gap-1.5"
+                    onClick={handleShareOrExportAiReport}
+                  >
+                    <Download className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <span className="truncate">{webCopy.xrayShareExportBtn}</span>
+                  </Button>
+                </div>
 
                 {/* Button 3: Copy All Errors (Dedicated Error Report) */}
                 {diagnosticEvents.length > 0 && (
@@ -3841,7 +4006,9 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                           : 'text-[var(--danger)]'
                       }`} />
                       <span className="text-xs font-semibold text-foreground">
-                        {healthScanReport.totalChecks} Subsystem Checks ({healthScanReport.passedCount}/{healthScanReport.totalChecks} Passed)
+                        {isNativeAndroid
+                          ? `${healthScanReport.totalChecks} Subsystem Checks (${healthScanReport.passedCount}/${healthScanReport.totalChecks} Passed)`
+                          : `${healthScanReport.activeCount} Web Checks (${healthScanReport.passedCount}/${healthScanReport.activeCount} Passed • ${healthScanReport.naCount} N/A)`}
                       </span>
                     </div>
                     {isChecklistExpanded ? (
@@ -3870,15 +4037,24 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 <span
+                                  data-testid={`xray-check-badge-${chk.id}`}
                                   className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
                                     chk.status === 'PASS'
                                       ? 'bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/30'
                                       : chk.status === 'WARN'
                                       ? 'bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/30'
+                                      : chk.status === 'NA'
+                                      ? 'bg-muted/60 text-muted-foreground border border-border/60'
                                       : 'bg-[var(--danger)]/15 text-[var(--danger)] border border-[var(--danger)]/30'
                                   }`}
                                 >
-                                  {chk.status === 'PASS' ? '✓ PASS' : chk.status === 'WARN' ? '⚠ WARN' : '✕ FAIL'}
+                                  {chk.status === 'PASS'
+                                    ? '✓ PASS'
+                                    : chk.status === 'WARN'
+                                    ? '⚠ WARN'
+                                    : chk.status === 'NA'
+                                    ? webCopy.xrayBadgeNaAndroid
+                                    : '✕ FAIL'}
                                 </span>
                                 {isExpanded ? (
                                   <ChevronDown className="w-3 h-3 text-muted-foreground" />

@@ -15,6 +15,7 @@ export const ServiceWorkerUpdateToast: React.FC = () => {
 
   const [visible, setVisible] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const userConfirmedReloadRef = useRef(false);
   const reloadTriggeredRef = useRef(false);
 
   useEffect(() => {
@@ -27,7 +28,7 @@ export const ServiceWorkerUpdateToast: React.FC = () => {
     };
 
     const onControllerChange = () => {
-      if (reloadTriggeredRef.current) return;
+      if (!userConfirmedReloadRef.current || reloadTriggeredRef.current) return;
       reloadTriggeredRef.current = true;
       window.location.reload();
     };
@@ -48,6 +49,7 @@ export const ServiceWorkerUpdateToast: React.FC = () => {
   if (!visible) return null;
 
   const handleReload = () => {
+    userConfirmedReloadRef.current = true;
     setReloading(true);
     const applied = serviceWorkerManager.applyUpdate();
     if (!applied && !reloadTriggeredRef.current) {

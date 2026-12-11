@@ -189,6 +189,26 @@ export const WEB_FALLBACK_COPY = {
       'Clears browser caches only. Saved city, Qaza, Sajdah, habits, theme, and settings remain safe.',
     storageClearedToast: 'Offline cache cleared. Personal data preserved.',
     storageUnsupported: 'Storage estimate unavailable in this browser.',
+
+    // Phase 1 / Prompt 3: Web-Aware Deep X-Ray & Forensics
+    xrayPlatformWeb: 'WEB (PWA)',
+    xrayPlatformAndroid: 'ANDROID (Native)',
+    xraySwLabel: 'Service Worker',
+    xraySwActive: 'Active',
+    xraySwWaiting: 'Waiting',
+    xraySwRegistering: 'Registering',
+    xraySwUnsupported: 'Not Supported',
+    xrayManifestLabel: 'PWA Manifest',
+    xrayManifestValid: 'Valid',
+    xrayManifestMissing: 'Missing',
+    xrayStorageLabel: 'Web Storage',
+    xrayBuildLabel: 'Build',
+    xrayWebPassLabel: 'WEB PASS',
+    xrayAndroidOnlyNaNote: 'Android-only checks marked N/A',
+    xrayBadgeNaAndroid: 'N/A · Android',
+    xrayShareExportBtn: 'Share / Export .txt',
+    xrayCopiedToast: 'Diagnostic report copied to clipboard.',
+    xrayDownloadedToast: 'Diagnostic report downloaded as .txt.',
   },
   ur: {
     // 1. Widgets
@@ -266,6 +286,26 @@ export const WEB_FALLBACK_COPY = {
       'صرف براؤزر کیشے صاف ہوتا ہے۔ محفوظ شہر، قضا، سجدہ، عادات، تھیم اور ترتیبات محفوظ رہتی ہیں۔',
     storageClearedToast: 'آف لائن کیشے صاف ہو گیا۔ ذاتی ڈیٹا محفوظ ہے۔',
     storageUnsupported: 'اس براؤزر میں اسٹوریج کا اندازہ دستیاب نہیں ہے۔',
+
+    // Phase 1 / Prompt 3: Web-Aware Deep X-Ray & Forensics
+    xrayPlatformWeb: 'ویب (PWA)',
+    xrayPlatformAndroid: 'اینڈرائیڈ (نیٹو)',
+    xraySwLabel: 'سروس ورکر',
+    xraySwActive: 'فعال',
+    xraySwWaiting: 'انتظار میں',
+    xraySwRegistering: 'رجسٹر ہو رہا ہے',
+    xraySwUnsupported: 'دستیاب نہیں',
+    xrayManifestLabel: 'پی ڈبلیو اے مینی فیسٹ',
+    xrayManifestValid: 'درست',
+    xrayManifestMissing: 'غائب',
+    xrayStorageLabel: 'ویب اسٹوریج',
+    xrayBuildLabel: 'بلڈ',
+    xrayWebPassLabel: 'ویب پاس',
+    xrayAndroidOnlyNaNote: 'صرف اینڈرائیڈ چیکس N/A ہیں',
+    xrayBadgeNaAndroid: 'N/A · اینڈرائیڈ',
+    xrayShareExportBtn: 'شیئر / .txt ڈاؤن لوڈ',
+    xrayCopiedToast: 'تشخیصی رپورٹ کلپ بورڈ پر کاپی ہو گئی۔',
+    xrayDownloadedToast: 'تشخیصی رپورٹ .txt فائل کے طور پر محفوظ ہو گئی۔',
   },
 } as const;
 

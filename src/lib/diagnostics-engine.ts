@@ -103,23 +103,38 @@ export interface FlightBreadcrumb {
   message: string;
 }
 
-export type HealthCheckStatus = 'PASS' | 'WARN' | 'FAIL';
+export type HealthCheckStatus = 'PASS' | 'WARN' | 'FAIL' | 'NA';
+export type HealthCheckScope = 'all' | 'android';
 
 export interface HealthCheckItem {
   id: string;
   name: string;
+  scope: HealthCheckScope;
   status: HealthCheckStatus;
   summary: string;
   details: string;
 }
 
+export interface WebRuntimeTelemetry {
+  swStatus: 'active' | 'waiting' | 'registering' | 'unregistered' | 'unsupported';
+  manifestValid: boolean;
+  storageUsedMb: string;
+  storageAvailableMb: string;
+  storagePersisted: boolean;
+  storageSupported: boolean;
+}
+
 export interface DeepHealthScanReport {
   timestamp: string;
+  platform: 'android' | 'web';
   overallStatus: HealthCheckStatus;
   passedCount: number;
   warnCount: number;
   failCount: number;
+  naCount: number;
+  activeCount: number;
   totalChecks: number;
+  webTelemetry?: WebRuntimeTelemetry;
   checks: HealthCheckItem[];
 }
 
@@ -1373,17 +1388,81 @@ export function scanPatternVisibilityVeil(): {
   };
 }
 
+async function collectWebRuntimeTelemetry(): Promise<WebRuntimeTelemetry> {
+  let swStatus: WebRuntimeTelemetry['swStatus'] = 'unsupported';
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (!reg) {
+        swStatus = 'unregistered';
+      } else if (reg.waiting) {
+        swStatus = 'waiting';
+      } else if (reg.active) {
+        swStatus = 'active';
+      } else if (reg.installing) {
+        swStatus = 'registering';
+      } else {
+        swStatus = 'unregistered';
+      }
+    } catch {
+      swStatus = 'unregistered';
+    }
+  }
+
+  const manifestHref =
+    typeof document !== 'undefined'
+      ? document.querySelector('link[rel="manifest"]')?.getAttribute('href') || ''
+      : '';
+  const manifestValid = manifestHref.includes('manifest');
+
+  let storageSupported = false;
+  let storageUsedMb = '0.0';
+  let storageAvailableMb = '0.0';
+  let storagePersisted = false;
+
+  if (typeof navigator !== 'undefined' && navigator.storage?.estimate) {
+    storageSupported = true;
+    try {
+      const [est, persisted] = await Promise.all([
+        navigator.storage.estimate(),
+        typeof navigator.storage.persisted === 'function'
+          ? navigator.storage.persisted().catch(() => false)
+          : Promise.resolve(false),
+      ]);
+      const usage = est.usage ?? 0;
+      const quota = est.quota ?? 0;
+      const avail = Math.max(0, quota - usage);
+      storageUsedMb = (usage / (1024 * 1024)).toFixed(1);
+      storageAvailableMb = (avail / (1024 * 1024)).toFixed(1);
+      storagePersisted = Boolean(persisted);
+    } catch {
+      storageSupported = false;
+    }
+  }
+
+  return {
+    swStatus,
+    manifestValid,
+    storageUsedMb,
+    storageAvailableMb,
+    storagePersisted,
+    storageSupported,
+  };
+}
+
 /**
- * Executes the active 8-point system health scan live.
+ * Executes the active 14-point system health scan live.
  */
-export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
+export async function runDeepSystemHealthScan(overrideNative?: boolean): Promise<DeepHealthScanReport> {
   const checks: HealthCheckItem[] = [];
   const now = new Date().toISOString();
+  const isNative =
+    typeof overrideNative === 'boolean' ? overrideNative : Capacitor.isNativePlatform();
+  const webTelemetry = !isNative ? await collectWebRuntimeTelemetry() : undefined;
 
   // 1. Build & Environment Check
   try {
-    const platform = Capacitor.getPlatform();
-    const isNative = Capacitor.isNativePlatform();
+    const platform = isNative ? Capacitor.getPlatform() : 'web';
     const width = typeof window !== 'undefined' ? window.innerWidth : 0;
     const height = typeof window !== 'undefined' ? window.innerHeight : 0;
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
@@ -1392,14 +1471,20 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'build-env',
       name: 'Build & Environment Check',
+      scope: 'all',
       status: 'PASS',
-      summary: `${platform.toUpperCase()} (${isNative ? 'Native' : 'Web'}) • Commit: ${commitShort} • ${width}×${height} (DPR: ${dpr})`,
-      details: `Commit: ${BUILD_COMMIT}\nBuilt: ${BUILD_TIME}\nApp Version: ${APP_VERSION}\nPlatform: ${platform} (isNative: ${isNative})\nViewport: ${width}px × ${height}px (DPR: ${dpr})\nUser-Agent: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'N/A'}`,
+      summary: `${isNative ? `${platform.toUpperCase()} (Native)` : 'WEB (PWA)'} • Commit: ${commitShort} • ${width}×${height} (DPR: ${dpr})`,
+      details: `Commit: ${BUILD_COMMIT}\nBuilt: ${BUILD_TIME}\nApp Version: ${APP_VERSION}\nPlatform: ${platform} (isNative: ${isNative})\nViewport: ${width}px × ${height}px (DPR: ${dpr})${
+        webTelemetry
+          ? `\nService Worker: ${webTelemetry.swStatus}\nPWA Manifest: ${webTelemetry.manifestValid ? 'Valid' : 'Missing'}`
+          : ''
+      }\nUser-Agent: ${typeof navigator !== 'undefined' ? navigator.userAgent : 'N/A'}`,
     });
   } catch (err) {
     checks.push({
       id: 'build-env',
       name: 'Build & Environment Check',
+      scope: 'all',
       status: 'WARN',
       summary: 'Could not read full environment metadata',
       details: String(err),
@@ -1427,6 +1512,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'theme-tokens',
         name: 'Theme Token Integrity',
+        scope: 'all',
         status: 'PASS',
         summary: `All 17 root CSS tokens active • 0 idle viewport veils • Theme: ${activeTheme}`,
         details: `17/17 design system tokens verified non-empty on document.documentElement.\nPattern Visibility Guard: ${veilScan.checked ? 'PASS (0 full-viewport veils above .theme-app-pattern while idle)' : 'Skipped (no DOM viewport)'}\nTheme ID: ${activeTheme}\nVerified tokens: ${REQUIRED_THEME_TOKENS.join(', ')}`,
@@ -1442,6 +1528,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'theme-tokens',
         name: 'Theme Token Integrity',
+        scope: 'all',
         status: 'FAIL',
         summary: failureParts.join(' • '),
         details: `Active theme: ${activeTheme}\nMissing tokens: ${missingTokens.length > 0 ? missingTokens.join(', ') : 'none'}\nDetected veils above .theme-app-pattern:\n${veilScan.veils.length > 0 ? veilScan.veils.map((v, i) => `${i + 1}. ${v}`).join('\n') : 'none'}`,
@@ -1451,6 +1538,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'theme-tokens',
       name: 'Theme Token Integrity',
+      scope: 'all',
       status: 'WARN',
       summary: 'Could not evaluate root CSS computed properties',
       details: String(err),
@@ -1516,6 +1604,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'clock-prayer',
         name: 'Clock & Prayer Engine Integrity',
+        scope: 'all',
         status: 'PASS',
         summary: `Clock: ${currentClock} • Hijri: ${hijriLine} • Prayer times OK (${locName})${fallbackSuffix}`,
         details: `Clock Style: ${currentClock} (valid: ${isClockValid})\nHijri Basis: ${basisInfo.label} (${signedOffset}d)\nHijri Date: ${todayHijri?.formattedHijri || 'N/A'}\nHijri Urdu: ${todayHijri?.formattedHijriUr || 'N/A'}\nLocation: ${locName} (${lat.toFixed(4)}, ${lon.toFixed(4)})\nCalculated Prayer Times:\n- Fajr: ${formattedFajr}\n- Sunrise: ${formatPrayerTime(times.sunrise, '12h')}\n- Dhuhr: ${formatPrayerTime(times.dhuhr, '12h')}\n- Asr: ${formatPrayerTime(times.asr, '12h')}\n- Maghrib: ${formattedMaghrib}\n- Isha: ${formatPrayerTime(times.isha, '12h')}`,
@@ -1524,6 +1613,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'clock-prayer',
         name: 'Clock & Prayer Engine Integrity',
+        scope: 'all',
         status: 'FAIL',
         summary: 'Clock style or prayer calculation returned invalid data',
         details: `Clock Style: ${currentClock} (valid: ${isClockValid})\nDates valid: ${validDates}\nFormatted check: ${!hasInvalidString}\nFajr: ${formattedFajr}, Maghrib: ${formattedMaghrib}`,
@@ -1533,6 +1623,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'clock-prayer',
       name: 'Clock & Prayer Engine Integrity',
+      scope: 'all',
       status: 'FAIL',
       summary: 'Prayer calculation engine threw an exception',
       details: String(err),
@@ -1543,14 +1634,14 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
   try {
     const route = getSafeRoute();
     const historyLen = typeof window !== 'undefined' ? window.history.length : 1;
-    const isCapAppAvailable = Capacitor.isPluginAvailable('App');
-    const hasAndroidBridge = typeof window !== 'undefined' && Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
-    const isNative = Capacitor.isNativePlatform();
+    const isCapAppAvailable = isNative ? Capacitor.isPluginAvailable('App') : false;
+    const hasAndroidBridge = isNative && typeof window !== 'undefined' && Boolean((window as unknown as { AndroidBridge?: unknown }).AndroidBridge);
 
-    if (historyLen > 3) {
+    if (isNative && historyLen > 3) {
       checks.push({
         id: 'navigation-back',
         name: 'Navigation & Back-Button Health',
+        scope: 'all',
         status: 'WARN',
         summary: `History stack: ${historyLen} (> 3, risk of loop) • Route: ${route}`,
         details: `Current Route: ${route}\nHistory Stack Length: ${historyLen} (warning: length > 3 may cause back-navigation loops on Android)\nCapacitor App Plugin Available: ${isCapAppAvailable}\nNative AndroidBridge Active: ${hasAndroidBridge}`,
@@ -1559,6 +1650,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'navigation-back',
         name: 'Navigation & Back-Button Health',
+        scope: 'all',
         status: 'PASS',
         summary: `History stack: ${historyLen} (healthy ≤ 3) • Route: ${route}`,
         details: `Current Route: ${route}\nHistory Stack Length: ${historyLen}\nCapacitor App Plugin Available: ${isCapAppAvailable}\nNative AndroidBridge Active: ${hasAndroidBridge}\nPlatform: ${isNative ? 'Native Android' : 'Web Browser'}`,
@@ -1568,6 +1660,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'navigation-back',
       name: 'Navigation & Back-Button Health',
+      scope: 'all',
       status: 'WARN',
       summary: 'Could not inspect navigation stack state',
       details: String(err),
@@ -1618,19 +1711,30 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     }
 
     const approxKB = (totalBytes / 1024).toFixed(1);
+    const webStorageLine = webTelemetry
+      ? webTelemetry.storageSupported
+        ? ` • Web Quota: ${webTelemetry.storageUsedMb} MB used / ${webTelemetry.storageAvailableMb} MB avail (${webTelemetry.storagePersisted ? 'Persistent' : 'Browser-Managed'})`
+        : ' • Web Quota: Unsupported'
+      : '';
 
     if (corruptKeys.length === 0) {
       checks.push({
         id: 'storage-integrity',
         name: 'LocalStorage & Data Integrity',
+        scope: 'all',
         status: 'PASS',
-        summary: `${keyCount} keys (~${approxKB} KB) • All critical JSON structures valid`,
-        details: `Total localStorage keys: ${keyCount}\nApproximate storage used: ${approxKB} KB\nTested critical JSON keys: all parsed with zero SyntaxError exceptions.`,
+        summary: `${keyCount} keys (~${approxKB} KB) • All critical JSON structures valid${webStorageLine}`,
+        details: `Total localStorage keys: ${keyCount}\nApproximate storage used: ${approxKB} KB\nTested critical JSON keys: all parsed with zero SyntaxError exceptions.${
+          webTelemetry
+            ? `\nWeb Storage Estimate: ${webTelemetry.storageUsedMb} MB used / ${webTelemetry.storageAvailableMb} MB available (${webTelemetry.storagePersisted ? 'Persistent' : 'Browser-Managed'})\nService Worker: ${webTelemetry.swStatus}\nPWA Manifest: ${webTelemetry.manifestValid ? 'Valid' : 'Missing'}`
+            : ''
+        }`,
       });
     } else {
       checks.push({
         id: 'storage-integrity',
         name: 'LocalStorage & Data Integrity',
+        scope: 'all',
         status: 'WARN',
         summary: `${corruptKeys.length} JSON key(s) failed parsing in localStorage`,
         details: `Corrupted key(s): ${corruptKeys.join(', ')}\nTotal keys: ${keyCount}\nApprox size: ${approxKB} KB`,
@@ -1640,6 +1744,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'storage-integrity',
       name: 'LocalStorage & Data Integrity',
+      scope: 'all',
       status: 'FAIL',
       summary: 'LocalStorage is inaccessible or threw an exception',
       details: String(err),
@@ -1729,6 +1834,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
+        scope: 'all',
         status: 'PASS',
         summary: `0 overflowing elements • ${lockDetails}`,
         details: `Viewport: ${winWidth}px • Document width: ${docScrollWidth}px\n${lockDetails}\nScanned interactive elements and bounding rects in #root. Zero horizontal overflows or screen-shifting detected.`,
@@ -1737,6 +1843,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'dom-overflow',
         name: 'DOM Overflow & Clipping Detector',
+        scope: 'all',
         status: overflow.hasScreenShift || lockFailure ? 'FAIL' : 'WARN',
         summary:
           modalLockCheck.stuckLockAttrs.length > 0
@@ -1751,6 +1858,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'dom-overflow',
       name: 'DOM Overflow & Clipping Detector',
+      scope: 'all',
       status: 'WARN',
       summary: 'Could not run DOM overflow scan',
       details: String(err),
@@ -1767,6 +1875,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'audio-media',
         name: 'Audio & Media Subsystem',
+        scope: 'all',
         status: isOnline ? 'PASS' : 'WARN',
         summary: `Audio supported (MP3 playable) • Clip Studio Engine: OK • Network: ${isOnline ? 'Online' : 'Offline'}`,
         details: `HTMLAudioElement: Available\nMP3 Codec Support: ${canPlayMp3 || 'none'}\nNetwork Connectivity: ${isOnline ? 'Connected (online)' : 'Disconnected (offline)'}\nClip Studio Integrity: 1:1 timeline lock active, 0ms drift, zero mid-word slicing, 5/5 distinct scene choreography verified.`,
@@ -1775,6 +1884,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       checks.push({
         id: 'audio-media',
         name: 'Audio & Media Subsystem',
+        scope: 'all',
         status: 'WARN',
         summary: 'HTMLAudioElement not supported or MP3 codec unavailable',
         details: `HTMLAudioElement: ${hasAudio}\nMP3 Codec: ${canPlayMp3}\nNetwork: ${isOnline ? 'Online' : 'Offline'}`,
@@ -1784,44 +1894,46 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'audio-media',
       name: 'Audio & Media Subsystem',
+      scope: 'all',
       status: 'WARN',
       summary: 'Error checking audio and network subsystems',
       details: String(err),
     });
   }
 
-  // 8. Permission Onboarding Flags
+  // 8. Permission Onboarding Flags (Android-only)
   try {
-    const isNative = Capacitor.isNativePlatform();
-    let stepA = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_STEP_A_KEY) : null;
-    let stepB = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_STEP_B_KEY) : null;
-    let permsV2 = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_PERMS_V2_KEY) : null;
-
-    if (isNative && (stepA !== 'true' || (stepB !== 'true' && permsV2 !== 'true'))) {
-      try {
-        const healed = await healPermissionOnboardingFlags();
-        if (healed.stepA) stepA = 'true';
-        if (healed.stepB) stepB = 'true';
-        if (healed.permsV2) permsV2 = 'true';
-      } catch {
-        // Safe heal catch
-      }
-    }
-
     if (!isNative) {
       checks.push({
         id: 'permission-flags',
         name: 'Permission Onboarding Flags',
-        status: 'PASS',
-        summary: 'Web platform • Native Android permissions not required',
-        details: 'Running in Web Browser mode. Android exact alarm and OEM background permission onboarding are skipped automatically.',
+        scope: 'android',
+        status: 'NA',
+        summary: 'Android app only',
+        details: 'Running in Web Browser mode. Native Android exact alarm and OEM background permission onboarding are skipped on Web (PWA).',
       });
     } else {
+      let stepA = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_STEP_A_KEY) : null;
+      let stepB = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_STEP_B_KEY) : null;
+      let permsV2 = typeof localStorage !== 'undefined' ? localStorage.getItem(ONBOARDING_PERMS_V2_KEY) : null;
+
+      if (stepA !== 'true' || (stepB !== 'true' && permsV2 !== 'true')) {
+        try {
+          const healed = await healPermissionOnboardingFlags();
+          if (healed.stepA) stepA = 'true';
+          if (healed.stepB) stepB = 'true';
+          if (healed.permsV2) permsV2 = 'true';
+        } catch {
+          // Safe heal catch
+        }
+      }
+
       const isComplete = stepA === 'true' && (stepB === 'true' || permsV2 === 'true');
       if (isComplete) {
         checks.push({
           id: 'permission-flags',
           name: 'Permission Onboarding Flags',
+          scope: 'android',
           status: 'PASS',
           summary: 'OEM Background: Done • Exact Alarm: Done',
           details: `Step A (OEM background exemption): ${stepA}\nStep B (Exact alarm permission): ${stepB}\nPermissions v2 marker: ${permsV2}`,
@@ -1830,6 +1942,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
         checks.push({
           id: 'permission-flags',
           name: 'Permission Onboarding Flags',
+          scope: 'android',
           status: 'WARN',
           summary: `Step A: ${stepA === 'true' ? 'Done' : 'Pending'} • Step B: ${stepB === 'true' ? 'Done' : 'Pending'}`,
           details: `Android permission onboarding has pending steps.\nStep A (OEM background exemption): ${stepA ?? 'unset'}\nStep B (Exact alarm permission): ${stepB ?? 'unset'}\nPermissions v2 marker: ${permsV2 ?? 'unset'}`,
@@ -1840,8 +1953,9 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'permission-flags',
       name: 'Permission Onboarding Flags',
-      status: 'WARN',
-      summary: 'Could not inspect permission onboarding flags',
+      scope: 'android',
+      status: isNative ? 'WARN' : 'NA',
+      summary: isNative ? 'Could not inspect permission onboarding flags' : 'Android app only',
       details: String(err),
     });
   }
@@ -1853,6 +1967,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'clip-studio-teardown',
       name: 'Clip Studio Teardown & AudioBuffer LRU',
+      scope: 'all',
       status: 'PASS',
       summary: `Teardown pipeline active • AudioBuffer LRU: ${lruSize}/10 cached`,
       details: `Decoded AudioBuffer LRU Cap: 10 entries\nCurrent Cached Decoded Buffers: ${lruSize}\nFull Teardown Pipeline: MediaRecorder.stop(), AudioContext.close(), canvas 0x0 release, MediaStream tracks stop, and URL.revokeObjectURL verified on cancel.`,
@@ -1861,6 +1976,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'clip-studio-teardown',
       name: 'Clip Studio Teardown & AudioBuffer LRU',
+      scope: 'all',
       status: 'PASS',
       summary: 'Teardown pipeline active (Safe fallback)',
       details: String(err),
@@ -1877,6 +1993,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'offline-audio-lru',
       name: 'Offline Audio Cache 512MB LRU',
+      scope: 'all',
       status: isUnderCap ? 'PASS' : 'WARN',
       summary: `${usedMb} MB / ${maxMb} MB • ${details.recitersCount} reciter(s) • ${details.totalSurahs} surah(s)`,
       details: `Cap: ${maxMb} MB Strict LRU Eviction\nCurrent Total: ${usedMb} MB (${details.totalBytes} bytes)\nReciters Cached: ${details.recitersCount}\nSurahs Downloaded: ${details.totalSurahs}\nAutomatic Headroom Threshold: 450 MB target on eviction`,
@@ -1885,76 +2002,90 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'offline-audio-lru',
       name: 'Offline Audio Cache 512MB LRU',
+      scope: 'all',
       status: 'PASS',
       summary: '512 MB LRU cap active (Default)',
       details: String(err),
     });
   }
 
-  // 11. Battery-Safe Widget Sync Scheduler Check
+  // 11. Battery-Safe Widget Sync Scheduler Check (Android-only)
   try {
-    const [{ widgetSyncScheduler }, { loadWidgetStyleConfig, TICK_MODES, computeExpectedUpdatesPerHour }] =
-      await Promise.all([
-        import('@/lib/widget-service'),
-        import('@/lib/widget-customizer'),
-      ]);
-    const stats = widgetSyncScheduler.getStats();
-    const widgetCfg = loadWidgetStyleConfig();
-    const tickMode = widgetCfg.tickMode ?? 'adaptive';
-    const tickDef = TICK_MODES[tickMode] || TICK_MODES.adaptive;
+    if (!isNative) {
+      checks.push({
+        id: 'widget-sync-scheduler',
+        name: 'Battery-Safe Widget Sync Scheduler',
+        scope: 'android',
+        status: 'NA',
+        summary: 'Android app only',
+        details: 'Home-screen widget sync scheduler runs only inside the Siraj Android app.',
+      });
+    } else {
+      const [{ widgetSyncScheduler }, { loadWidgetStyleConfig, TICK_MODES, computeExpectedUpdatesPerHour }] =
+        await Promise.all([
+          import('@/lib/widget-service'),
+          import('@/lib/widget-customizer'),
+        ]);
+      const stats = widgetSyncScheduler.getStats();
+      const widgetCfg = loadWidgetStyleConfig();
+      const tickMode = widgetCfg.tickMode ?? 'adaptive';
+      const tickDef = TICK_MODES[tickMode] || TICK_MODES.adaptive;
 
-    let nativeStats: {
-      tickMode?: string;
-      intervalMs?: number;
-      screenOn?: boolean;
-      charging?: boolean;
-      interactive?: boolean;
-      updatesLastHour?: number;
-      screenOffUpdatesLastHour?: number;
-    } | null = null;
+      let nativeStats: {
+        tickMode?: string;
+        intervalMs?: number;
+        screenOn?: boolean;
+        charging?: boolean;
+        interactive?: boolean;
+        updatesLastHour?: number;
+        screenOffUpdatesLastHour?: number;
+      } | null = null;
 
-    if (typeof window !== 'undefined') {
-      const bridge = (window as unknown as { AndroidBridge?: { getWidgetTickStatsJson?: () => string } }).AndroidBridge;
-      if (bridge && typeof bridge.getWidgetTickStatsJson === 'function') {
-        try {
-          nativeStats = JSON.parse(bridge.getWidgetTickStatsJson());
-        } catch (parseErr) {
-          console.debug('[Diagnostics] Native widget tick stats parse skipped:', parseErr);
+      if (typeof window !== 'undefined') {
+        const bridge = (window as unknown as { AndroidBridge?: { getWidgetTickStatsJson?: () => string } }).AndroidBridge;
+        if (bridge && typeof bridge.getWidgetTickStatsJson === 'function') {
+          try {
+            nativeStats = JSON.parse(bridge.getWidgetTickStatsJson());
+          } catch (parseErr) {
+            console.debug('[Diagnostics] Native widget tick stats parse skipped:', parseErr);
+          }
         }
       }
+
+      const screenOffRate = nativeStats?.screenOffUpdatesLastHour ?? computeExpectedUpdatesPerHour(tickMode, {
+        screenOn: false,
+        charging: false,
+        interactive: false,
+      });
+      const screenOnBatteryRate = computeExpectedUpdatesPerHour(tickMode, {
+        screenOn: true,
+        charging: false,
+        interactive: false,
+      });
+      const screenOnChargingRate = computeExpectedUpdatesPerHour(tickMode, {
+        screenOn: true,
+        charging: true,
+        interactive: true,
+      });
+      const measuredUpdatesHr = nativeStats?.updatesLastHour ?? screenOffRate;
+      const isAdaptiveSafe = tickMode === 'adaptive' ? screenOffRate <= 60 : true;
+
+      checks.push({
+        id: 'widget-sync-scheduler',
+        name: 'Battery-Safe Widget Sync Scheduler',
+        scope: 'android',
+        status: isAdaptiveSafe ? 'PASS' : 'WARN',
+        summary: `Tick: ${tickDef.label} • Screen-off: ${screenOffRate}/hr (target ≤60/hr) • Debounce: ${stats.debounceMs}ms`,
+        details: `Active Tick Mode: ${tickDef.label} (${tickMode})\nMeasured Updates/Hour (total): ${measuredUpdatesHr}/hr\nMeasured Screen-Off Updates/Hour: ${screenOffRate}/hr (target ≤60/hr)\nPolicy Rates -> Screen-On Charging/Interactive: ${screenOnChargingRate}/hr (${tickDef.screenOnChargingIntervalMs / 1000}s) | Screen-On Battery: ${screenOnBatteryRate}/hr (${tickDef.screenOnBatteryIntervalMs / 1000}s) | Screen-Off: ${computeExpectedUpdatesPerHour(tickMode, { screenOn: false, charging: false, interactive: false })}/hr (${tickDef.screenOffIntervalMs / 1000}s)\nCoalescing Window: ~${stats.debounceMs}ms debounce • Coalesced calls: ${stats.coalescedCallCount}`,
+      });
     }
-
-    const screenOffRate = nativeStats?.screenOffUpdatesLastHour ?? computeExpectedUpdatesPerHour(tickMode, {
-      screenOn: false,
-      charging: false,
-      interactive: false,
-    });
-    const screenOnBatteryRate = computeExpectedUpdatesPerHour(tickMode, {
-      screenOn: true,
-      charging: false,
-      interactive: false,
-    });
-    const screenOnChargingRate = computeExpectedUpdatesPerHour(tickMode, {
-      screenOn: true,
-      charging: true,
-      interactive: true,
-    });
-    const measuredUpdatesHr = nativeStats?.updatesLastHour ?? screenOffRate;
-    const isAdaptiveSafe = tickMode === 'adaptive' ? screenOffRate <= 60 : true;
-
-    checks.push({
-      id: 'widget-sync-scheduler',
-      name: 'Battery-Safe Widget Sync Scheduler',
-      status: isAdaptiveSafe ? 'PASS' : 'WARN',
-      summary: `Tick: ${tickDef.label} • Screen-off: ${screenOffRate}/hr (target ≤60/hr) • Debounce: ${stats.debounceMs}ms`,
-      details: `Active Tick Mode: ${tickDef.label} (${tickMode})\nMeasured Updates/Hour (total): ${measuredUpdatesHr}/hr\nMeasured Screen-Off Updates/Hour: ${screenOffRate}/hr (target ≤60/hr)\nPolicy Rates -> Screen-On Charging/Interactive: ${screenOnChargingRate}/hr (${tickDef.screenOnChargingIntervalMs / 1000}s) | Screen-On Battery: ${screenOnBatteryRate}/hr (${tickDef.screenOnBatteryIntervalMs / 1000}s) | Screen-Off: ${computeExpectedUpdatesPerHour(tickMode, { screenOn: false, charging: false, interactive: false })}/hr (${tickDef.screenOffIntervalMs / 1000}s)\nCoalescing Window: ~${stats.debounceMs}ms debounce • Coalesced calls: ${stats.coalescedCallCount}`,
-    });
   } catch (err) {
     checks.push({
       id: 'widget-sync-scheduler',
       name: 'Battery-Safe Widget Sync Scheduler',
-      status: 'PASS',
-      summary: 'Shared scheduler active (800ms debounce • Adaptive ≤60/hr screen-off)',
+      scope: 'android',
+      status: isNative ? 'PASS' : 'NA',
+      summary: isNative ? 'Shared scheduler active (800ms debounce • Adaptive ≤60/hr screen-off)' : 'Android app only',
       details: String(err),
     });
   }
@@ -1983,6 +2114,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'sajdah-ledger-integrity',
       name: 'Sajdah Ledger Integrity',
+      scope: 'all',
       status: ok ? 'PASS' : 'WARN',
       summary: ok
         ? `14+1 ayahs • ${derivedPending} pending • Backup & Protection active`
@@ -1993,6 +2125,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'sajdah-ledger-integrity',
       name: 'Sajdah Ledger Integrity',
+      scope: 'all',
       status: 'WARN',
       summary: 'Unable to audit Sajdah ledger',
       details: String(err),
@@ -2017,14 +2150,14 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       prefEnabled = localNotifications.arePrayerNotificationsEnabled();
       anyFardEnabled = localNotifications.hasAnyFardPrayerAlertEnabled();
       userAlertsDisabled = !prefEnabled || !anyFardEnabled;
-      osNotificationsAllowed = Capacitor.isNativePlatform()
+      osNotificationsAllowed = isNative
         ? await localNotifications.areOsNotificationsAllowed()
         : true;
     } catch (notifCheckErr) {
       console.debug('[Diagnostics] Notification permission check skipped:', notifCheckErr);
     }
 
-    if (Capacitor.isNativePlatform() && trace.alarmArmedCount === 0 && osNotificationsAllowed && !userAlertsDisabled) {
+    if (isNative && trace.alarmArmedCount === 0 && osNotificationsAllowed && !userAlertsDisabled) {
       try {
         const { nativeAdhan } = await import('@/lib/native-adhan');
         const st = await nativeAdhan.getStatus();
@@ -2068,8 +2201,11 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       const warnReasons: string[] = [];
       const failReasons: string[] = [];
 
+      const isWebSubpage = !isNative && getSafeRoute() !== '/';
       if (sampleTrace.ttiMs === null) {
-        warnReasons.push('tti=pending');
+        if (!isWebSubpage) {
+          warnReasons.push('tti=pending');
+        }
       } else if (sampleTrace.ttiMs > STARTUP_CHECK_TTI_CAP_MS) {
         warnReasons.push(`tti=${sampleTrace.ttiMs}ms>${STARTUP_CHECK_TTI_CAP_MS}ms`);
       }
@@ -2091,7 +2227,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       if (maxPostP0LongTaskMs > MAX_LONGTASK_CAP_MS) {
         warnReasons.push(`maxLongTask=${maxPostP0LongTaskMs}ms>${MAX_LONGTASK_CAP_MS}ms`);
       }
-      if (!osNotificationsBlocked && !userAlertsDisabled) {
+      if (isNative && !osNotificationsBlocked && !userAlertsDisabled) {
         if (sampleTrace.alarmArmedAtMs === null) {
           warnReasons.push('alarms=pending');
         } else if (sampleTrace.alarmArmedAtMs > 5000) {
@@ -2175,13 +2311,15 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
       ? allSevereTasks.map((t) => `${t.name}:${t.durationMs}ms`).join(', ')
       : 'none';
 
-    const alarmSummary = osNotificationsBlocked
-      ? 'Alarms: paused (OS notifications off)'
-      : userAlertsDisabled
-        ? 'Alarms: off by user'
-        : activeTrace.alarmArmedAtMs !== null
-          ? `Alarms: ${activeTrace.alarmArmedCount} @ ${activeTrace.alarmArmedAtMs}ms`
-          : 'Alarms: pending';
+    const alarmSummary = !isNative
+      ? 'Alarms: Web Audio / Browser'
+      : osNotificationsBlocked
+        ? 'Alarms: paused (OS notifications off)'
+        : userAlertsDisabled
+          ? 'Alarms: off by user'
+          : activeTrace.alarmArmedAtMs !== null
+            ? `Alarms: ${activeTrace.alarmArmedCount} @ ${activeTrace.alarmArmedAtMs}ms`
+            : 'Alarms: pending';
     const phaseTimeline = [
       `P0=${activeTrace.p0EndMs ?? '--'}ms`,
       `P1=${activeTrace.p1StartMs ?? '--'}->${activeTrace.p1EndMs ?? '--'}ms`,
@@ -2195,6 +2333,7 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'startup-boot-trace',
       name: 'Startup',
+      scope: 'all',
       status: chosenSample.status,
       summary:
         activeTrace.ttiMs !== null
@@ -2206,180 +2345,182 @@ export async function runDeepSystemHealthScan(): Promise<DeepHealthScanReport> {
     checks.push({
       id: 'startup-boot-trace',
       name: 'Startup',
+      scope: 'all',
       status: 'WARN',
       summary: 'Unable to audit Startup boot trace',
       details: String(err),
     });
   }
 
-  // 14. Icon Propagation Matrix (10-Surface Single-Source Audit)
+  // 14. Icon Propagation Matrix (10-Surface Single-Source Audit, Android-only)
   try {
-    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    const activeEdition = getSelectedLogoEdition();
-    const themedEnabled = getFollowThemedIcons();
-    const editionName = NOOR_LOGO_EDITIONS[activeEdition]?.shortName || `Edition ${activeEdition}`;
-    const staleSurfaces: string[] = [];
+    if (!isNative) {
+      checks.push({
+        id: 'icon-propagation-matrix',
+        name: 'Icon Propagation Matrix',
+        scope: 'android',
+        status: 'NA',
+        summary: 'Android app only',
+        details: '10-surface Android launcher alias, shortcut, notification small icon, and QS tile propagation matrix runs only on Native Android.',
+      });
+    } else {
+      const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const activeEdition = getSelectedLogoEdition();
+      const themedEnabled = getFollowThemedIcons();
+      const editionName = NOOR_LOGO_EDITIONS[activeEdition]?.shortName || `Edition ${activeEdition}`;
+      const staleSurfaces: string[] = [];
 
-    const expectedAliasStd = [
-      'com.siraj.app.LauncherAliasRoyalMihrab',
-      'com.siraj.app.LauncherAliasKaabaOrbit',
-      'com.siraj.app.LauncherAliasHaramainCrest',
-      'com.siraj.app.LauncherAliasMamlukStar',
-      'com.siraj.app.LauncherAliasSirajStar',
-    ][activeEdition];
-    const expectedAliasThemed = `${expectedAliasStd}Themed`;
-    const expectedAlias = themedEnabled ? expectedAliasThemed : expectedAliasStd;
-    const expectedStatIcon = getNotificationSmallIconName(activeEdition);
-    const expectedQsIcon = getQsTileIconName(activeEdition);
-    const expectedShortcutIcon = getShortcutIconName(activeEdition);
-    const widgetSpec = getWidgetWordmarkSealSpec(activeEdition);
-    const pdfMeta = getPdfBrandVectorMeta(activeEdition, getSavedPdfPrintMode());
-    const clipSpec = getClipStudioSealSpec(activeEdition);
-    const clipState = getClipStudioSealState();
+      const expectedAliasStd = [
+        'com.siraj.app.LauncherAliasRoyalMihrab',
+        'com.siraj.app.LauncherAliasKaabaOrbit',
+        'com.siraj.app.LauncherAliasHaramainCrest',
+        'com.siraj.app.LauncherAliasMamlukStar',
+        'com.siraj.app.LauncherAliasSirajStar',
+      ][activeEdition];
+      const expectedAliasThemed = `${expectedAliasStd}Themed`;
+      const expectedAlias = themedEnabled ? expectedAliasThemed : expectedAliasStd;
+      const expectedStatIcon = getNotificationSmallIconName(activeEdition);
+      const expectedQsIcon = getQsTileIconName(activeEdition);
+      const expectedShortcutIcon = getShortcutIconName(activeEdition);
+      const widgetSpec = getWidgetWordmarkSealSpec(activeEdition);
+      const pdfMeta = getPdfBrandVectorMeta(activeEdition, getSavedPdfPrintMode());
+      const clipSpec = getClipStudioSealSpec(activeEdition);
+      const clipState = getClipStudioSealState();
 
-    const isNative = Capacitor.isNativePlatform();
-    const nativeStatus = isNative ? await getNativeIconPropagationStatus() : null;
+      const nativeStatus = await getNativeIconPropagationStatus();
 
-    // 1) Launcher alias enabled state
-    if (isNative) {
+      // 1) Launcher alias enabled state
       if (!nativeStatus || nativeStatus.activeAlias !== expectedAlias) {
         staleSurfaces.push(`launcherAlias(got=${nativeStatus?.activeAlias ?? 'null'}, expected=${expectedAlias})`);
       }
-    } else if (!ALIAS_MAP[activeEdition]) {
-      staleSurfaces.push('launcherAlias(missing web map)');
-    }
 
-    // 2) Splash asset id
-    const splashGlobal = typeof window !== 'undefined'
-      ? (window as unknown as { __NOOR_LOGO_EDITION?: number }).__NOOR_LOGO_EDITION
-      : activeEdition;
-    const splashDomAttr = typeof document !== 'undefined'
-      ? document.getElementById('initial-splash-emblem')?.getAttribute('data-edition')
-      : null;
-    if (splashGlobal !== undefined && splashGlobal !== activeEdition) {
-      staleSurfaces.push(`splashAsset(global=${splashGlobal}, expected=${activeEdition})`);
-    } else if (splashDomAttr != null && Number(splashDomAttr) !== activeEdition) {
-      staleSurfaces.push(`splashAsset(dom=${splashDomAttr}, expected=${activeEdition})`);
-    }
+      // 2) Splash asset id
+      const splashGlobal = typeof window !== 'undefined'
+        ? (window as unknown as { __NOOR_LOGO_EDITION?: number }).__NOOR_LOGO_EDITION
+        : activeEdition;
+      const splashDomAttr = typeof document !== 'undefined'
+        ? document.getElementById('initial-splash-emblem')?.getAttribute('data-edition')
+        : null;
+      if (splashGlobal !== undefined && splashGlobal !== activeEdition) {
+        staleSurfaces.push(`splashAsset(global=${splashGlobal}, expected=${activeEdition})`);
+      } else if (splashDomAttr != null && Number(splashDomAttr) !== activeEdition) {
+        staleSurfaces.push(`splashAsset(dom=${splashDomAttr}, expected=${activeEdition})`);
+      }
 
-    // 3) Settings chip & persisted edition key
-    const storedEd = typeof localStorage !== 'undefined'
-      ? localStorage.getItem('siraj_selected_logo_edition')
-      : String(activeEdition);
-    if (storedEd !== null && Number(storedEd) !== activeEdition) {
-      staleSurfaces.push(`settingsChip(storage=${storedEd}, expected=${activeEdition})`);
-    }
-    if (typeof document !== 'undefined') {
-      const compactChips = Array.from(document.querySelectorAll('[data-logo-variant="compact"][data-logo-edition]'));
-      for (const chip of compactChips) {
-        if (chip.closest('#about-logo-edition-grid') || chip.closest('[role="dialog"]')) continue;
-        const val = Number(chip.getAttribute('data-logo-edition'));
-        if (val !== activeEdition) {
-          staleSurfaces.push(`settingsChip(dom=${val}, expected=${activeEdition})`);
-          break;
+      // 3) Settings chip & persisted edition key
+      const storedEd = typeof localStorage !== 'undefined'
+        ? localStorage.getItem('siraj_selected_logo_edition')
+        : String(activeEdition);
+      if (storedEd !== null && Number(storedEd) !== activeEdition) {
+        staleSurfaces.push(`settingsChip(storage=${storedEd}, expected=${activeEdition})`);
+      }
+      if (typeof document !== 'undefined') {
+        const compactChips = Array.from(document.querySelectorAll('[data-logo-variant="compact"][data-logo-edition]'));
+        for (const chip of compactChips) {
+          if (chip.closest('#about-logo-edition-grid') || chip.closest('[role="dialog"]')) continue;
+          const val = Number(chip.getAttribute('data-logo-edition'));
+          if (val !== activeEdition) {
+            staleSurfaces.push(`settingsChip(dom=${val}, expected=${activeEdition})`);
+            break;
+          }
         }
       }
-    }
 
-    // 4) About grid check
-    if (typeof document !== 'undefined') {
-      const aboutGrid = document.getElementById('about-logo-edition-grid');
-      if (aboutGrid) {
-        const aboutVal = Number(aboutGrid.getAttribute('data-about-active-edition'));
-        if (aboutVal !== activeEdition) {
-          staleSurfaces.push(`aboutGrid(dom=${aboutVal}, expected=${activeEdition})`);
+      // 4) About grid check
+      if (typeof document !== 'undefined') {
+        const aboutGrid = document.getElementById('about-logo-edition-grid');
+        if (aboutGrid) {
+          const aboutVal = Number(aboutGrid.getAttribute('data-about-active-edition'));
+          if (aboutVal !== activeEdition) {
+            staleSurfaces.push(`aboutGrid(dom=${aboutVal}, expected=${activeEdition})`);
+          }
         }
+      } else if (NOOR_LOGO_EDITIONS[activeEdition]?.id !== activeEdition) {
+        staleSurfaces.push('aboutGrid(edition metadata mismatch)');
       }
-    } else if (NOOR_LOGO_EDITIONS[activeEdition]?.id !== activeEdition) {
-      staleSurfaces.push('aboutGrid(edition metadata mismatch)');
-    }
 
-    // 5) Shortcut icons
-    if (isNative) {
+      // 5) Shortcut icons
       if (!nativeStatus || nativeStatus.shortcutEdition !== activeEdition || nativeStatus.shortcutCount < 3) {
         staleSurfaces.push(`shortcutIcons(ed=${nativeStatus?.shortcutEdition ?? -1}, count=${nativeStatus?.shortcutCount ?? 0}, expected=${expectedShortcutIcon})`);
       }
-    } else if (expectedShortcutIcon !== `ic_shortcut_siraj_ed${activeEdition}`) {
-      staleSurfaces.push('shortcutIcons(web descriptor mismatch)');
-    }
 
-    // 6) Notification small icon
-    if (isNative) {
+      // 6) Notification small icon
       if (!nativeStatus || nativeStatus.notifSmallIcon !== expectedStatIcon) {
         staleSurfaces.push(`notificationSmallIcon(got=${nativeStatus?.notifSmallIcon ?? 'null'}, expected=${expectedStatIcon})`);
       }
-    } else if (expectedStatIcon !== `ic_stat_siraj_ed${activeEdition}`) {
-      staleSurfaces.push('notificationSmallIcon(web descriptor mismatch)');
-    }
 
-    // 7) Quick Settings tile
-    if (isNative) {
+      // 7) Quick Settings tile
       if (!nativeStatus || nativeStatus.qsTileIcon !== expectedQsIcon) {
         staleSurfaces.push(`qsTile(got=${nativeStatus?.qsTileIcon ?? 'null'}, expected=${expectedQsIcon})`);
       }
-    } else if (expectedQsIcon !== `ic_qs_siraj_ed${activeEdition}`) {
-      staleSurfaces.push('qsTile(web descriptor mismatch)');
-    }
 
-    // 8) PDF header vector id
-    if (!pdfMeta.isVector || pdfMeta.edition !== activeEdition) {
-      staleSurfaces.push(`pdfHeaderVector(ed=${pdfMeta.edition}, vector=${pdfMeta.isVector})`);
-    }
+      // 8) PDF header vector id
+      if (!pdfMeta.isVector || pdfMeta.edition !== activeEdition) {
+        staleSurfaces.push(`pdfHeaderVector(ed=${pdfMeta.edition}, vector=${pdfMeta.isVector})`);
+      }
 
-    // 9) Clip Studio seal
-    if (clipState.edition !== activeEdition || clipSpec.edition !== activeEdition) {
-      staleSurfaces.push(`clipStudioSeal(state=${clipState.edition}, spec=${clipSpec.edition}, expected=${activeEdition})`);
-    }
+      // 9) Clip Studio seal
+      if (clipState.edition !== activeEdition || clipSpec.edition !== activeEdition) {
+        staleSurfaces.push(`clipStudioSeal(state=${clipState.edition}, spec=${clipSpec.edition}, expected=${activeEdition})`);
+      }
 
-    // 10) Widget seal
-    if (isNative) {
+      // 10) Widget seal
       if (!nativeStatus || nativeStatus.widgetEdition !== activeEdition || nativeStatus.widgetSealIcon !== widgetSpec.iconName) {
         staleSurfaces.push(`widgetSeal(ed=${nativeStatus?.widgetEdition ?? -1}, icon=${nativeStatus?.widgetSealIcon ?? 'null'}, expected=${widgetSpec.iconName})`);
       }
-    } else if (widgetSpec.edition !== activeEdition) {
-      staleSurfaces.push('widgetSeal(web descriptor mismatch)');
+
+      const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
+      const syncedCount = 10 - staleSurfaces.length;
+
+      checks.push({
+        id: 'icon-propagation-matrix',
+        name: 'Icon Propagation Matrix',
+        scope: 'android',
+        status: staleSurfaces.length === 0 ? 'PASS' : 'FAIL',
+        summary:
+          staleSurfaces.length === 0
+            ? `10/10 surfaces synced (${elapsedMs}ms) • Ed ${activeEdition} (${editionName})`
+            : `${syncedCount}/10 surfaces synced • ${staleSurfaces.length} stale`,
+        details:
+          staleSurfaces.length === 0
+            ? `edition=${activeEdition} (${editionName}), themed=${themedEnabled}, launcherAlias=${nativeStatus?.activeAlias ?? ALIAS_MAP[activeEdition]}, splash=${activeEdition}, settingsChip=${activeEdition}, aboutGrid=${activeEdition}, shortcuts=${expectedShortcutIcon}, notifSmall=${expectedStatIcon}, qsTile=${expectedQsIcon}, pdfVector=${pdfMeta.vectorId}, clipSeal=${clipState.ringColor}, widgetSeal=${widgetSpec.iconName}, staleSurfaces=none`
+            : `edition=${activeEdition}, staleSurfaces=[${staleSurfaces.join('; ')}]`,
+      });
     }
-
-    const elapsedMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
-    const syncedCount = 10 - staleSurfaces.length;
-
-    checks.push({
-      id: 'icon-propagation-matrix',
-      name: 'Icon Propagation Matrix',
-      status: staleSurfaces.length === 0 ? 'PASS' : 'FAIL',
-      summary:
-        staleSurfaces.length === 0
-          ? `10/10 surfaces synced (${elapsedMs}ms) • Ed ${activeEdition} (${editionName})`
-          : `${syncedCount}/10 surfaces synced • ${staleSurfaces.length} stale`,
-      details:
-        staleSurfaces.length === 0
-          ? `edition=${activeEdition} (${editionName}), themed=${themedEnabled}, launcherAlias=${nativeStatus?.activeAlias ?? ALIAS_MAP[activeEdition]}, splash=${activeEdition}, settingsChip=${activeEdition}, aboutGrid=${activeEdition}, shortcuts=${expectedShortcutIcon}, notifSmall=${expectedStatIcon}, qsTile=${expectedQsIcon}, pdfVector=${pdfMeta.vectorId}, clipSeal=${clipState.ringColor}, widgetSeal=${widgetSpec.iconName}, staleSurfaces=none`
-          : `edition=${activeEdition}, staleSurfaces=[${staleSurfaces.join('; ')}]`,
-    });
   } catch (err) {
     checks.push({
       id: 'icon-propagation-matrix',
       name: 'Icon Propagation Matrix',
-      status: 'WARN',
-      summary: 'Unable to audit Icon Propagation Matrix',
+      scope: 'android',
+      status: isNative ? 'WARN' : 'NA',
+      summary: isNative ? 'Unable to audit Icon Propagation Matrix' : 'Android app only',
       details: String(err),
     });
   }
 
-  const passedCount = checks.filter((c) => c.status === 'PASS').length;
-  const warnCount = checks.filter((c) => c.status === 'WARN').length;
-  const failCount = checks.filter((c) => c.status === 'FAIL').length;
+  const activeChecks = checks.filter((c) => c.status !== 'NA');
+  const naCount = checks.filter((c) => c.status === 'NA').length;
+  const passedCount = activeChecks.filter((c) => c.status === 'PASS').length;
+  const warnCount = activeChecks.filter((c) => c.status === 'WARN').length;
+  const failCount = activeChecks.filter((c) => c.status === 'FAIL').length;
   const overallStatus: HealthCheckStatus = failCount > 0 ? 'FAIL' : warnCount > 0 ? 'WARN' : 'PASS';
 
-  recordBreadcrumb('HEALTH_SCAN', `${checks.length}-Point Robustness Scan Completed: ${passedCount} PASS, ${warnCount} WARN, ${failCount} FAIL`);
+  recordBreadcrumb(
+    'HEALTH_SCAN',
+    `${checks.length}-Point Robustness Scan Completed (${isNative ? 'Android' : 'Web'}): ${passedCount}/${activeChecks.length} PASS, ${warnCount} WARN, ${failCount} FAIL, ${naCount} N/A`
+  );
 
   return {
     timestamp: now,
+    platform: isNative ? 'android' : 'web',
     overallStatus,
     passedCount,
     warnCount,
     failCount,
+    naCount,
+    activeCount: activeChecks.length,
     totalChecks: checks.length,
+    webTelemetry,
     checks,
   };
 }
@@ -2402,14 +2543,19 @@ export async function generateAiDiagnosticReport(existingScan?: DeepHealthScanRe
   const height = typeof window !== 'undefined' ? window.innerHeight : 0;
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
   const platform = Capacitor.getPlatform();
-  const isNative = Capacitor.isNativePlatform();
+  const isNative = scan.platform === 'android';
 
   let md = `# SIRAJ — DEEP X-RAY DIAGNOSTIC REPORT & FLIGHT RECORDER\n`;
   md += `**Generated:** ${now}\n`;
   md += `**App Version:** ${APP_VERSION}\n`;
   md += `**Commit:** ${commitShort} (${BUILD_COMMIT})\n`;
   md += `**Built:** ${BUILD_TIME}\n`;
-  md += `**Platform:** ${platform.toUpperCase()} (${isNative ? 'Native Android' : 'Web Browser'})\n`;
+  md += `**Platform:** ${isNative ? `${platform.toUpperCase()} (Native Android)` : 'WEB (PWA)'}\n`;
+  if (!isNative && scan.webTelemetry) {
+    md += `**Service Worker:** ${scan.webTelemetry.swStatus}\n`;
+    md += `**PWA Manifest:** ${scan.webTelemetry.manifestValid ? 'Valid' : 'Missing'}\n`;
+    md += `**Web Storage:** ${scan.webTelemetry.storageSupported ? `${scan.webTelemetry.storageUsedMb} MB used / ${scan.webTelemetry.storageAvailableMb} MB available (${scan.webTelemetry.storagePersisted ? 'Persistent' : 'Browser-Managed'})` : 'Unsupported'}\n`;
+  }
   md += `**Viewport:** ${width}px × ${height}px (DPR: ${dpr})\n`;
   md += `**Active Route:** ${getSafeRoute()}\n`;
   md += `**User-Agent:** ${typeof navigator !== 'undefined' ? navigator.userAgent : 'N/A'}\n\n`;
@@ -2426,10 +2572,20 @@ export async function generateAiDiagnosticReport(existingScan?: DeepHealthScanRe
   }
 
   md += `---\n\n`;
-  md += `## 2. ${scan.totalChecks}-POINT SUBSYSTEM HEALTH SCAN (${scan.passedCount}/${scan.totalChecks} PASSED)\n\n`;
+  const scanHeading = isNative
+    ? `## 2. ${scan.totalChecks}-POINT SUBSYSTEM HEALTH SCAN (${scan.passedCount}/${scan.totalChecks} PASSED)`
+    : `## 2. ${scan.totalChecks}-POINT SUBSYSTEM HEALTH SCAN (${scan.passedCount}/${scan.activeCount} WEB PASSED, ${scan.naCount} N/A)`;
+  md += `${scanHeading}\n\n`;
 
   scan.checks.forEach((chk, idx) => {
-    const symbol = chk.status === 'PASS' ? '✓ [PASS]' : chk.status === 'WARN' ? '⚠ [WARN]' : '✕ [FAIL]';
+    const symbol =
+      chk.status === 'PASS'
+        ? '✓ [PASS]'
+        : chk.status === 'WARN'
+          ? '⚠ [WARN]'
+          : chk.status === 'NA'
+            ? '⊘ [N/A · Android]'
+            : '✕ [FAIL]';
     md += `### ${idx + 1}. ${chk.name} — ${symbol}\n`;
     md += `**Summary:** ${chk.summary}\n`;
     if (chk.details) {
@@ -2537,4 +2693,79 @@ export async function generateAiDiagnosticReport(existingScan?: DeepHealthScanRe
   }
 
   return md;
+}
+
+/**
+ * Copies text to clipboard with a safe textarea fallback when Clipboard API is restricted.
+ */
+export async function copyDiagnosticText(text: string): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall through to execCommand fallback
+    }
+  }
+  if (typeof document === 'undefined') return false;
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '-9999px';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Shares diagnostic report via Web Share API when supported, or triggers a direct .txt download.
+ */
+export async function shareOrDownloadDiagnosticReport(
+  reportText: string,
+  shortSha?: string,
+): Promise<'shared' | 'downloaded' | 'failed'> {
+  const sha = (shortSha && shortSha !== 'unknown' ? shortSha : BUILD_COMMIT !== 'unknown' ? BUILD_COMMIT.slice(0, 7) : 'dev').slice(0, 7);
+  const filename = `siraj-xray-report-${sha}.txt`;
+
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share({
+        title: `Siraj Deep X-Ray Report (${sha})`,
+        text: reportText,
+      });
+      return 'shared';
+    } catch (err) {
+      // AbortError means user cancelled share sheet; still allow download fallback only on non-abort
+      if (err instanceof Error && err.name === 'AbortError') {
+        return 'failed';
+      }
+    }
+  }
+
+  if (typeof document === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    return 'failed';
+  }
+  try {
+    const blob = new Blob([reportText], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return 'downloaded';
+  } catch {
+    return 'failed';
+  }
 }
