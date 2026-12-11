@@ -137,13 +137,16 @@ jobs:
           echo "timestamp=$BUILD_TIME" >> $GITHUB_OUTPUT
           echo "sha_short=$(echo ${{ github.sha }} | cut -c1-7)" >> $GITHUB_OUTPUT
 
+          APP_VERSION=$(node -p "require('./package.json').version")
+          echo "app_version=$APP_VERSION" >> $GITHUB_OUTPUT
+
           # Create build-info.json asset
           cat <<EOF > build-info.json
           {
             "commit": "${{ github.sha }}",
             "sha_short": "$(echo ${{ github.sha }} | cut -c1-7)",
             "timestamp": "$BUILD_TIME",
-            "version": "3.0.0"
+            "version": "$APP_VERSION"
           }
           EOF
 
@@ -158,16 +161,16 @@ jobs:
           mkdir -p android/app/build/outputs/apk/release
           cp "$APK_FILE" android/app/build/outputs/apk/release/app-release.apk
           cp "$APK_FILE" siraj-nightly.apk
-          cp "$APK_FILE" Siraj-v3.0.0.apk
+          cp "$APK_FILE" "Siraj-v${APP_VERSION}.apk"
 
           sha256sum siraj-nightly.apk > siraj-nightly.apk.sha256
-          sha256sum Siraj-v3.0.0.apk > Siraj-v3.0.0.apk.sha256
+          sha256sum "Siraj-v${APP_VERSION}.apk" > "Siraj-v${APP_VERSION}.apk.sha256"
           APK_SHA256=$(awk '{print $1}' siraj-nightly.apk.sha256)
           echo "sha256=$APK_SHA256" >> $GITHUB_OUTPUT
 
           FILE_SIZE=$(ls -lh siraj-nightly.apk | awk '{print $5}')
           echo "size=$FILE_SIZE" >> $GITHUB_OUTPUT
-          echo "Prepared siraj-nightly.apk and Siraj-v3.0.0.apk ($FILE_SIZE, sha256=${APK_SHA256})"
+          echo "Prepared siraj-nightly.apk and Siraj-v${APP_VERSION}.apk ($FILE_SIZE, sha256=${APK_SHA256})"
 
       - name: Monotonic Release-Channel Guard
         id: monotonic_guard
@@ -222,7 +225,7 @@ jobs:
 
           cat <<EOF > version.json
           {
-            "version": "3.0.0",
+            "version": "${{ steps.prep.outputs.app_version }}",
             "commit": "${{ github.sha }}",
             "shortCommit": "${{ steps.prep.outputs.sha_short }}",
             "builtAt": "${BUILD_TIME}",
@@ -288,7 +291,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cat <<'EOF' > release-notes.md
-          ### 🌙 Siraj v3.0.0 — Official Latest Release
+          ### 🌙 Siraj v${{ steps.prep.outputs.app_version }} — Official Latest Release
 
           <!-- DOWNLOAD_MIRRORS: ${{ steps.mirrors.outputs.mirrors_json }} -->
           <!-- APK_SHA256: ${{ steps.prep.outputs.sha256 }} -->
@@ -298,28 +301,28 @@ jobs:
           #### 📦 Release Assets
           | Asset | Description | Direct Download |
           | :--- | :--- | :--- |
-          | `Siraj-v3.0.0.apk` | Official Versioned Release APK | **[Download APK](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk)** |
+          | `Siraj-v${{ steps.prep.outputs.app_version }}.apk` | Official Versioned Release APK | **[Download APK](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v${{ steps.prep.outputs.app_version }}.apk)** |
           | `siraj-nightly.apk` | Fast Direct In-App Auto-Update APK | **[Download APK](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk)** |
-          | `Siraj-v3.0.0.apk.sha256` | SHA-256 Integrity Verification | [View Checksum](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk.sha256) |
+          | `Siraj-v${{ steps.prep.outputs.app_version }}.apk.sha256` | SHA-256 Integrity Verification | [View Checksum](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v${{ steps.prep.outputs.app_version }}.apk.sha256) |
           | `siraj-nightly.apk.sha256` | SHA-256 Integrity Verification | [View Checksum](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk.sha256) |
           | `version.json` | Live In-App Update Manifest | [View Manifest](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/version.json) |
           | `build-info.json` | Continuous Integration Build Info | [View Info](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/build-info.json) |
 
-          - **Version:** `3.0.0`
+          - **Version:** `${{ steps.prep.outputs.app_version }}`
           - **Commit SHA:** `${{ github.sha }}` (`${{ steps.prep.outputs.sha_short }}`)
           - **Branch:** `${{ github.ref_name }}`
           - **Build Timestamp (UTC):** `${{ steps.prep.outputs.timestamp }}`
           - **APK Package Size:** `${{ steps.prep.outputs.size }}`
 
-          #### 🌟 Highlights in v3.0.0
-          - **6 Dual-Tone Royal Themes & 5 Logo Editions:** Oxford Gold, Haramain Noir, Imperial Violet, Burgundy Velvet, Desert Scroll, and Royal Sapphire with complete 17 root CSS tokens.
+          #### 🌟 Highlights in v${{ steps.prep.outputs.app_version }} (Builds on v3.0.0)
+          - **Official Web App (PWA) & Cloudflare Pages Ready:** Installable PWA with <= 3 MB Workbox precache, SW update toast, accessible 480px desktop shell, `StorageQuotaCard`, Web-Aware 11/11 Deep X-Ray Diagnostics, 150 MB Web Audio LRU quota, and `.jgz` magic-byte decompression hardening.
+          - **8 Royal Dark-Luxury Themes & 5 Living Logo Editions:** Oxford Gold, Haramain Noir, Imperial Violet, Burgundy Velvet, Desert Scroll, Royal Sapphire, Madinah Emerald, and Persian Indigo with complete 17 root CSS tokens.
           - **Smart Home Screen & Top Qaza Reminder:** Persistent top Qaza makeup banner, collapsible Nafl accordion, Makruh Waqt engine, and Phase 2 Worship & Fasting Journal with 3-month consistency heatmap.
           - **Phase 3 Quran & Cloud E-Books Suite:** Knuth-Plass DP balanced 7L/13L/15L Mushaf with 6-page memory prefetch, Smart Khatmah planner + Juz hub, 47 authentic reciters, 14+ Tafsir sources, and 5-Volume Tafseer Anwar-ul-Bayan Cloud CDN downloader.
-          - **Home Screen Widgets & Security:** 1-tap pin widgets (including interactive Tasbeeh widget), SHA-256 Owner Security Vault, and 8/8 Deep X-Ray Diagnostics on com.siraj.app.
-          - **Visual Consistency & Polish:** 20-point visual sweep with sequential page fade transitions, themed custom bottom-sheet selectors for Zakat Calculator, 360px viewport zero-truncation guarantee, and English & Urdu (RTL Nastaliq) localization.
+          - **Home Screen Widgets & Security:** 1-tap pin widgets (including interactive Tasbeeh widget), SHA-256 Owner Security Vault, and 14/14 Deep X-Ray Diagnostics on com.siraj.app.
           EOF
 
-          RELEASE_TITLE="Siraj v3.0.0 — Latest Official APK (Build ${{ steps.prep.outputs.sha_short }})"
+          RELEASE_TITLE="Siraj v${{ steps.prep.outputs.app_version }} — Latest Official APK (Build ${{ steps.prep.outputs.sha_short }})"
 
           if gh release view nightly >/dev/null 2>&1; then
             echo "Updating existing 'nightly' release metadata..."
@@ -331,8 +334,8 @@ jobs:
 
           echo "Uploading release assets with --clobber..."
           gh release upload nightly \
-            Siraj-v3.0.0.apk \
-            Siraj-v3.0.0.apk.sha256 \
+            "Siraj-v${{ steps.prep.outputs.app_version }}.apk" \
+            "Siraj-v${{ steps.prep.outputs.app_version }}.apk.sha256" \
             siraj-nightly.apk \
             siraj-nightly.apk.sha256 \
             build-info.json \

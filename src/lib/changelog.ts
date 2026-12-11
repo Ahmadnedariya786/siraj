@@ -31,6 +31,17 @@ const STORAGE_KEYS = {
 // Changelog data - ordered from newest to oldest
 export const CHANGELOG_DATA: VersionChangelog[] = [
   {
+    version: '3.1.0',
+    date: '2026-12-11',
+    title: 'Official Web App (PWA) Launch — Installable Cross-Platform Release',
+    changes: [
+      { type: 'feature', description: 'Installable Progressive Web App (PWA): <= 3 MB Workbox shell precache, manifest, adaptive icons, and instant SW update toast.' },
+      { type: 'feature', description: 'Responsive 480px Desktop Shell & Storage Quota Card: Centered luxury shell with 8 transparent theme patterns (0 idle veils) and live cache breakdown.' },
+      { type: 'feature', description: 'Web-Aware Deep X-Ray Diagnostics: 11/11 WEB PASS with Android-only checks cleanly marked N/A.' },
+      { type: 'improvement', description: 'Web Content & CORS Hardening: 150 MB web audio LRU quota (Android 512 MB untouched), direct PDF download links for 5-volume Anwar-ul-Bayan, Bullion/Mosques CORS fallbacks, and Hadith .jgz magic-byte decompression.' },
+    ],
+  },
+  {
     version: '3.0.0',
     date: '2026-11-21',
     title: 'Major Release — Complete Rebrand: Noor Connect to Siraj (com.siraj.app, سِراج)',

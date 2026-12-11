@@ -3,7 +3,7 @@
  */
 
 /** Current application version — update this on every release. */
-export const CURRENT_APP_VERSION = '3.0.0';
+export const CURRENT_APP_VERSION = '3.1.0';
 
 /**
  * Optional base URL for self-hosted Nasheed audio CDN (e.g. Cloudflare R2 / Workers).

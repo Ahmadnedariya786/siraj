@@ -4,23 +4,23 @@
 
 # 🌙 Siraj (`سِـرَاج`)
 ### Your Sacred, Privacy-First Islamic Companion
-**Version 3.0.0 • Android (`com.siraj.app`) & Web • 100% Offline Fallback • Zero Trackers**
+**Version 3.1.0 • Android (`com.siraj.app`) & Installable Web App (PWA) • 100% Offline Fallback • Zero Trackers**
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release: v3.0.0](https://img.shields.io/badge/Release-v3.0.0-emerald.svg)](https://github.com/Ahmadnedariya786/siraj/releases/latest)
+[![Release: v3.1.0](https://img.shields.io/badge/Release-v3.1.0-emerald.svg)](https://github.com/Ahmadnedariya786/siraj/releases/latest)
 [![Status: Production Stable](https://img.shields.io/badge/Status-Production%20Stable-gold.svg)](https://github.com/Ahmadnedariya786/siraj)
 [![Lint & TypeCheck](https://github.com/Ahmadnedariya786/siraj/actions/workflows/lint-typecheck.yml/badge.svg)](https://github.com/Ahmadnedariya786/siraj/actions/workflows/lint-typecheck.yml)
 [![Nightly APK Factory](https://github.com/Ahmadnedariya786/siraj/actions/workflows/nightly-apk.yml/badge.svg)](https://github.com/Ahmadnedariya786/siraj/actions/workflows/nightly-apk.yml)
 [![F-Droid Ready](https://img.shields.io/badge/F--Droid-Ready-blue.svg)](metadata/com.siraj.app.yml)
-[![Zero Analytics](https://img.shields.io/badge/Privacy-100%25%20Zero%20Trackers-success.svg)](#-privacy-first-architecture)
+[![Zero Analytics](https://img.shields.io/badge/Privacy-100%25%20Zero%20Trackers-success.svg)](#-privacy-first-architecture--security-lock)
 
 <p align="center">
   <a href="https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk">
-    <img src="https://img.shields.io/badge/📲%20Download%20Latest%20APK-v3.0.0%20(Direct)-D4AF37?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" height="42" />
+    <img src="https://img.shields.io/badge/📲%20Download%20Latest%20APK-v3.1.0%20(Direct)-D4AF37?style=for-the-badge&logo=android&logoColor=white" alt="Download Latest APK" height="42" />
   </a>
   &nbsp;&nbsp;
-  <a href="https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk">
-    <img src="https://img.shields.io/badge/📦%20Download%20Versioned%20APK-Siraj--v3.0.0.apk-14213D?style=for-the-badge&logo=github&logoColor=white" alt="Download Versioned APK" height="42" />
+  <a href="https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.1.0.apk">
+    <img src="https://img.shields.io/badge/📦%20Download%20Versioned%20APK-Siraj--v3.1.0.apk-14213D?style=for-the-badge&logo=github&logoColor=white" alt="Download Versioned APK" height="42" />
   </a>
 </p>
 
@@ -39,6 +39,7 @@ Siraj is a modified fork of Noor Connect by Ubaid ur Rehman ([github.com/theredh
 - [🙏 Attribution](#-attribution)
 
 - [🌙 Overview](#-overview)
+- [🌐 Official Web App (PWA)](#-official-web-app-pwa)
 - [📲 Direct Downloads & Installation](#-direct-downloads--installation)
 - [📱 Visual Showcase (v3.0.0 Screenshots)](#-visual-showcase-v300-screenshots)
 - [🌟 Flagship Subsystems & Capabilities](#-flagship-subsystems--capabilities)
@@ -68,12 +69,39 @@ Unlike conventional commercial Islamic mobile apps that monetize spiritual habit
 
 ---
 
+## 🌐 Official Web App (PWA)
+
+Siraj ships as a zero-tracker, installable **Progressive Web App (PWA)** alongside the native Android APK:
+
+- **Install Anywhere:** Install from **Chrome / Edge** on Desktop (`Install Siraj`) or **Add to Home Screen** on iOS & Android browsers. *(Live URL: deploy to your Cloudflare Pages project `https://<your-project>.pages.dev` via the setup below.)*
+- **Luxury 480px Desktop Shell & Themes:** Centered `480px` mobile-first reading frame on desktop viewports with transparent 8-theme patterns (`0` idle viewport veils) and full **English & Urdu (RTL Nastaliq)** support.
+- **21 Spiritual Tools & Offline Shell:** Fast `<= 3 MB` Workbox shell precache, `StorageQuotaCard` breakdown, `150 MB` Web Audio LRU quota (`512 MB` on Android), magic-byte `.jgz` Hadith decompression, and direct PDF download links for all 5 volumes of *Tafseer Anwar-ul-Bayan* (streaming Web PDF reader planned for Phase 2).
+- **Web-Aware Deep X-Ray:** Automated **11/11 WEB PASS** diagnostics with the 3 Android-only native hardware checks cleanly reported as `N/A`.
+
+### Android-Only vs Web Fallbacks
+
+| Capability | Native Android APK (`com.siraj.app`) | Official Web App (PWA) |
+| :--- | :--- | :--- |
+| **Home Screen Widgets** | 10 native Android home-screen widgets | Live interactive Widget Preview + APK download link |
+| **Adhan & Prayer Alerts** | Exact native alarms & Doze-safe background Adhan | In-tab Adhan playback + browser Notification alerts |
+| **App Updates** | 6-stream parallel OTA APK downloader | Instant Service Worker (`SW`) update toast |
+| **Haptic Feedback** | Native Android `Haptics` engine | `navigator.vibrate()` fallback where supported |
+| **E-Books (Anwar-ul-Bayan)** | In-app stream & offline IndexedDB PDF reader | Direct browser PDF download links (~150 MB/vol) |
+
+### Deploying on Cloudflare Pages
+
+1. In the **Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git**, select this repository.
+2. Set **Build command** to `npm run build` and **Build output directory** to `dist`.
+3. *(Optional GitHub Actions CI deploy)* Add repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (and optional variable `CLOUDFLARE_PAGES_PROJECT`, defaulting to `siraj-app`) so [`.github/workflows/deploy-web.yml`](.github/workflows/deploy-web.yml) builds and deploys automatically on `main`. When those secrets are unset, CI skips cleanly with exit `0`.
+
+---
+
 ## 📲 Direct Downloads & Installation
 
 | Asset | Target | Size | Direct Link | Checksum |
 | :--- | :--- | :--- | :--- | :--- |
 | **siraj-nightly.apk** | Android 8.0+ (ARM64 / ARMv7) | ~88 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/siraj-nightly.apk.sha256) |
-| **Siraj-v3.0.0.apk** | Android 8.0+ (ARM64 / ARMv7) — Official Release | ~88 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.0.0.apk.sha256) |
+| **Siraj-v3.1.0.apk** | Android 8.0+ (ARM64 / ARMv7) — Official Release | ~88 MB | [**Direct Download**](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.1.0.apk) | [SHA-256](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/Siraj-v3.1.0.apk.sha256) |
 | **version.json** | Fast In-App Auto-Updater Manifest | <1 KB | [View Manifest](https://github.com/Ahmadnedariya786/siraj/releases/download/nightly/version.json) | — |
 
 *(The ~88 MB package bundles the 100% offline Mushaf, 16 Hadith collections, Adhan audio, and 99 Names audio.)*
@@ -244,7 +272,7 @@ Fully native Android app widgets optimized for direct-boot awareness, battery co
    - Zero telemetry SDKs, zero third-party trackers, zero Google Analytics.
    - All personal data is stored exclusively in IndexedDB and private SQLite databases on your device.
 2. **Stealth 5-Tap Owner Security Vault**:
-   - Access developer tools and diagnostics by tapping the **Version 3.0.0** badge 5 times within 3 seconds.
+   - Access developer tools and diagnostics by tapping the **Version 3.1.0** badge 5 times within 3 seconds.
    - Protected by salted SHA-256 zero-knowledge cryptographic verification.
    - Zero plain-text key storage in source code or Git history.
 3. **Deep X-Ray Diagnostics Engine**:

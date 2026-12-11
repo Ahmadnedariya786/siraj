@@ -6,6 +6,7 @@ Only the latest stable release series receives active security updates:
 
 | Version | Supported |
 | :--- | :--- |
+| `3.1.x` | ✅ Yes |
 | `3.0.x` | ✅ Yes |
 | `< 3.0.0` | ❌ No |
 

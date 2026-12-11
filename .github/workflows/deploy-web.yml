@@ -1,0 +1,63 @@
+name: Deploy Web (Cloudflare Pages)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-web:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check Cloudflare Pages CI secrets
+        id: cf_check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare Pages CI secrets detected — proceeding with build & deploy."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Cloudflare Pages CI secrets not configured yet — skipping CI deploy cleanly (use Cloudflare Dashboard Git integration or add secrets later)."
+          fi
+
+      - name: Checkout code
+        if: steps.cf_check.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        if: steps.cf_check.outputs.configured == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.cf_check.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Repo Hygiene Guard
+        if: steps.cf_check.outputs.configured == 'true'
+        run: npm run verify:hygiene
+
+      - name: TypeScript type check
+        if: steps.cf_check.outputs.configured == 'true'
+        run: npm run typecheck
+
+      - name: Build production web bundle
+        if: steps.cf_check.outputs.configured == 'true'
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.cf_check.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'siraj-app' }}
