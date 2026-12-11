@@ -2,6 +2,7 @@
 // Streams large PDF volumes directly from GitHub Releases (ebooks-library-v1) via native Android stream proxy
 
 import { savePdfBlob } from './idb-pdf-store';
+import { platformCapabilities } from './platform-capabilities';
 
 export interface CloudEbookItem {
   id: string;
@@ -269,6 +270,12 @@ export function cancelCloudEbookDownload(volId: string): void {
  * Prioritizes the native Android interceptor URL (/__gh_ebook__/...) to stream directly from GitHub Releases CDN with zero CORS.
  */
 export async function downloadCloudEbook(volId: string): Promise<boolean> {
+  // On Web, GitHub Release redirects to objects.githubusercontent.com without CORS headers.
+  // Never run a CORS-blocked browser fetch() on Web — UI uses direct <a download> links instead.
+  if (platformCapabilities.isWeb) {
+    return false;
+  }
+
   const vol = getCloudEbookItem(volId);
   if (!vol) {
     throw new Error(`Volume ${volId} not found in catalog.`);

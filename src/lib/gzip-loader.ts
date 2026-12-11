@@ -16,9 +16,72 @@
 
 import JsonParseWorker from "./json-parse-worker?worker";
 
-/** True when the runtime WebView supports DecompressionStream. */
+/** True when the runtime WebView/browser supports DecompressionStream. */
 export const isGzipSupported = (): boolean =>
-  typeof DecompressionStream !== "undefined";
+  typeof DecompressionStream === "function";
+
+export class DecompressionUnsupportedError extends Error {
+  readonly code = "DECOMPRESSION_UNSUPPORTED";
+  constructor() {
+    super("DecompressionStream is not supported in this browser");
+    this.name = "DecompressionUnsupportedError";
+  }
+}
+
+export function getUnsupportedDecompressionNotice(): string {
+  try {
+    const lang =
+      localStorage.getItem("app-language") ||
+      localStorage.getItem("language") ||
+      localStorage.getItem("i18nextLng") ||
+      "en";
+    if (lang.toLowerCase().startsWith("ur")) {
+      return "آف لائن احادیث کے مجموعے پڑھنے کے لیے براہِ کرم اپنا براؤزر اپ ڈیٹ کریں۔";
+    }
+  } catch {
+    // Fallback to English
+  }
+  return "Please update your browser to read offline Hadith collections.";
+}
+
+/**
+ * Inspects magic bytes of an ArrayBuffer:
+ * - Gzip (0x1f 0x8b): decompresses via DecompressionStream('gzip'), or throws DecompressionUnsupportedError.
+ * - Plain JSON (first non-whitespace byte '{' or '['): decodes UTF-8 directly (prevents CDN double-decompression crashes).
+ */
+export async function decodeGzipOrJsonBuffer<T>(buffer: ArrayBuffer): Promise<T> {
+  const bytes = new Uint8Array(buffer);
+  const isGzipMagic = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+
+  if (!isGzipMagic) {
+    // Find first non-whitespace byte (space, tab, CR, LF, or UTF-8 BOM)
+    let i = 0;
+    if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+      i = 3;
+    }
+    while (
+      i < bytes.length &&
+      (bytes[i] === 0x20 || bytes[i] === 0x09 || bytes[i] === 0x0a || bytes[i] === 0x0d)
+    ) {
+      i++;
+    }
+    const firstByte = bytes[i];
+    if (firstByte === 0x7b /* { */ || firstByte === 0x5b /* [ */) {
+      const text = new TextDecoder("utf-8").decode(bytes);
+      return JSON.parse(text) as T;
+    }
+    throw new Error("Unexpected payload format: neither gzip nor JSON");
+  }
+
+  if (typeof DecompressionStream !== "function") {
+    throw new DecompressionUnsupportedError();
+  }
+
+  const ds = new DecompressionStream("gzip");
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  const text = await new Response(stream).text();
+  return JSON.parse(text) as T;
+}
 
 interface PendingRequest {
   resolve: (value: unknown) => void;
@@ -111,7 +174,10 @@ export async function loadGzippedJson<T>(url: string): Promise<T> {
         });
         worker.postMessage({ id, url, gzipped: true });
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof DecompressionUnsupportedError || (err instanceof Error && err.message === "DECOMPRESSION_UNSUPPORTED")) {
+        throw new DecompressionUnsupportedError();
+      }
       // Worker path failed (crash, timeout, unsupported) — fall through silently to the
       // inline implementation so loading still works everywhere.
     }
@@ -126,9 +192,6 @@ async function loadGzippedJsonInline<T>(url: string): Promise<T> {
   if (!response.ok) {
     throw new Error(`Failed to fetch ${url}: ${response.status} ${response.statusText}`);
   }
-  const blob = await response.blob();
-  const ds = new DecompressionStream("gzip");
-  const stream = blob.stream().pipeThrough(ds);
-  const text = await new Response(stream).text();
-  return JSON.parse(text) as T;
+  const buffer = await response.arrayBuffer();
+  return decodeGzipOrJsonBuffer<T>(buffer);
 }

@@ -156,8 +156,8 @@ export class AndroidAudioHelper {
    */
   setupDesktopOptimizations(audio: HTMLAudioElement): void {
     try {
-      // Desktop optimizations
-      audio.crossOrigin = 'anonymous';
+      // Desktop optimizations (do not force crossOrigin on standard <audio> elements)
+      audio.removeAttribute('crossorigin');
       
       // Request wake lock for desktop
       this.requestWakeLock();

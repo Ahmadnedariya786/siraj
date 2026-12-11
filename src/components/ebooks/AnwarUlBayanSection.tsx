@@ -13,7 +13,9 @@ import {
   Cloud,
   X,
   Loader2,
+  ExternalLink,
 } from 'lucide-react';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -677,18 +679,34 @@ export const AnwarUlBayanSection: React.FC<AnwarUlBayanSectionProps> = ({ onOpen
                   </Button>
                 ) : !isDownloading ? (
                   <>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleStartDownload(vol.id);
-                      }}
-                      title={`Download Part ${vol.volNumber} (${vol.estimatedSize})`}
-                      className="h-8 px-2.5 cursor-pointer border-[var(--accent)] text-[var(--accent-text)] bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/80"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </Button>
+                    {platformCapabilities.isWeb ? (
+                      <a
+                        href={vol.primaryDownloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={vol.fileName}
+                        onClick={(e) => e.stopPropagation()}
+                        title={`Download PDF (${vol.estimatedSize})`}
+                        aria-label={`Download PDF ${vol.title} (${vol.estimatedSize})`}
+                        className="inline-flex items-center justify-center gap-1 rounded-md text-xs font-semibold h-8 px-2.5 border border-[var(--accent)] text-[var(--accent-text)] bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/80 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">PDF</span>
+                      </a>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartDownload(vol.id);
+                        }}
+                        title={`Download Part ${vol.volNumber} (${vol.estimatedSize})`}
+                        className="h-8 px-2.5 cursor-pointer border-[var(--accent)] text-[var(--accent-text)] bg-[var(--accent-soft)] hover:bg-[var(--accent-soft)]/80"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -786,7 +804,7 @@ export const AnwarUlBayanSection: React.FC<AnwarUlBayanSectionProps> = ({ onOpen
 
               {/* 2 Clear, 100% Working Delivery Options */}
               <div className="space-y-2.5 w-full max-w-full min-w-0">
-                {/* Option 1: High-Speed Native Stream & Download from Siraj Cloud */}
+                {/* Option 1: Direct Download on Web OR High-Speed Native Stream on Android */}
                 <div
                   className="p-3.5 rounded-xl border border-[var(--accent)] space-y-2.5 w-full max-w-full min-w-0"
                   style={{ background: 'var(--accent-soft)', boxSizing: 'border-box' }}
@@ -794,63 +812,96 @@ export const AnwarUlBayanSection: React.FC<AnwarUlBayanSectionProps> = ({ onOpen
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-xs font-bold text-[var(--accent-text)]">
                       <Cloud className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                      <span>Download & Open from Siraj Cloud</span>
+                      <span>
+                        {platformCapabilities.isWeb
+                          ? 'Direct PDF Download (Web)'
+                          : 'Download & Open from Siraj Cloud'}
+                      </span>
                     </div>
                     <span className="text-[10px] font-bold text-[var(--accent-text)] bg-[var(--surface)] px-2 py-0.5 rounded-full border border-[var(--border)]">
-                      Permanent Offline
+                      {platformCapabilities.isWeb ? 'Direct Link' : 'Permanent Offline'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                    Streams {overviewVolume.fileName} directly from the Siraj Release CDN into app IndexedDB storage. Opens automatically in the reader upon completion.
-                  </p>
 
-                  {downloads[overviewVolume.id]?.isDownloading ? (
-                    <div className="space-y-1.5 p-2 rounded-lg bg-[var(--surface)] border border-[var(--accent)]">
-                      <div className="flex items-center justify-between text-[11px] font-mono">
-                        <span className="text-[var(--accent-text)] font-bold flex items-center gap-1">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          Downloading ({downloads[overviewVolume.id].percent}%)
-                        </span>
-                        <span
-                          className="text-[var(--text-secondary)]"
-                          style={{
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                            fontVariantNumeric: 'tabular-nums',
-                            fontSize: '0.72rem',
-                          }}
-                        >
-                          {formatBytes(downloads[overviewVolume.id].loadedBytes)} /{' '}
-                          {formatBytes(downloads[overviewVolume.id].totalBytes)}
-                        </span>
-                      </div>
-                      <div className="w-full bg-[var(--surface-2)] h-2 rounded-full overflow-hidden border border-[var(--border)]">
-                        <div
-                          className="bg-[var(--accent)] h-full transition-all duration-200"
-                          style={{ width: `${Math.max(3, downloads[overviewVolume.id].percent)}%` }}
-                        />
-                      </div>
-                      <p className="text-[10px] text-[var(--text-secondary)] truncate">
-                        {downloads[overviewVolume.id].statusText}
+                  {platformCapabilities.isWeb ? (
+                    <>
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                        Direct browser download is used on Web ({overviewVolume.estimatedSize} PDF). Full offline in-app reading is built into the Siraj Android app (streaming Web reader coming in Phase 2).
                       </p>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCancelDownload(overviewVolume.id)}
-                        className="w-full text-xs font-semibold text-[var(--danger)] border-[var(--danger)]/50 mt-1"
+                      <p
+                        dir="rtl"
+                        lang="ur"
+                        className="text-[12px] text-[var(--text-secondary)] leading-relaxed font-urdu"
                       >
-                        <X className="w-3.5 h-3.5 mr-1" />
-                        Cancel Download
-                      </Button>
-                    </div>
+                        ویب پر براہِ راست پی ڈی ایف ڈاؤن لوڈ دستیاب ہے۔ مکمل آف لائن مطالعہ سراج اینڈرائیڈ ایپ میں موجود ہے (ویب سٹریمنگ ریڈر فیز 2 میں آ رہا ہے)۔
+                      </p>
+                      <a
+                        href={overviewVolume.primaryDownloadUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download={overviewVolume.fileName}
+                        className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-md bg-[var(--accent)] text-[var(--accent-contrast,white)] text-xs font-bold shadow-md hover:opacity-95 transition-opacity"
+                      >
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span>Download PDF (~150 MB) • {overviewVolume.estimatedSize}</span>
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0 opacity-80" />
+                      </a>
+                    </>
                   ) : (
-                    <Button
-                      onClick={() => handleStartDownload(overviewVolume.id, true)}
-                      className="w-full text-xs font-bold gap-2 py-2 cursor-pointer shadow-md"
-                    >
-                      <Download className="w-4 h-4 shrink-0" />
-                      <span>Download & Open Vol {overviewVolume.volNumber} ({overviewVolume.estimatedSize})</span>
-                    </Button>
+                    <>
+                      <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+                        Streams {overviewVolume.fileName} directly from the Siraj Release CDN into app IndexedDB storage. Opens automatically in the reader upon completion.
+                      </p>
+
+                      {downloads[overviewVolume.id]?.isDownloading ? (
+                        <div className="space-y-1.5 p-2 rounded-lg bg-[var(--surface)] border border-[var(--accent)]">
+                          <div className="flex items-center justify-between text-[11px] font-mono">
+                            <span className="text-[var(--accent-text)] font-bold flex items-center gap-1">
+                              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              Downloading ({downloads[overviewVolume.id].percent}%)
+                            </span>
+                            <span
+                              className="text-[var(--text-secondary)]"
+                              style={{
+                                whiteSpace: 'nowrap',
+                                flexShrink: 0,
+                                fontVariantNumeric: 'tabular-nums',
+                                fontSize: '0.72rem',
+                              }}
+                            >
+                              {formatBytes(downloads[overviewVolume.id].loadedBytes)} /{' '}
+                              {formatBytes(downloads[overviewVolume.id].totalBytes)}
+                            </span>
+                          </div>
+                          <div className="w-full bg-[var(--surface-2)] h-2 rounded-full overflow-hidden border border-[var(--border)]">
+                            <div
+                              className="bg-[var(--accent)] h-full transition-all duration-200"
+                              style={{ width: `${Math.max(3, downloads[overviewVolume.id].percent)}%` }}
+                            />
+                          </div>
+                          <p className="text-[10px] text-[var(--text-secondary)] truncate">
+                            {downloads[overviewVolume.id].statusText}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCancelDownload(overviewVolume.id)}
+                            className="w-full text-xs font-semibold text-[var(--danger)] border-[var(--danger)]/50 mt-1"
+                          >
+                            <X className="w-3.5 h-3.5 mr-1" />
+                            Cancel Download
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          onClick={() => handleStartDownload(overviewVolume.id, true)}
+                          className="w-full text-xs font-bold gap-2 py-2 cursor-pointer shadow-md"
+                        >
+                          <Download className="w-4 h-4 shrink-0" />
+                          <span>Download & Open Vol {overviewVolume.volNumber} ({overviewVolume.estimatedSize})</span>
+                        </Button>
+                      )}
+                    </>
                   )}
                 </div>
 

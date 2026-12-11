@@ -870,7 +870,7 @@ function MosqueFinderContent() {
         setMosques(results);
         setPrimaryMasjidState(getPrimaryMasjid());
       } catch (err) {
-        console.warn("[MosqueFinder] Failed to fetch nearby mosques:", err);
+        console.info("[handled-cors] [MosqueFinder] Failed to fetch nearby mosques, using fallback:", err);
         setScanTimedOut(true);
       } finally {
         setIsLoading(false);
@@ -1390,6 +1390,11 @@ function MosqueFinderContent() {
                     ? "Live OpenStreetMap Overpass & Photon servers did not respond within 5 seconds. Retry scan, add a local masjid, or open Google Maps."
                     : 'OpenStreetMap tags may be sparse in this locality or you may be offline. Tap "Add Local Masjid" or search directly in Google Maps.'}
                 </p>
+                {scanTimedOut && (
+                  <p dir="rtl" lang="ur" className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed font-urdu">
+                    لائیو سرورز نے 5 سیکنڈ میں جواب نہیں دیا۔ دوبارہ کوشش کریں یا گوگل میپس میں دیکھیں۔
+                  </p>
+                )}
               </div>
 
               <div className="flex flex-col gap-2">

@@ -1983,28 +1983,35 @@ export async function runDeepSystemHealthScan(overrideNative?: boolean): Promise
     });
   }
 
-  // 10. Offline Audio Cache 512MB LRU Check
+  // 10. Offline Audio Cache LRU Check (150MB Web / 512MB Android)
   try {
-    const { getOfflineAudioStorageDetails, MAX_OFFLINE_AUDIO_BYTES } = await import('@/lib/offline-audio');
+    const {
+      getOfflineAudioStorageDetails,
+      getOfflineAudioCapBytes,
+      getOfflineAudioHeadroomBytes,
+    } = await import('@/lib/offline-audio');
     const details = await getOfflineAudioStorageDetails();
+    const capBytes = getOfflineAudioCapBytes(!isNative);
+    const headroomMb = Math.round(getOfflineAudioHeadroomBytes(capBytes) / 1024 / 1024);
     const usedMb = (details.totalBytes / 1024 / 1024).toFixed(1);
-    const maxMb = Math.round(MAX_OFFLINE_AUDIO_BYTES / 1024 / 1024);
-    const isUnderCap = details.totalBytes <= MAX_OFFLINE_AUDIO_BYTES;
+    const maxMb = Math.round(capBytes / 1024 / 1024);
+    const isUnderCap = details.totalBytes <= capBytes;
     checks.push({
       id: 'offline-audio-lru',
-      name: 'Offline Audio Cache 512MB LRU',
+      name: `Offline Audio Cache ${maxMb}MB LRU`,
       scope: 'all',
       status: isUnderCap ? 'PASS' : 'WARN',
       summary: `${usedMb} MB / ${maxMb} MB • ${details.recitersCount} reciter(s) • ${details.totalSurahs} surah(s)`,
-      details: `Cap: ${maxMb} MB Strict LRU Eviction\nCurrent Total: ${usedMb} MB (${details.totalBytes} bytes)\nReciters Cached: ${details.recitersCount}\nSurahs Downloaded: ${details.totalSurahs}\nAutomatic Headroom Threshold: 450 MB target on eviction`,
+      details: `Cap: ${maxMb} MB Strict LRU Eviction (${isNative ? 'Android' : 'Web'})\nCurrent Total: ${usedMb} MB (${details.totalBytes} bytes)\nReciters Cached: ${details.recitersCount}\nSurahs Downloaded: ${details.totalSurahs}\nAutomatic Headroom Threshold: ${headroomMb} MB target on eviction`,
     });
   } catch (err) {
+    const fallbackCapMb = isNative ? 512 : 150;
     checks.push({
       id: 'offline-audio-lru',
-      name: 'Offline Audio Cache 512MB LRU',
+      name: `Offline Audio Cache ${fallbackCapMb}MB LRU`,
       scope: 'all',
       status: 'PASS',
-      summary: '512 MB LRU cap active (Default)',
+      summary: `${fallbackCapMb} MB LRU cap active (Default)`,
       details: String(err),
     });
   }

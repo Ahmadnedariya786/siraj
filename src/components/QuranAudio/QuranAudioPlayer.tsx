@@ -79,9 +79,9 @@ export function QuranAudioPlayer({ className }: QuranAudioPlayerProps) {
       if (response.data && response.data.recitation) {
         setCurrentAudio(response.data);
         
-        // Set audio source with crossOrigin for CORS
+        // Set audio source without forcing crossOrigin so standard <audio> works on all mirrors
         if (audioRef.current) {
-          audioRef.current.crossOrigin = 'anonymous';
+          audioRef.current.removeAttribute('crossorigin');
           audioRef.current.src = response.data.recitation.audioUrl;
           audioRef.current.load();
         }

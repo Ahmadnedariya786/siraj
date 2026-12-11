@@ -201,9 +201,10 @@ export async function fetchLiveMetalRates(currencyCode?: string, forceRefresh = 
 
   // 3. Multi-source live bullion fetch
   const fetchEndpoints = async (base: string) => {
+    const signal = typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(6000) : undefined;
     const [goldRes, silverRes] = await Promise.all([
-      fetch(`${base}/xau.json`, { cache: 'no-store' }),
-      fetch(`${base}/xag.json`, { cache: 'no-store' }),
+      fetch(`${base}/xau.json`, { cache: 'no-store', signal }),
+      fetch(`${base}/xag.json`, { cache: 'no-store', signal }),
     ]);
     if (!goldRes.ok || !silverRes.ok) {
       throw new Error(`HTTP error: gold=${goldRes.status}, silver=${silverRes.status}`);
@@ -259,7 +260,7 @@ export async function fetchLiveMetalRates(currencyCode?: string, forceRefresh = 
       }
     }
   } catch (err) {
-    console.warn(`[ZakatMarketAPI] Live bullion rate fetch failed for ${code}, falling back:`, err);
+    console.info(`[handled-cors] [ZakatMarketAPI] Live bullion rate fetch fallback for ${code}:`, err);
   }
 
   // 4. Try stale cache before baseline

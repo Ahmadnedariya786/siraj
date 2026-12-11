@@ -37,11 +37,35 @@ workerScope.onmessage = async (event: MessageEvent<ParseRequest>) => {
     }
 
     let text: string;
-    if (gzipped && typeof DecompressionStream !== "undefined") {
-      const blob = await response.blob();
-      const ds = new DecompressionStream("gzip");
-      const stream = blob.stream().pipeThrough(ds);
-      text = await new Response(stream).text();
+    if (gzipped) {
+      const buffer = await response.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      const isGzipMagic = bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b;
+
+      if (!isGzipMagic) {
+        let i = 0;
+        if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+          i = 3;
+        }
+        while (
+          i < bytes.length &&
+          (bytes[i] === 0x20 || bytes[i] === 0x09 || bytes[i] === 0x0a || bytes[i] === 0x0d)
+        ) {
+          i++;
+        }
+        const firstByte = bytes[i];
+        if (firstByte === 0x7b /* { */ || firstByte === 0x5b /* [ */) {
+          text = new TextDecoder("utf-8").decode(bytes);
+        } else {
+          throw new Error("Unexpected payload format: neither gzip nor JSON");
+        }
+      } else if (typeof DecompressionStream === "function") {
+        const ds = new DecompressionStream("gzip");
+        const stream = new Blob([bytes]).stream().pipeThrough(ds);
+        text = await new Response(stream).text();
+      } else {
+        throw new Error("DECOMPRESSION_UNSUPPORTED");
+      }
     } else {
       text = await response.text();
     }

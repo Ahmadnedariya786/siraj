@@ -57,30 +57,53 @@ export interface HadithChapter {
 const PUBLIC_BASE = (import.meta.env.BASE_URL ?? "/").replace(/\/$/, "");
 const HADITH_DATA_BASE = `${PUBLIC_BASE}/data/hadith-collections`;
 
-import { loadGzippedJson, isGzipSupported } from "@/lib/gzip-loader";
+import {
+  loadGzippedJson,
+  DecompressionUnsupportedError,
+  getUnsupportedDecompressionNotice,
+} from "@/lib/gzip-loader";
+import { toast } from "@/hooks/use-toast";
 import { sanitizeHadithBookNumber, sanitizeHadithBookTitle } from "@/lib/hadith-utils";
 
+let shownUnsupportedDecompressionToast = false;
+
 /**
- * Fetch JSON with transparent gzip support.
- * In the APK the data ships as *.json.gz (see clean-dist-data.js) and is
- * decompressed at runtime; on the web the plain *.json files exist, so we
- * fall back to them automatically. Old WebViews skip gzip entirely.
+ * Fetch JSON with transparent gzip + magic-byte support.
+ * Handles both raw gzip (.jgz/.gz) and CDN-auto-decompressed JSON cleanly.
  */
 async function fetchPublicJson<T>(url: string): Promise<T | null> {
-  if (isGzipSupported()) {
-    for (const candidate of [`${url}.jgz`, `${url}.gz`]) {
-      try {
-        return await loadGzippedJson<T>(candidate);
-      } catch {
-        // Not bundled with this compressed suffix; try next candidate
+  let sawUnsupportedGzip = false;
+  for (const candidate of [`${url}.jgz`, `${url}.gz`]) {
+    try {
+      return await loadGzippedJson<T>(candidate);
+    } catch (err) {
+      if (err instanceof DecompressionUnsupportedError) {
+        sawUnsupportedGzip = true;
       }
+      // Not bundled with this compressed suffix or unsupported; try next candidate
     }
   }
   try {
     const res = await fetch(url);
-    if (!res.ok) return null;
+    if (!res.ok) {
+      if (sawUnsupportedGzip && !shownUnsupportedDecompressionToast) {
+        shownUnsupportedDecompressionToast = true;
+        toast({
+          title: getUnsupportedDecompressionNotice(),
+          variant: "destructive",
+        });
+      }
+      return null;
+    }
     return (await res.json()) as T;
   } catch (err) {
+    if (sawUnsupportedGzip && !shownUnsupportedDecompressionToast) {
+      shownUnsupportedDecompressionToast = true;
+      toast({
+        title: getUnsupportedDecompressionNotice(),
+        variant: "destructive",
+      });
+    }
     console.warn('Failed to fetch %s:', url, err);
     return null;
   }

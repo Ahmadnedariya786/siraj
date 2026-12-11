@@ -7,11 +7,30 @@
 
 import { downloadManager } from './download-manager';
 import { getReciterById } from './quran-reciters';
+import { platformCapabilities } from './platform-capabilities';
 
 export const OFFLINE_AUDIO_CACHE_NAME = 'noor-offline-quran-audio-v1';
 export const OFFLINE_AYAHS_STORAGE_KEY = 'noor_downloaded_ayahs_v1';
 export const OFFLINE_SURAHS_STORAGE_KEY = 'noor_downloaded_surahs_v1';
-export const MAX_OFFLINE_AUDIO_BYTES = 512 * 1024 * 1024; // Strict 512 MB LRU Cap
+export const MAX_OFFLINE_AUDIO_BYTES = 512 * 1024 * 1024; // Strict 512 MB Android LRU Cap
+export const WEB_OFFLINE_AUDIO_BYTES = 150 * 1024 * 1024; // Web-safe 150 MB LRU Cap
+
+export function getOfflineAudioCapBytes(isWeb: boolean = platformCapabilities.isWeb): number {
+  return isWeb ? WEB_OFFLINE_AUDIO_BYTES : MAX_OFFLINE_AUDIO_BYTES;
+}
+
+export function getOfflineAudioHeadroomBytes(capBytes: number = getOfflineAudioCapBytes()): number {
+  if (capBytes === MAX_OFFLINE_AUDIO_BYTES) {
+    return 450 * 1024 * 1024;
+  }
+  return Math.floor(capBytes * (450 / 512));
+}
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { name?: string; code?: number };
+  return e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014;
+}
 
 export interface DownloadedSurahMeta {
   surahNumber: number;
@@ -124,14 +143,36 @@ export async function cacheAyahAudio(
 
   // Clone response so we can store it in cache and calculate size
   const clone = response.clone();
-  await cache.put(targetUrl, response);
-  if (targetUrl !== primaryUrl) {
-    // Also cache under primaryUrl key for deterministic hits
-    await cache.put(primaryUrl, clone.clone());
-  }
-
   const blob = await clone.blob();
   const size = blob.size;
+
+  const putInCache = async () => {
+    await cache.put(targetUrl, response!);
+    if (targetUrl !== primaryUrl) {
+      // Also cache under primaryUrl key for deterministic hits
+      await cache.put(primaryUrl, new Response(blob.slice(0), { headers: response!.headers }));
+    }
+  };
+
+  try {
+    await putInCache();
+  } catch (err) {
+    if (isQuotaExceededError(err)) {
+      console.info('[handled-quota] [OfflineAudio] Storage quota exceeded; running LRU eviction...');
+      await enforceOfflineAudioLRU(size * 2).catch(() => {});
+      try {
+        await cache.put(primaryUrl, new Response(blob.slice(0), { headers: response.headers }));
+      } catch (retryErr) {
+        if (isQuotaExceededError(retryErr)) {
+          console.info('[handled-quota] [OfflineAudio] Browser storage quota full; skipping offline cache');
+          throw new Error('Browser storage quota full — free space or stream online');
+        }
+        throw retryErr;
+      }
+    } else {
+      throw err;
+    }
+  }
 
   // Record in localStorage
   try {
@@ -389,22 +430,28 @@ export async function deleteReciterAudio(reciterId: string): Promise<number> {
 }
 
 /**
- * Strict 512 MB LRU Eviction Cap:
- * Calculates aggregate offline audio size; if total + incomingBytes exceeds 512 MB,
- * evicts oldest cached recitations until total is within safe headroom (< 450 MB).
+ * Platform-aware LRU Eviction Cap:
+ * - Android: 512 MB cap (450 MB headroom target)
+ * - Web: 150 MB cap (~132 MB headroom target)
+ * Evicts oldest cached recitations until total is within safe headroom.
  */
-export async function enforceOfflineAudioLRU(incomingBytes = 0): Promise<number> {
+export async function enforceOfflineAudioLRU(
+  incomingBytes = 0,
+  options?: { capBytes?: number }
+): Promise<number> {
   let freedBytes = 0;
-  const targetThreshold = 450 * 1024 * 1024; // 450 MB headroom
+  const effectiveCap = options?.capBytes ?? getOfflineAudioCapBytes();
+  const targetThreshold = getOfflineAudioHeadroomBytes(effectiveCap);
   const details = await getOfflineAudioStorageDetails();
   let currentTotal = details.totalBytes + incomingBytes;
 
-  if (currentTotal <= MAX_OFFLINE_AUDIO_BYTES) {
+  if (currentTotal <= effectiveCap) {
     return 0;
   }
 
-  console.warn(
-    `[OfflineAudioLRU] Storage ${Math.round(currentTotal / 1024 / 1024)}MB exceeds 512MB cap. Evicting oldest entries...`
+  const capMb = Math.max(1, Math.round(effectiveCap / 1024 / 1024));
+  console.info(
+    `[OfflineAudioLRU] Storage ${Math.round(currentTotal / 1024 / 1024)}MB exceeds ${capMb}MB cap. Evicting oldest entries...`
   );
 
   // Evict oldest recorded surahs from metadata
@@ -430,10 +477,48 @@ export async function enforceOfflineAudioLRU(incomingBytes = 0): Promise<number>
       localStorage.setItem(OFFLINE_SURAHS_STORAGE_KEY, JSON.stringify(map));
     }
   } catch (e) {
-    console.warn('[OfflineAudioLRU] Error during LRU eviction:', e);
+    console.warn('[OfflineAudioLRU] Error during surah LRU eviction:', e);
   }
 
-  window.dispatchEvent(new CustomEvent('cache-updated'));
+  // Also evict oldest individual ayahs if still over targetThreshold
+  if (currentTotal > targetThreshold) {
+    try {
+      const rawAyahs = localStorage.getItem(OFFLINE_AYAHS_STORAGE_KEY);
+      if (rawAyahs) {
+        const map = JSON.parse(rawAyahs);
+        const entries = Object.keys(map).map((k) => ({
+          key: k,
+          ...map[k],
+        }));
+        entries.sort((a, b) => (a.cachedAt || 0) - (b.cachedAt || 0));
+
+        const cache = typeof caches !== 'undefined'
+          ? await caches.open(OFFLINE_AUDIO_CACHE_NAME).catch(() => null)
+          : null;
+
+        for (const entry of entries) {
+          if (currentTotal <= targetThreshold) break;
+          if (cache && entry.surah && entry.ayah) {
+            const info = getReciterById(entry.reciterId);
+            if (info?.everyAyahDir) {
+              await cache.delete(getAyahAudioUrl(info.everyAyahDir, entry.surah, entry.ayah)).catch(() => {});
+            }
+          }
+          delete map[entry.key];
+          const bytes = entry.size || 0;
+          freedBytes += bytes;
+          currentTotal -= bytes;
+        }
+        localStorage.setItem(OFFLINE_AYAHS_STORAGE_KEY, JSON.stringify(map));
+      }
+    } catch (e) {
+      console.warn('[OfflineAudioLRU] Error during ayah LRU eviction:', e);
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('cache-updated'));
+  }
   return freedBytes;
 }
 
@@ -445,12 +530,12 @@ export function getOfflineAudioToastText(): string {
       localStorage.getItem('i18nextLng') ||
       'en';
     if (lang.toLowerCase().startsWith('ur')) {
-      return 'آف لائن: سٹریم دستیاب نہیں - آف لائن سننے کے لیے یہ سورت ڈاؤن لوڈ کریں';
+      return 'آف لائن — آڈیو سٹریم دستیاب نہیں۔ محفوظ شدہ سورتیں سنیں یا انٹرنیٹ سے جڑیں۔';
     }
   } catch {
     // Fallback to English
   }
-  return 'Offline: stream unavailable - download this surah for offline';
+  return 'Offline — audio stream unavailable. Try cached surahs or reconnect.';
 }
 
 export function logHandledOfflineAudio(surahNumber: number | null, reciterId?: string): void {
