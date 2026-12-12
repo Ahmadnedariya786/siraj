@@ -887,7 +887,7 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
       }}
     >
       <div
-        className="w-full max-w-lg mx-auto rounded-t-[32px] flex flex-col max-h-[92vh] overflow-hidden sheet-scroll-contain"
+        className="w-full max-w-[480px] mx-auto rounded-t-[32px] flex flex-col max-h-[92vh] overflow-hidden sheet-scroll-contain"
         style={{
           backgroundColor: 'var(--bg-elev)',
           borderTop: '1px solid var(--border)',

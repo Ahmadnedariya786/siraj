@@ -1063,7 +1063,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              <div className="grid grid-cols-1 gap-2.5 pt-1">
                 <div>
                   <label className="text-[10.5px] font-bold text-[var(--text-secondary)] uppercase block mb-1 truncate">
                     {ui.cashHome}
@@ -1585,7 +1585,7 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
                     <label className="text-[10.5px] font-bold uppercase text-[var(--text-secondary)] block">
                       {ui.ushrTitle}:
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 gap-2">
                       {[
                         { id: 'rain', label: ui.rainIrrigation },
                         { id: 'artificial', label: ui.paidIrrigation },

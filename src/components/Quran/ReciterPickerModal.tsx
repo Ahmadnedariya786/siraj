@@ -66,7 +66,7 @@ export const ReciterPickerModal: React.FC<ReciterPickerModalProps> = ({
       }}
     >
       <div
-        className="w-full max-w-lg max-h-[88vh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-[var(--border)] overflow-hidden shadow-2xl transition-all"
+        className="w-full max-w-[480px] max-h-[88vh] flex flex-col rounded-t-[28px] sm:rounded-[28px] border border-[var(--border)] overflow-hidden shadow-2xl transition-all"
         style={{
           backgroundColor: 'var(--surface)',
           color: 'var(--text-primary)',

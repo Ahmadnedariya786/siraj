@@ -291,7 +291,7 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
         {/* Collection Info */}
         <Card className="border-border/50">
           <CardContent className="p-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 gap-4">
               <div>
                 <h3 className="font-semibold text-[var(--text-primary)] mb-2">
                   {contentLang === 'ur' ? 'مؤلف' : 'Compiler'}
@@ -349,7 +349,7 @@ const BookCard = memo(function BookCard({ book, bookIndex, collection, navigate 
         </div>
 
         {/* Chapters/Sections Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-3">
           {filteredBooks.map((book, idx) => (
             <BookCard
               key={`${book.number}-${idx}`}

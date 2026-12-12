@@ -1855,7 +1855,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                     </Button>
                   </div>
 
-                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 w-full min-w-0">
+                  <div className="grid grid-cols-3 gap-2 w-full min-w-0">
                     {/* 1. Launcher 48dp */}
                     <div className="flex flex-col items-center gap-1 p-1.5 rounded-xl bg-[var(--surface-2)]/60 border border-[var(--border)]/50 min-w-0">
                       <div className="w-12 h-12 flex items-center justify-center">

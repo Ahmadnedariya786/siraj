@@ -156,7 +156,7 @@ export default function SeerahHome() {
             <div className="h-8 w-32 bg-muted rounded-lg animate-pulse mb-8" />
             <div className="h-48 bg-muted/50 rounded-[28px] animate-pulse mb-6" />
             <div className="h-10 bg-muted/50 rounded-xl animate-pulse mb-6 max-w-md mx-auto" />
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4">
               {[1,2,3,4,5,6].map(i => (
                 <div key={i} className="h-36 bg-muted/50 rounded-[20px] animate-pulse" />
               ))}
@@ -312,7 +312,7 @@ export default function SeerahHome() {
             ))}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+          <div className="grid grid-cols-1 gap-4 mb-8">
             {filteredChapters.map((chapter, index) => (
               <SeerahChapterCard
                 key={chapter.id}
@@ -332,7 +332,7 @@ export default function SeerahHome() {
             <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-4">
               {contentLang === 'ur' ? 'خلاصہ و ابواب' : t("overview")}
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <div className="text-center">
                 <div className="text-2xl font-bold text-[var(--accent-text)]">
                   {metadata?.totalChapters || chapters.length || 17}

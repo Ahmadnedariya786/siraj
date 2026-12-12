@@ -164,7 +164,7 @@ export const TilawahPlayerModal: React.FC<TilawahPlayerModalProps> = ({
       }}
     >
       <div
-        className="w-full max-w-lg mx-auto rounded-t-[32px] flex flex-col overflow-hidden"
+        className="w-full max-w-[480px] mx-auto rounded-t-[32px] flex flex-col overflow-hidden"
         style={{
           maxHeight: visualViewportH
             ? `${Math.max(260, visualViewportH - 16)}px`

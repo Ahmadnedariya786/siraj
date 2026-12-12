@@ -410,7 +410,7 @@ export const AnwarUlBayanSection: React.FC<AnwarUlBayanSectionProps> = ({ onOpen
       </div>
 
       {/* 5 Volumes Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 gap-3">
         {ANWAR_UL_BAYAN_VOLUMES.map((vol) => {
           const isLinked = !!linkedStatus[vol.id];
           const meta = metadataMap[vol.id];
@@ -730,13 +730,7 @@ export const AnwarUlBayanSection: React.FC<AnwarUlBayanSectionProps> = ({ onOpen
       {/* In-App Volume Cloud Delivery & Setup Sheet */}
       <Dialog open={!!overviewVolume} onOpenChange={(open) => !open && setOverviewVolume(null)}>
         <DialogContent
-          className="w-[94vw] rounded-2xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] shadow-2xl max-h-[88vh] overflow-y-auto"
-          style={{
-            maxWidth: 'calc(100vw - 32px)',
-            overflowX: 'hidden',
-            padding: '16px',
-            boxSizing: 'border-box',
-          }}
+          className="w-[calc(100%-2rem)] max-w-[480px] mx-auto rounded-2xl bg-[var(--surface)] border border-[var(--border)] text-[var(--text-primary)] shadow-2xl max-h-[88vh] overflow-y-auto overflow-x-hidden p-4 box-border"
         >
           {overviewVolume && (
             <div className="space-y-3.5">

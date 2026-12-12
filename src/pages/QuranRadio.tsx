@@ -691,7 +691,7 @@ const QuranRadio = () => {
             {visiblePinnedStations.length > 0 && (
               <>
                 <SectionHeader icon={Pin} title={strings.pinned} count={visiblePinnedStations.length} />
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 mb-6">
+                <div className="grid grid-cols-1 gap-2 mb-6">
                   {visiblePinnedStations.map((station) => (
                     <PinnedRow
                       key={station.url}
@@ -718,7 +718,7 @@ const QuranRadio = () => {
                 clear={strings.clearFilters}
               />
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" role="list" aria-label="All stations">
+              <div className="grid grid-cols-2 gap-3" role="list" aria-label="All stations">
                 {filtered.map((station) => (
                   <StationTile
                     key={station.url}
@@ -1245,7 +1245,7 @@ const PageSkeleton = () => (
       ))}
     </div>
     <div className="h-8 w-32 bg-muted rounded-lg mb-3" />
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div className="grid grid-cols-2 gap-3">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="aspect-square rounded-3xl bg-muted" />
       ))}

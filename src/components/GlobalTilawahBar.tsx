@@ -187,7 +187,7 @@ export const GlobalTilawahBar: React.FC = () => {
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className="fixed z-[60] left-3 right-3 max-w-lg mx-auto print:hidden select-none animate-in fade-in slide-in-from-bottom-3 duration-200 overflow-hidden"
+      className="fixed z-[60] left-3 right-3 max-w-[464px] mx-auto print:hidden select-none animate-in fade-in slide-in-from-bottom-3 duration-200 overflow-hidden"
       style={{
         bottom: bottomOffset,
         minHeight: '58px',

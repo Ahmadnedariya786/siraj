@@ -91,7 +91,7 @@ export default function QuranProgress() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6 px-5 pb-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 gap-6">
                 {/* Surahs Progress */}
                 <div className="text-center flex flex-col items-center">
                   <div className="relative inline-flex items-center justify-center w-32 h-32 mb-2">
@@ -250,7 +250,7 @@ export default function QuranProgress() {
               </CardTitle>
             </CardHeader>
             <CardContent className="px-5 pb-5">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <div className="text-center p-4 bg-[var(--surface-2)] border border-[var(--border)] rounded-[16px]">
                   <p className="text-2xl font-black text-[var(--accent-text)]">{streak?.totalDaysRead || 0}</p>
                   <p className="text-xs font-semibold text-[var(--text-secondary)] mt-1">Total Days Read</p>
@@ -288,7 +288,7 @@ export default function QuranProgress() {
             </CardHeader>
             <CardContent className="px-5 pb-5">
               {achievements.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 gap-3">
                   {achievements.map((achievement) => (
                     <div
                       key={achievement.id}
