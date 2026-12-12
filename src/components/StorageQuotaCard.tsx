@@ -7,6 +7,7 @@ import {
   getWebFallbackCopy,
   resolveWebFallbackLocale,
 } from '@/lib/web-fallback-strings';
+import { isProtectedAppShellCache } from '@/lib/cache-manager';
 
 interface StorageQuotaCardProps {
   language?: string | null;
@@ -52,8 +53,10 @@ function categorizeCacheName(name: string): keyof CacheBreakdown {
 export async function clearBrowserCachesOnly(): Promise<number> {
   if (typeof caches === 'undefined') return 0;
   const keys = await caches.keys();
-  await Promise.all(keys.map((key) => caches.delete(key)));
-  return keys.length;
+  // Inspect every cache bucket name: preserve Workbox precache & app-shell caches so offline reloads never break.
+  const purgeableKeys = keys.filter((key) => !isProtectedAppShellCache(key));
+  await Promise.all(purgeableKeys.map((key) => caches.delete(key)));
+  return purgeableKeys.length;
 }
 
 export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) => {
@@ -93,6 +96,12 @@ export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) 
       // Ignore Cache API enumeration failure
     }
 
+    // Flush cache bucket counts immediately so Storage breakdown & clear button don't stall on storage.estimate()
+    setSnapshot((prev) => ({
+      ...prev,
+      breakdown,
+    }));
+
     if (typeof navigator === 'undefined' || !navigator.storage?.estimate) {
       setSnapshot((prev) => ({
         ...prev,
@@ -103,10 +112,16 @@ export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) 
     }
 
     try {
+      const withTimeout = <T,>(promise: Promise<T>, fallback: T, ms = 1500): Promise<T> =>
+        Promise.race([
+          promise.catch(() => fallback),
+          new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+        ]);
+
       const [estimate, persisted] = await Promise.all([
-        navigator.storage.estimate(),
+        withTimeout(navigator.storage.estimate(), { usage: 0, quota: 0 }),
         typeof navigator.storage.persisted === 'function'
-          ? navigator.storage.persisted().catch(() => false)
+          ? withTimeout(navigator.storage.persisted(), false)
           : Promise.resolve(false),
       ]);
 
@@ -134,13 +149,22 @@ export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) 
 
   useEffect(() => {
     void refreshEstimate();
+    const onCacheChange = () => {
+      void refreshEstimate();
+    };
+    window.addEventListener('cache-updated', onCacheChange);
+    window.addEventListener('noor-cache-updated', onCacheChange);
+    return () => {
+      window.removeEventListener('cache-updated', onCacheChange);
+      window.removeEventListener('noor-cache-updated', onCacheChange);
+    };
   }, [refreshEstimate]);
 
   const handleClearCache = async () => {
     if (clearing) return;
     setClearing(true);
     try {
-      // Strictly clears Cache API caches ONLY; localStorage & IndexedDB user data remain untouched.
+      // Purges runtime/media/API caches ONLY; Workbox precache, localStorage & IndexedDB user data stay intact.
       await clearBrowserCachesOnly();
       toast.success(copy.storageClearedToast);
       await refreshEstimate();
@@ -149,8 +173,7 @@ export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) 
     }
   };
 
-  const totalCachedItems =
-    snapshot.breakdown.shell +
+  const clearableCachedItems =
     snapshot.breakdown.mushaf +
     snapshot.breakdown.media +
     snapshot.breakdown.other;
@@ -268,7 +291,7 @@ export const StorageQuotaCard: React.FC<StorageQuotaCardProps> = ({ language }) 
         <button
           type="button"
           onClick={handleClearCache}
-          disabled={clearing || totalCachedItems === 0}
+          disabled={clearing || clearableCachedItems === 0}
           className="w-full h-10 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 border transition-all active:scale-[0.98] disabled:opacity-50"
           style={{
             background: 'var(--surface-2)',

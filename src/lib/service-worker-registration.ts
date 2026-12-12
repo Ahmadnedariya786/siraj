@@ -195,7 +195,7 @@ class ServiceWorkerManager {
 
   // Setup message listener for Service Worker communication
   private setupMessageListener(): void {
-    if (!('serviceWorker' in navigator)) return;
+    if (platformCapabilities.isNativeAndroid || !('serviceWorker' in navigator)) return;
 
     navigator.serviceWorker.addEventListener('message', (event) => {
       const data = event.data;

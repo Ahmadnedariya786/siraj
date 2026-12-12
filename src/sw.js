@@ -36,11 +36,33 @@ const OFFLINE_FALLBACK_HTML = `<!doctype html>
 </body>
 </html>`;
 
+let spaHandler = null;
 try {
-  const spaHandler = createHandlerBoundToURL('/index.html');
+  spaHandler = createHandlerBoundToURL('/index.html');
+} catch {
+  try {
+    spaHandler = createHandlerBoundToURL('index.html');
+  } catch {
+    spaHandler = null;
+  }
+}
+
+try {
   const navigationHandler = async (options) => {
+    if (spaHandler) {
+      try {
+        const res = await spaHandler(options);
+        if (res) return res;
+      } catch {
+        // Fall through to cache lookup / network
+      }
+    }
+    const cachedIndex =
+      (await caches.match('/index.html', { ignoreSearch: true })) ||
+      (await caches.match('index.html', { ignoreSearch: true }));
+    if (cachedIndex) return cachedIndex;
     try {
-      return await spaHandler(options);
+      return await fetch(options.request);
     } catch {
       return new Response(OFFLINE_FALLBACK_HTML, {
         headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -107,7 +129,8 @@ registerRoute(
     if (shouldBypassServiceWorker(request, url)) return false;
     if (url.origin !== self.location.origin) return false;
     if (url.pathname.startsWith('/mushaf/') || url.pathname.startsWith('/data/hadith-collections/')) return false;
-    return ['script', 'style', 'worker', 'image', 'font'].includes(request.destination);
+    if (['script', 'style', 'worker', 'image', 'font'].includes(request.destination)) return true;
+    return url.pathname.startsWith('/assets/') && !url.pathname.includes('pdf.worker');
   },
   new StaleWhileRevalidate({
     cacheName: ASSET_CACHE_NAME,

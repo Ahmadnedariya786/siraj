@@ -170,6 +170,13 @@ export default defineConfig(({ mode }) => ({
           'assets/react-query-*.js',
           'assets/radix-ui-*.js',
           'assets/animations-*.js',
+          'assets/SurahList-*.js',
+          'assets/QuranReader-*.js',
+          'assets/Qibla-*.js',
+          'assets/Services-*.js',
+          'assets/Profile-*.js',
+          'assets/SettingsSubPage-*.js',
+          'assets/quran-guide-i18n-*.js',
           'assets/*.css',
         ],
         globIgnores: [

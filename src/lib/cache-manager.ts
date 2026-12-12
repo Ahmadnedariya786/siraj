@@ -5,6 +5,18 @@
 import { getStorageStats, formatFileSize } from './ebooks-storage';
 
 /**
+ * Workbox precache and app-shell asset caches required for offline SPA reloads.
+ * These buckets are NEVER deleted when clearing runtime/offline caches.
+ */
+export function isProtectedAppShellCache(cacheName: string): boolean {
+  const lower = String(cacheName || '').toLowerCase();
+  return (
+    lower.startsWith('workbox-precache') ||
+    lower.startsWith('siraj-shell-assets')
+  );
+}
+
+/**
  * Whitelist patterns for protected personal user data.
  * These keys are NEVER purged by Clear Temporary Cache.
  */
@@ -279,6 +291,7 @@ export async function getStorageBreakdown(): Promise<StorageBreakdown> {
         }
         if (cacheStorageBytes === 0) {
           for (const cacheName of cacheNames) {
+            if (isProtectedAppShellCache(cacheName)) continue;
             try {
               const cache = await caches.open(cacheName);
               const reqs = await cache.keys();
@@ -355,18 +368,20 @@ export async function clearTemporaryCache(): Promise<{
     // SessionStorage clear fallback
   }
 
-  // 3. Clear CacheStorage (window.caches)
+  // 3. Clear runtime CacheStorage buckets while strictly preserving Workbox precache & app-shell caches
   if (typeof window !== 'undefined' && 'caches' in window) {
     try {
       const cacheNames = await caches.keys();
       await Promise.all(
-        cacheNames.map(async (name) => {
-          try {
-            await caches.delete(name);
-          } catch {
-            // Safe single cache delete catch
-          }
-        })
+        cacheNames
+          .filter((name) => !isProtectedAppShellCache(name))
+          .map(async (name) => {
+            try {
+              await caches.delete(name);
+            } catch {
+              // Safe single cache delete catch
+            }
+          })
       );
     } catch {
       // Caches keys read fallback
