@@ -1382,6 +1382,14 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
           marginTop: '10px',
         }}
       >
+        {displayedPrayers.length === 0 &&
+          Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={`prayer-skel-${idx}`}
+              aria-hidden="true"
+              className="w-full h-[58px] rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/70 animate-pulse"
+            />
+          ))}
         {displayedPrayers.map((prayer) => {
           const rawName = prayer.originalName || prayer.name;
           const canonicalName = getPrayerDisplayName(prayer.name, prayer.date);
@@ -1603,6 +1611,12 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
         {/* ═════════════════════════════════════════════════════════════ */}
         {/* NAFL & MUSTAHABB PRAYERS SLEEK AUTO-COLLAPSIBLE SECTION       */}
         {/* ═════════════════════════════════════════════════════════════ */}
+        {naflState.prayers.length === 0 && (
+          <div
+            aria-hidden="true"
+            className="w-full mt-3 h-[42px] rounded-2xl border border-[var(--border)] bg-[var(--surface)]/70 animate-pulse"
+          />
+        )}
         {naflState.prayers.length > 0 && (() => {
           const hasActive = Boolean(selectedDateOffset === 0 && naflState.hasActiveNafl && naflState.activeNafl);
           const activeItem = naflState.prayers.find((n) => selectedDateOffset === 0 && n.isActiveNow);

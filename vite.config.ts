@@ -62,50 +62,66 @@ export default defineConfig(({ mode }) => ({
     },
     rollupOptions: {
       output: {
-        manualChunks: {
-          // PDF vendor chunk
-          'pdf-vendor': ['pdfjs-dist', 'jspdf'],
-          // Charts vendor chunk
-          'charts': ['recharts'],
-          // Animation vendor chunk
-          'animations': ['framer-motion'],
-          // Radix UI components
-          'radix-ui': [
-            '@radix-ui/react-dialog',
-            '@radix-ui/react-dropdown-menu',
-            '@radix-ui/react-alert-dialog',
-            '@radix-ui/react-avatar',
-            '@radix-ui/react-checkbox',
-            '@radix-ui/react-collapsible',
-            '@radix-ui/react-context-menu',
-            '@radix-ui/react-hover-card',
-            '@radix-ui/react-label',
-            '@radix-ui/react-popover',
-            '@radix-ui/react-progress',
-            '@radix-ui/react-radio-group',
-            '@radix-ui/react-scroll-area',
-            '@radix-ui/react-select',
-            '@radix-ui/react-separator',
-            '@radix-ui/react-slider',
-            '@radix-ui/react-slot',
-            '@radix-ui/react-switch',
-            '@radix-ui/react-tabs',
-            '@radix-ui/react-toast',
-            '@radix-ui/react-toggle',
-            '@radix-ui/react-tooltip',
-          ],
-          // React + i18n stay in the main chunk — manual chunks can't extract
-          // React when @vitejs/plugin-react-swc handles resolution, and separating
-          // react-i18next from React causes createContext timing issues.
-          // React Query
-          'react-query': ['@tanstack/react-query'],
-          // Media & export vendors isolated from cold-boot entry
-          'hls': ['hls.js'],
-          'html2canvas': ['html2canvas'],
-          // Router vendor chunk
-          'vendor-router': ['react-router-dom'],
-          // Carousel vendor chunk
-          'carousel': ['embla-carousel-react'],
+        manualChunks(id) {
+          const normalizedId = id.replace(/\\/g, '/');
+          // Keep shared micro-runtime utilities & Vite preload helper in vendor-core
+          // so Rollup never co-locates them inside lazy pdf-vendor or charts chunks.
+          if (
+            normalizedId.includes('preload-helper') ||
+            normalizedId.includes('commonjsHelpers') ||
+            normalizedId.includes('/node_modules/clsx/') ||
+            normalizedId.includes('/node_modules/tailwind-merge/')
+          ) {
+            return 'vendor-core';
+          }
+          // Keep remaining virtual modules and app source in entry/route chunks
+          // so heavy lazy libraries never get pulled onto Home.
+          if (normalizedId.startsWith('\0') || !normalizedId.includes('/node_modules/')) {
+            return undefined;
+          }
+          if (
+            normalizedId.includes('/node_modules/pdfjs-dist/') ||
+            normalizedId.includes('/node_modules/jspdf/')
+          ) {
+            return 'pdf-vendor';
+          }
+          if (
+            normalizedId.includes('/node_modules/recharts/') ||
+            normalizedId.includes('/node_modules/recharts-scale/') ||
+            normalizedId.includes('/node_modules/victory-vendor/') ||
+            normalizedId.includes('/node_modules/d3-')
+          ) {
+            return 'charts';
+          }
+          if (normalizedId.includes('/node_modules/hls.js/')) {
+            return 'hls';
+          }
+          if (normalizedId.includes('/node_modules/html2canvas/')) {
+            return 'html2canvas';
+          }
+          if (
+            normalizedId.includes('/node_modules/framer-motion/') ||
+            normalizedId.includes('/node_modules/motion-dom/') ||
+            normalizedId.includes('/node_modules/motion-utils/')
+          ) {
+            return 'animations';
+          }
+          if (normalizedId.includes('/node_modules/@radix-ui/')) {
+            return 'radix-ui';
+          }
+          if (normalizedId.includes('/node_modules/@tanstack/react-query/')) {
+            return 'react-query';
+          }
+          if (
+            normalizedId.includes('/node_modules/react-router') ||
+            normalizedId.includes('/node_modules/@remix-run/router/')
+          ) {
+            return 'vendor-router';
+          }
+          if (normalizedId.includes('/node_modules/embla-carousel')) {
+            return 'carousel';
+          }
+          return undefined;
         },
       },
     },
@@ -166,6 +182,7 @@ export default defineConfig(({ mode }) => ({
           'icons/icon-maskable-192.png',
           'icons/apple-touch-icon.png',
           'assets/index-*.js',
+          'assets/vendor-core-*.js',
           'assets/vendor-router-*.js',
           'assets/react-query-*.js',
           'assets/radix-ui-*.js',

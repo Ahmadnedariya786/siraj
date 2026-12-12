@@ -50,12 +50,12 @@ import {
   getNotificationSmallIconName,
   getPdfBrandVectorMeta,
   getQsTileIconName,
+  getSavedPdfPrintMode,
   getShortcutIconName,
   getWidgetWordmarkSealSpec,
 } from '@/lib/logo-spec';
 import { ALIAS_MAP, getNativeIconPropagationStatus } from '@/lib/launcher-icon';
 import { getClipStudioSealState } from '@/lib/quran-clip-renderer';
-import { getSavedPdfPrintMode } from '@/lib/zakat-pdf-generator';
 
 export type DiagnosticCategory =
   | 'REACT_CRASH'

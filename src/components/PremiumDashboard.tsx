@@ -47,7 +47,9 @@ const DhikrReminder = lazy(() => import("@/components/DhikrReminder"));
 const QuranRadio = lazy(() => import("@/components/QuranRadio").then(m => ({ default: m.QuranRadio })));
 const MoodSelector = lazy(() => import("@/components/MoodSelector").then(m => ({ default: m.MoodSelector })));
 
-const WidgetFallback = () => <div className="h-40 w-full rounded-2xl bg-card/40 animate-pulse border border-border/40" />;
+const WidgetFallback = ({ tall = false }: { tall?: boolean }) => (
+  <div className={`${tall ? 'h-[190px]' : 'h-40'} w-full rounded-2xl bg-card/40 animate-pulse border border-border/40`} />
+);
 
 
 interface PrayerTime {
@@ -865,12 +867,12 @@ function PremiumDashboardInner({
           </div>
         </div>
 
-        {/* Non-displacing P1 slow-sync status chip below Top Bar (never squeezes city pill) */}
+        {/* Zero-CLS overlay P1 slow-sync status chip anchored below Top Bar */}
         {slowSyncing && (
-          <div className="flex justify-end -mt-1">
+          <div className="!mt-0 relative h-0 overflow-visible flex justify-end pointer-events-none z-20">
             <span
               data-testid="syncing-alarms-chip"
-              className="inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap shrink-0"
+              className="absolute right-0 -top-2 inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold whitespace-nowrap shrink-0 shadow-sm"
               style={{
                 background: 'var(--surface-2)',
                 borderColor: 'var(--border)',
@@ -1004,7 +1006,7 @@ function PremiumDashboardInner({
                         transition: { duration: 0.2, ease: 'easeOut' }
                       })}
                     >
-                      <Suspense fallback={<WidgetFallback />}><EnhancedDailyAyah /></Suspense>
+                      <Suspense fallback={<WidgetFallback tall />}><EnhancedDailyAyah /></Suspense>
                     </m.div>
                   );
 
@@ -1018,7 +1020,7 @@ function PremiumDashboardInner({
                         transition: { duration: 0.2, ease: 'easeOut' }
                       })}
                     >
-                      <Suspense fallback={<WidgetFallback />}><EnhancedDailyHadith /></Suspense>
+                      <Suspense fallback={<WidgetFallback tall />}><EnhancedDailyHadith /></Suspense>
                     </m.div>
                   );
 

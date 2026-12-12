@@ -695,3 +695,28 @@ export function getPdfBrandVectorMeta(edition: number, printMode: PdfPrintMode =
   };
 }
 
+export const PDF_PRINT_MODE_KEY = 'siraj_pdf_print_mode';
+
+export function getSavedPdfPrintMode(): PdfPrintMode {
+  if (typeof window === 'undefined') return 'color';
+  try {
+    const saved = localStorage.getItem(PDF_PRINT_MODE_KEY);
+    if (saved === 'grayscale' || saved === 'color') return saved;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(monochrome)').matches) {
+      return 'grayscale';
+    }
+  } catch {
+    // non-fatal
+  }
+  return 'color';
+}
+
+export function setSavedPdfPrintMode(mode: PdfPrintMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(PDF_PRINT_MODE_KEY, mode);
+  } catch {
+    // non-fatal
+  }
+}
+

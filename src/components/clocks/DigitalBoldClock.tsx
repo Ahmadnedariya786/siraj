@@ -180,7 +180,7 @@ export const DigitalBoldClock: React.FC<ClockProps> = memo(({
         >
           {/* Full Hijri Date with Decorative Diamond Stars */}
           <div
-            className="flex items-center justify-center gap-1.5 font-semibold text-center select-none"
+            className="flex items-center justify-center gap-1.5 font-semibold text-center select-none min-h-[20px]"
             style={{
               fontSize: isStaticPreview ? '0.68rem' : '0.80rem',
               fontWeight: 600,
@@ -228,8 +228,8 @@ export const DigitalBoldClock: React.FC<ClockProps> = memo(({
             externalNow={now}
           />
 
-          {/* Sleek Subtle Progress Bar */}
-          {!isStaticPreview && prayerProgress > 0 && (
+          {/* Sleek Subtle Progress Bar (always reserve 4px slot on Home to avoid async height jump) */}
+          {!isStaticPreview && (
             <div
               className="w-28 sm:w-36 h-1 rounded-full overflow-hidden bg-[var(--surface-2)] mt-0.5"
               style={{ border: '1px solid rgba(212, 175, 55, 0.15)' }}
@@ -237,7 +237,7 @@ export const DigitalBoldClock: React.FC<ClockProps> = memo(({
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
-                  width: `${Math.round(prayerProgress * 100)}%`,
+                  width: `${prayerProgress > 0 ? Math.round(prayerProgress * 100) : 0}%`,
                   background: 'linear-gradient(90deg, var(--accent), var(--accent-2))',
                 }}
               />

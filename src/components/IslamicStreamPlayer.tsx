@@ -6,7 +6,7 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import Hls from 'hls.js';
+import type HlsType from 'hls.js';
 import { platformCapabilities } from '@/lib/platform-capabilities';
 import {
   Maximize,
@@ -80,7 +80,7 @@ export default function IslamicStreamPlayer() {
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
+  const hlsRef = useRef<HlsType | null>(null);
   const controlsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const retryCountRef = useRef<Record<StreamLocation, number>>({ makkah: 0, madinah: 0 });
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -234,7 +234,7 @@ export default function IslamicStreamPlayer() {
   }, []);
 
   /* ─── Init HLS ─── */
-  const initHLS = useCallback((url: string, tab: StreamLocation) => {
+  const initHLS = useCallback(async (url: string, tab: StreamLocation) => {
     const video = videoRef.current;
     if (!video) return;
 
@@ -244,6 +244,7 @@ export default function IslamicStreamPlayer() {
       [tab]: { ...prev[tab], isLoading: true, error: null, isPlaying: false, isBuffering: false },
     }));
 
+    const { default: Hls } = await import('hls.js');
     if (Hls.isSupported()) {
       const hls = new Hls({
         enableWorker: !lowEnd,

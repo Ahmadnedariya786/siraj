@@ -263,7 +263,7 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
 
   return (
     <div
-      className="w-full flex flex-col justify-center items-center relative overflow-hidden theme-hero-card"
+      className="w-full min-h-[252px] flex flex-col justify-center items-center relative overflow-hidden theme-hero-card"
       style={{
         borderRadius: 'var(--sig-radius, 26px)',
         border: 'var(--sig-border, 1px solid var(--border))',
@@ -298,11 +298,11 @@ export const ClockHero: React.FC<ClockHeroProps> = memo(({
           previousPrayer={normalizedPrev}
         />
 
-        {/* Hijri Urdu Script Line + Visible Basis Suffix Chip */}
+        {/* Hijri Urdu Script Line + Visible Basis Suffix Chip (reserved height prevents font-swap CLS) */}
         {unifiedHijri && (
           <div
             data-testid="home-hijri-urdu-basis-row"
-            className="flex items-center justify-center gap-2 px-3 pb-2.5 pt-0.5 flex-wrap max-w-full"
+            className="flex items-center justify-center gap-2 px-3 pb-2.5 pt-0.5 flex-wrap max-w-full min-h-[38px]"
           >
             <span
               dir="rtl"

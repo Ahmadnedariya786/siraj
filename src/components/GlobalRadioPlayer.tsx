@@ -12,7 +12,7 @@ import { useContentLanguage } from "@/lib/content-translator";
 import { recordListeningTime } from "@/lib/radio-stats";
 import { usePlayerInsetRef } from "@/lib/player-inset";
 import { platformCapabilities } from "@/lib/platform-capabilities";
-import Hls from 'hls.js';
+import type HlsType from 'hls.js';
 
 // Helper to format seconds to MM:SS or HH:MM:SS
 const formatDuration = (totalSeconds: number): string => {
@@ -63,7 +63,7 @@ const ElapsedTimer = memo(function ElapsedTimer({ isPlaying, sessionStartTime, a
 export function GlobalRadioPlayer() {
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
-  const hlsRef = useRef<Hls | null>(null);
+  const hlsRef = useRef<HlsType | null>(null);
   const globalRadio = useGlobalRadio();
   const { contentLang } = useContentLanguage();
   const { isPlaying: isNasheedPlaying, pause: pauseNasheed } = useGlobalNasheed();
@@ -456,7 +456,12 @@ export function GlobalRadioPlayer() {
           const supportsNativeHls = audio.canPlayType('application/vnd.apple.mpegurl') ||
             audio.canPlayType('application/x-mpegURL');
 
-          if (isM3U8 && !supportsNativeHls && Hls.isSupported()) {
+          if (isM3U8 && !supportsNativeHls) {
+            const { default: Hls } = await import('hls.js');
+            if (!Hls.isSupported()) {
+              audio.src = secureUrl;
+              return;
+            }
             const hls = new Hls();
             hlsRef.current = hls;
             hls.loadSource(secureUrl);
