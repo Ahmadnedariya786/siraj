@@ -64,7 +64,15 @@ function shouldBypassServiceWorker(request, url) {
   if (request.method !== 'GET') return true;
   if (request.headers.has('range')) return true;
   if (request.destination === 'audio' || request.destination === 'video') return true;
-  if (url.pathname.endsWith('.apk') || url.pathname.endsWith('.pdf')) return true;
+  if (/\.(mp3|m4a|aac|ogg|wav|flac|opus|m3u8|ts|mp4|apk|pdf)(\?|$)/i.test(url.pathname)) return true;
+  if (url.origin !== self.location.origin && (
+    url.hostname === 'everyayah.com' || url.hostname.endsWith('.everyayah.com') ||
+    url.hostname.endsWith('.islamic.network') ||
+    url.hostname.endsWith('.qurancdn.com') ||
+    url.hostname.endsWith('.quranicaudio.com') ||
+    url.hostname.endsWith('.mp3quran.net') ||
+    url.hostname.endsWith('.radiojar.com')
+  )) return true;
   if (url.hostname === 'github.com' || url.hostname.endsWith('.github.com') || url.hostname.endsWith('.githubusercontent.com')) return true;
   return false;
 }

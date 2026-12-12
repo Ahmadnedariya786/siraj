@@ -389,11 +389,13 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       const nextUrl = getPrimaryAyahAudioUrl(reciterId, nextSurah, nextAyah);
       try {
+        if (platformCapabilities.isNativeAndroid) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (!preloadAudioRef.current) {
           preloadAudioRef.current = new Audio();
           preloadAudioRef.current.dataset.managedAudio = 'true';
         }
+        preloadAudioRef.current.removeAttribute('crossorigin');
         preloadAudioRef.current.src = nextUrl;
         preloadAudioRef.current.preload = 'auto';
       } catch {
@@ -406,7 +408,8 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   // Setup / Initialize Persistent HTMLAudioElement
   useEffect(() => {
     const audio = new Audio();
-    audio.preload = 'auto';
+    audio.preload = platformCapabilities.isNativeAndroid ? 'metadata' : 'auto';
+    audio.removeAttribute('crossorigin');
     audio.dataset.managedAudio = 'true';
     audioRef.current = audio;
 
@@ -575,9 +578,13 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
 
       const currentReqId = ++activeRequestIdRef.current;
-      // Immediately stop and clear any prior audio load so a slow old load can never start over new selection
+      // Pause prior audio cleanly before switching; avoid synchronous load()/src clear race on Android WebView
       isManagedLoadActiveRef.current = true;
-      resetAudioElement(audio);
+      try {
+        if (!audio.paused) audio.pause();
+      } catch {
+        // Safe pause fallback
+      }
 
       setAudioError(null);
       setLoadingElapsedSec(0);
@@ -593,7 +600,10 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
       let resolvedUrl = primaryUrl;
       try {
-        resolvedUrl = await resolveAudioPlaybackUrl(primaryUrl);
+        resolvedUrl = await Promise.race<string>([
+          resolveAudioPlaybackUrl(primaryUrl),
+          new Promise<string>((resolve) => setTimeout(() => resolve(primaryUrl), 1500)),
+        ]);
       } catch {
         resolvedUrl = primaryUrl;
       }

@@ -116,31 +116,34 @@ try {
   console.warn("isLowEndDevice failed:", e);
 }
 
-// Dev-only stale Vite PWA SW cleanup (native SW cleanup runs in P1 at t + 350ms)
-if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+// Stale Vite PWA SW cleanup in Dev AND Native Capacitor Android APK (never intercept Android WebView streams)
+if ((import.meta.env.DEV || platformCapabilities.isNativeAndroid) && 'serviceWorker' in navigator) {
+  const isNative = platformCapabilities.isNativeAndroid;
   (async () => {
     try {
       const registrations = await navigator.serviceWorker.getRegistrations();
-      if (registrations.length === 0) return;
-
-      await Promise.all(registrations.map((r) => r.unregister()));
-
-      // Remove any PWA caches that can interfere with Vite dev (stale chunks/assets).
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map((k) => caches.delete(k)));
+      if (registrations.length > 0) {
+        await Promise.all(registrations.map((r) => r.unregister()));
       }
 
-      // A controlling SW continues until reload; reload once to fully detach.
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        // On Native APK preserve offline user downloads (`noor-offline-*`); purge only SW/shell runtime caches
+        const toDelete = isNative
+          ? keys.filter((k) => k.startsWith('workbox-') || k.startsWith('siraj-'))
+          : keys;
+        await Promise.all(toDelete.map((k) => caches.delete(k)));
+      }
+
       if (navigator.serviceWorker.controller) {
-        const reloadKey = "dev-sw-detach-reload";
+        const reloadKey = isNative ? "native-sw-detach-reload" : "dev-sw-detach-reload";
         if (!sessionStorage.getItem(reloadKey)) {
           sessionStorage.setItem(reloadKey, "1");
           window.location.reload();
         }
       }
     } catch (err) {
-      console.warn("Failed to unregister Service Worker in development mode:", err);
+      console.warn("Failed to unregister Service Worker:", err);
     }
   })();
 }

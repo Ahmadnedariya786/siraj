@@ -172,5 +172,9 @@ export function getTilawahMirrorUrls(reciterId: string, surah: number, ayah: num
     urls.push(`https://cdn.islamic.network/quran/audio/128/${reciter.id}/${globalAyah}.mp3`);
   }
 
+  if (reciter.id === 'ar.alafasy') {
+    urls.push(`https://audio.qurancdn.com/Alafasy/mp3/${sStr}${aStr}.mp3`);
+  }
+
   return Array.from(new Set(urls));
 }

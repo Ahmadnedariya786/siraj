@@ -21,12 +21,12 @@ import { getMaghribIhtiyatMin } from './prayer-times';
 import { getSelectedLogoEdition } from '@/components/NoorDynamicLogo';
 import { getNotificationLargeIconName, getNotificationSmallIconName } from './logo-spec';
 
-// Task 2: Use SW registration for more robust "Native" notifications
+// Task 2: Use SW registration for more robust Web notifications (never on Native Android APK)
 let swRegistration: ServiceWorkerRegistration | null = null;
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !platformCapabilities.isNativeAndroid) {
   navigator.serviceWorker.ready.then(reg => {
     swRegistration = reg;
-  });
+  }).catch(() => {});
 }
 
 import { LOCATION_STORAGE_KEY, readAuthoritativeSavedLocation } from './location-config';

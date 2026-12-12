@@ -7,8 +7,10 @@
  */
 
 import { recordBreadcrumb } from '@/lib/diagnostics-engine';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 export const AUDIO_LOAD_TIMEOUT_MS = 8000;
+export const NATIVE_AUDIO_LOAD_TIMEOUT_MS = 15000;
 export const AUDIO_SLOW_NOTICE_MS = 5000;
 
 export interface AudioReliabilityStrings {
@@ -84,9 +86,13 @@ export function isBenignAudioAbort(err: unknown): boolean {
 export function resetAudioElement(audio: HTMLAudioElement | null): void {
   if (!audio) return;
   try {
-    audio.pause();
-    audio.removeAttribute('src');
-    audio.load();
+    if (!audio.paused) {
+      audio.pause();
+    }
+    if (audio.getAttribute('src')) {
+      audio.removeAttribute('src');
+      audio.load();
+    }
   } catch {
     // Safe reset fallback
   }
@@ -132,11 +138,14 @@ export async function loadAndPlayWithReliability(
     isTokenCurrent,
     playbackSpeed,
     initialTimeSec,
-    timeoutMs = AUDIO_LOAD_TIMEOUT_MS,
+    timeoutMs,
     slowNoticeMs = AUDIO_SLOW_NOTICE_MS,
     onElapsedSec,
     onSlowNotice,
   } = opts;
+
+  const isNative = platformCapabilities.isNativeAndroid;
+  const effectiveTimeoutMs = timeoutMs ?? (isNative ? NATIVE_AUDIO_LOAD_TIMEOUT_MS : AUDIO_LOAD_TIMEOUT_MS);
 
   if (!isTokenCurrent()) return { status: 'stale' };
   if (!urls.length) {
@@ -163,14 +172,15 @@ export async function loadAndPlayWithReliability(
     }
   }, 500);
 
-  const attemptSingleUrl = (url: string, host: string): Promise<SingleAttemptOutcome> => {
+  const attemptSingleUrl = (url: string, host: string, isSameUrlRetry: boolean): Promise<SingleAttemptOutcome> => {
     return new Promise((resolve) => {
       if (!isTokenCurrent()) {
         resolve({ kind: 'stale' });
         return;
       }
 
-      if (!url.startsWith('blob:') && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const isBlobUrl = url.startsWith('blob:');
+      if (!isBlobUrl && typeof navigator !== 'undefined' && navigator.onLine === false) {
         resolve({ kind: 'fatal_fail', code: 'OFFLINE' });
         return;
       }
@@ -191,8 +201,11 @@ export async function loadAndPlayWithReliability(
           tokenPollId = null;
         }
         audio.removeEventListener('loadedmetadata', onLoadedMetadata);
-        audio.removeEventListener('playing', onPlaying);
+        audio.removeEventListener('loadeddata', onLoadedData);
         audio.removeEventListener('canplay', onCanPlay);
+        audio.removeEventListener('canplaythrough', onCanPlayThrough);
+        audio.removeEventListener('playing', onPlaying);
+        audio.removeEventListener('timeupdate', onTimeUpdate);
         audio.removeEventListener('error', onAudioError);
       };
 
@@ -200,8 +213,14 @@ export async function loadAndPlayWithReliability(
         if (settled) return;
         settled = true;
         cleanup();
-        if (outcome.kind !== 'ok') {
+        if (outcome.kind === 'stale' || outcome.kind === 'fatal_fail') {
           resetAudioElement(audio);
+        } else if (outcome.kind !== 'ok') {
+          try {
+            if (!audio.paused) audio.pause();
+          } catch {
+            // Safe pause fallback
+          }
         }
         resolve(outcome);
       };
@@ -216,7 +235,7 @@ export async function loadAndPlayWithReliability(
           }
           emitAudioTilawahDiag(`LOAD_TIMEOUT(${host})`, 'info');
           finish({ kind: 'retryable_fail', code: 'TIMEOUT' });
-        }, timeoutMs);
+        }, effectiveTimeoutMs);
       };
 
       const maybeSucceed = () => {
@@ -246,6 +265,19 @@ export async function loadAndPlayWithReliability(
         }
         // Re-arm watchdog after metadata so a stalled body after header still cannot spin endlessly
         armTimeout();
+        if (playResolved && audio.readyState >= 2) {
+          maybeSucceed();
+        }
+      };
+
+      const onLoadedData = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        metadataReached = true;
+        maybeSucceed();
       };
 
       const onCanPlay = () => {
@@ -255,6 +287,17 @@ export async function loadAndPlayWithReliability(
           return;
         }
         metadataReached = true;
+        maybeSucceed();
+      };
+
+      const onCanPlayThrough = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        metadataReached = true;
+        maybeSucceed();
       };
 
       const onPlaying = () => {
@@ -265,6 +308,18 @@ export async function loadAndPlayWithReliability(
         }
         playResolved = true;
         finish({ kind: 'ok' });
+      };
+
+      const onTimeUpdate = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        if (!audio.paused && audio.currentTime > 0) {
+          playResolved = true;
+          finish({ kind: 'ok' });
+        }
       };
 
       const onAudioError = () => {
@@ -285,15 +340,29 @@ export async function loadAndPlayWithReliability(
       }, 150);
 
       audio.dataset.managedAudio = 'true';
-      resetAudioElement(audio);
+      // Standard <audio> Tilawah streaming never forces crossOrigin="anonymous" so mirrors without ACAO (and Android WebView https://localhost) stream directly
+      audio.removeAttribute('crossorigin');
+      audio.preload = isNative ? 'metadata' : 'auto';
+
+      const prevSrc = audio.getAttribute('src');
+      if (!audio.paused) {
+        try {
+          audio.pause();
+        } catch {
+          // Safe pause fallback
+        }
+      }
       if (!isTokenCurrent()) {
         finish({ kind: 'stale' });
         return;
       }
 
       audio.addEventListener('loadedmetadata', onLoadedMetadata);
-      audio.addEventListener('playing', onPlaying);
+      audio.addEventListener('loadeddata', onLoadedData);
       audio.addEventListener('canplay', onCanPlay);
+      audio.addEventListener('canplaythrough', onCanPlayThrough);
+      audio.addEventListener('playing', onPlaying);
+      audio.addEventListener('timeupdate', onTimeUpdate);
       audio.addEventListener('error', onAudioError);
 
       armTimeout();
@@ -302,7 +371,9 @@ export async function loadAndPlayWithReliability(
         audio.playbackRate = playbackSpeed;
       }
       audio.src = url;
-      audio.load();
+      if (isSameUrlRetry || prevSrc === url) {
+        audio.load();
+      }
 
       try {
         const playPromise = audio.play();
@@ -358,7 +429,13 @@ export async function loadAndPlayWithReliability(
         emitAudioTilawahDiag(`MIRROR_FAILOVER(${host})`, 'info');
       }
 
-      const maxAttempts = url.startsWith('blob:') ? 1 : 2; // 1 initial + 1 retry of same URL
+      // Native Android: fail over fast across distinct mirrors without burning a second 15s wait on the same slow host.
+      // Web: retry primary once before failing over so transient browser hiccups recover smoothly.
+      const maxAttempts = url.startsWith('blob:')
+        ? 1
+        : isNative && urls.length > 1
+          ? 1
+          : 2;
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         if (!isTokenCurrent()) return { status: 'stale' };
 
@@ -371,7 +448,7 @@ export async function loadAndPlayWithReliability(
         }
 
         emitAudioTilawahDiag(`LOAD_START(${host})`, 'info');
-        const outcome = await attemptSingleUrl(url, host);
+        const outcome = await attemptSingleUrl(url, host, attempt > 0);
 
         if (outcome.kind === 'stale' || !isTokenCurrent()) {
           return { status: 'stale' };
@@ -394,6 +471,7 @@ export async function loadAndPlayWithReliability(
       }
     }
 
+    resetAudioElement(audio);
     emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn');
     return { status: 'failed', code: lastCode, lastHost };
   } finally {

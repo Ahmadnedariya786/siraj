@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 
 const TAKBIRAT_URL = "https://archive.org/download/TakbeeratEid/Takbeerat%20Eid.mp3";
 
@@ -161,7 +162,7 @@ export function TakbiratPlayer() {
           ref={audioRef} 
           src={TAKBIRAT_URL} 
           preload="metadata" 
-          crossOrigin="anonymous" 
+          crossOrigin={platformCapabilities.isNativeAndroid ? undefined : "anonymous"} 
           onError={() => {
             setLoadError(true);
             setIsPlaying(false);

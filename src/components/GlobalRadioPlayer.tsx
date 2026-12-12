@@ -483,7 +483,11 @@ export function GlobalRadioPlayer() {
             }
             
             audio.src = audioUrl;
-            audio.crossOrigin = "anonymous"; // Handle CORS issues
+            if (platformCapabilities.isNativeAndroid) {
+              audio.removeAttribute('crossorigin');
+            } else {
+              audio.crossOrigin = "anonymous"; // Handle CORS issues on Web
+            }
 
             if (globalRadio.isPlaying) {
               // Schedule 3.5s watchdog fallback timer in case stream fails to connect
@@ -673,9 +677,9 @@ export function GlobalRadioPlayer() {
       <audio
         ref={audioRef}
         data-managed-audio="true"
-        preload="auto"
+        preload={platformCapabilities.isNativeAndroid ? "metadata" : "auto"}
         playsInline
-        crossOrigin="anonymous"
+        crossOrigin={platformCapabilities.isNativeAndroid ? undefined : "anonymous"}
         style={{ display: 'none' }}
         onError={(e) => {
           // Prevent extension-related errors from bubbling up
