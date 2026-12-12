@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useState, type RefObject } from 'react';
 import { platformCapabilities } from '@/lib/platform-capabilities';
 
 let activeLockCount = 0;
@@ -208,7 +208,7 @@ export function useModalScrollLock(
   scrollContainerRef?: RefObject<HTMLElement | null>,
   ownerLabel?: string
 ): void {
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isLocked) return;
     const unlock = lockModalScroll(ownerLabel);
     return () => {

@@ -28,24 +28,29 @@ export function setPlayerInsetHeight(id: string, heightPx: number): void {
 export function usePlayerInsetRef<T extends HTMLElement = HTMLDivElement>(
   id: string,
   isVisible: boolean,
+  preserveWhileHidden = false,
 ) {
   const ref = useRef<T | null>(null);
+  const lastHeightRef = useRef<number>(60);
 
   useEffect(() => {
     if (!isVisible) {
-      setPlayerInsetHeight(id, 0);
+      setPlayerInsetHeight(id, preserveWhileHidden ? lastHeightRef.current : 0);
       return;
     }
 
     const el = ref.current;
     if (!el) {
-      setPlayerInsetHeight(id, 0);
+      setPlayerInsetHeight(id, preserveWhileHidden ? lastHeightRef.current : 0);
       return;
     }
 
     const measure = () => {
       const rect = el.getBoundingClientRect();
       const h = Math.ceil(rect.height || el.offsetHeight || 0);
+      if (h > 0) {
+        lastHeightRef.current = h;
+      }
       setPlayerInsetHeight(id, h);
     };
 
@@ -61,9 +66,11 @@ export function usePlayerInsetRef<T extends HTMLElement = HTMLDivElement>(
       if (observer) {
         observer.disconnect();
       }
-      setPlayerInsetHeight(id, 0);
+      if (!preserveWhileHidden) {
+        setPlayerInsetHeight(id, 0);
+      }
     };
-  }, [id, isVisible]);
+  }, [id, isVisible, preserveWhileHidden]);
 
   return ref;
 }

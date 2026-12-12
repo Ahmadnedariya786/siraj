@@ -530,9 +530,15 @@ function InteractiveMushafPageComponent({
   // Scroll active recited verse into view smoothly with double-RAF DOM guarantee
   useEffect(() => {
     if (isPlaying && currentSurah > 0 && currentAyah > 0) {
+      if (typeof document !== 'undefined' && document.documentElement.getAttribute('data-modal-scroll-lock') === 'true') {
+        return;
+      }
       const activeKey = `${currentSurah}:${currentAyah}`;
       const frameId = requestAnimationFrame(() => {
         requestAnimationFrame(() => {
+          if (document.documentElement.getAttribute('data-modal-scroll-lock') === 'true') {
+            return;
+          }
           const el =
             activeVerseRef.current ||
             document.querySelector<HTMLElement>(`[data-ayah-key="${activeKey}"]`);
@@ -558,7 +564,7 @@ function InteractiveMushafPageComponent({
             const bannerEl = document.querySelector<HTMLElement>(
               `[data-surah-opening="${targetSurahNumber}"]`
             );
-            if (bannerEl) {
+            if (bannerEl && document.documentElement.getAttribute('data-modal-scroll-lock') !== 'true') {
               bannerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
           });

@@ -119,18 +119,25 @@ export const GlobalTilawahBar: React.FC = () => {
     touchDeltaY.current = 0;
   };
 
-  const shouldShow =
+  const shouldReserveDockSpace =
     isBarVisible &&
-    !isPlayerOpen &&
     currentSurah > 0 &&
     currentAyah > 0;
 
-  const tilawahDockRef = usePlayerInsetRef<HTMLElement>('tilawah', shouldShow);
+  const shouldShow =
+    shouldReserveDockSpace &&
+    !isPlayerOpen;
 
-  // Manage dynamic bottom dock spacing CSS variable
+  const tilawahDockRef = usePlayerInsetRef<HTMLElement>(
+    'tilawah',
+    shouldShow,
+    shouldReserveDockSpace,
+  );
+
+  // Manage dynamic bottom dock spacing CSS variable (keep reserved while full player sheet is open so background scrollY never collapses)
   useEffect(() => {
     if (typeof document !== 'undefined') {
-      if (shouldShow) {
+      if (shouldReserveDockSpace) {
         document.documentElement.style.setProperty('--tilawah-dock-space', '68px');
       } else {
         document.documentElement.style.setProperty('--tilawah-dock-space', '0px');
@@ -141,7 +148,7 @@ export const GlobalTilawahBar: React.FC = () => {
         document.documentElement.style.setProperty('--tilawah-dock-space', '0px');
       }
     };
-  }, [shouldShow]);
+  }, [shouldReserveDockSpace]);
 
   if (!shouldShow) return null;
 

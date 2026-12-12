@@ -420,7 +420,7 @@ export default function QuranReader() {
     const targetAyah = parseInt(ayahParam, 10);
     if (!targetAyah || Number.isNaN(targetAyah)) return;
     const el = document.getElementById(`card-ayah-${routeSurahId}:${targetAyah}`);
-    if (el) {
+    if (el && document.documentElement.getAttribute('data-modal-scroll-lock') !== 'true') {
       el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
   }, [routeSurahId, searchParams, readerViewMode, currentPageData]);
