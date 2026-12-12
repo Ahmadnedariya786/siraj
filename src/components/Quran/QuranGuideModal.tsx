@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, BookOpen, Volume2, Repeat, Palette, Bookmark, CheckCircle2 } from 'lucide-react';
+import { X, BookOpen, Volume2, Repeat, Palette, Bookmark, CheckCircle2, Layers, Headphones, Sparkles } from 'lucide-react';
 import { useLanguage } from '@/contexts/LanguageContext-new';
 import { getQuranGuideData, formatStepBadge } from '@/lib/quran-guide-i18n';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
@@ -42,6 +42,10 @@ export const QuranGuideModal: React.FC<QuranGuideModalProps> = ({ isOpen, onClos
 
   const getFeatureIcon = (id: string) => {
     switch (id) {
+      case 'mushaf':
+        return <Layers size={20} style={{ color: 'var(--accent)' }} />;
+      case 'tilawah':
+        return <Headphones size={20} style={{ color: 'var(--accent)' }} />;
       case 'wbw':
         return <Volume2 size={20} style={{ color: 'var(--accent)' }} />;
       case 'tafsir':
@@ -52,6 +56,8 @@ export const QuranGuideModal: React.FC<QuranGuideModalProps> = ({ isOpen, onClos
         return <Palette size={20} style={{ color: 'var(--accent)' }} />;
       case 'khatmah':
         return <Bookmark size={20} style={{ color: 'var(--accent)' }} />;
+      case 'sajdah':
+        return <Sparkles size={20} style={{ color: 'var(--accent)' }} />;
       default:
         return <BookOpen size={20} style={{ color: 'var(--accent)' }} />;
     }
@@ -296,7 +302,7 @@ export const QuranGuideModal: React.FC<QuranGuideModalProps> = ({ isOpen, onClos
                     flexShrink: 0,
                   }}
                 >
-                  💡 Tip:
+                  {guideData.tipLabel || '💡 Tip:'}
                 </span>
                 <span
                   style={{
