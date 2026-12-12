@@ -137,6 +137,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useSettings } from '@/contexts/SettingsContext';
 import { useLanguage } from '@/contexts/LanguageContext-new';
@@ -440,6 +441,7 @@ const SettingsSubPage: React.FC = () => {
   const [showClearCacheDialog, setShowClearCacheDialog] = useState(false);
   const [showClearQuranDialog, setShowClearQuranDialog] = useState(false);
   const [showChangelog, setShowChangelog] = useState(false);
+  const [showLogoPickerModal, setShowLogoPickerModal] = useState(false);
 
   // Owner Security Authorization Lock state
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
@@ -449,7 +451,16 @@ const SettingsSubPage: React.FC = () => {
   );
   const pendingSecurityActionRef = useRef<(() => void) | null>(null);
 
-  useModalScrollLock(showChangelog || showClearCacheDialog || showClearQuranDialog || securityModalOpen);
+  useModalScrollLock(showChangelog || showClearCacheDialog || showClearQuranDialog || securityModalOpen || showLogoPickerModal);
+
+  const notifyLogoEditionChanged = (ed: number) => {
+    const editionInfo = NOOR_LOGO_EDITIONS[ed];
+    toast({
+      title: supportsLauncherAlias
+        ? `✓ App Logo & Home Screen Icon set to: ${editionInfo?.name}`
+        : `✓ ${webCopy.appAndSplashLogoToastPrefix} ${editionInfo?.name}`,
+    });
+  };
 
   const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>({
     ramadanCountdowns: true,
@@ -1848,7 +1859,8 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => navigate('/settings/about?focus=logo-picker')}
+                      data-testid="appearance-switch-logo-btn"
+                      onClick={() => setShowLogoPickerModal(true)}
                       className="h-8 px-2.5 rounded-xl text-[11px] font-semibold border-[var(--border)] bg-[var(--surface-2)] text-[var(--accent-text)] hover:bg-[var(--accent-soft)] shrink-0"
                     >
                       Switch Logo
@@ -1966,11 +1978,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
               </div>
               <NoorLogoVisualPicker
                 onSelect={(ed) => {
-                  toast({
-                    title: supportsLauncherAlias
-                      ? `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`
-                      : `✓ ${webCopy.appAndSplashLogoToastPrefix} ${NOOR_LOGO_EDITIONS[ed]?.name}`,
-                  });
+                  notifyLogoEditionChanged(ed);
                 }}
               />
               {!supportsLauncherAlias && (
@@ -3278,11 +3286,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 )}
                 <NoorLogoVisualPicker
                   onSelect={(ed) => {
-                    toast({
-                      title: supportsLauncherAlias
-                        ? `✓ App Logo & Home Screen Icon set to: ${NOOR_LOGO_EDITIONS[ed]?.name}`
-                        : `✓ ${webCopy.appAndSplashLogoToastPrefix} ${NOOR_LOGO_EDITIONS[ed]?.name}`,
-                    });
+                    notifyLogoEditionChanged(ed);
                   }}
                 />
                 {!supportsLauncherAlias && (
@@ -4533,6 +4537,64 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
         actionTitle={securityActionTitle}
         actionDescription={securityActionDesc}
       />
+
+      {/* Appearance Switch Logo Picker Dialog */}
+      <Dialog open={showLogoPickerModal} onOpenChange={setShowLogoPickerModal}>
+        <DialogContent
+          data-testid="appearance-logo-picker-dialog"
+          className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] p-4 sm:p-5 space-y-3"
+        >
+          <DialogHeader dir={!supportsLauncherAlias && webLocale === 'ur' ? 'rtl' : 'ltr'}>
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-[var(--text-primary)]">
+              <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0" />
+              <span>{supportsLauncherAlias ? 'App Logo & Home Icon' : webCopy.appAndSplashLogoTitle}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-[var(--text-secondary)]">
+              {supportsLauncherAlias
+                ? 'Choose from 5 royal emblem editions. Synchronized across splash, in-app headers, and Android home screen icon.'
+                : webCopy.appAndSplashLogoDesc}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              data-testid="appearance-cycle-logo-btn"
+              onClick={() => {
+                const next = cycleLogoEdition();
+                setLogoEdition(next);
+                notifyLogoEditionChanged(next);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border active:scale-95 transition-all shadow-sm max-w-full"
+              style={{
+                background: 'var(--accent-soft)',
+                borderColor: 'var(--border)',
+                color: 'var(--accent-text)',
+              }}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+              <span className="truncate">
+                Switch Logo ({logoEdition + 1}/5) • {NOOR_LOGO_EDITIONS[logoEdition]?.shortName}
+              </span>
+            </button>
+          </div>
+
+          <NoorLogoVisualPicker
+            onSelect={(ed) => {
+              notifyLogoEditionChanged(ed);
+            }}
+          />
+
+          {!supportsLauncherAlias && (
+            <p
+              dir={webLocale === 'ur' ? 'rtl' : 'ltr'}
+              className="text-[11px] text-[var(--text-secondary)] leading-relaxed pt-1 border-t border-[var(--border)]"
+            >
+              {webCopy.launcherIconAndroidOnlyNote}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
