@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { NoorDynamicLogo, getActiveLogoEdition, NOOR_LOGO_EDITIONS } from "@/components/NoorDynamicLogo";
+import { platformCapabilities } from "@/lib/platform-capabilities";
 import { getAnimationTier } from "@/lib/device-performance";
 import {
     BOOT_P0_COMPLETE_EVENT,
@@ -51,7 +52,7 @@ export function forceReleaseSplashScrollLock(): void {
         document.body.classList.remove("splash-active");
         document.documentElement.style.overflow = "";
         document.body.style.overflow = "";
-        document.documentElement.style.touchAction = "";
+        document.documentElement.style.touchAction = platformCapabilities.isNativeAndroid ? "pan-x pan-y" : "";
         document.body.style.touchAction = "";
         document.documentElement.style.overscrollBehavior = "";
         document.body.style.overscrollBehavior = "";
@@ -140,7 +141,7 @@ export function SplashScreen({ animationsEnabled, showGreeting, onComplete }: Sp
             document.body.classList.remove('splash-active');
             document.documentElement.style.overflow = '';
             document.body.style.overflow = '';
-            document.documentElement.style.touchAction = '';
+            document.documentElement.style.touchAction = platformCapabilities.isNativeAndroid ? 'pan-x pan-y' : '';
             document.body.style.touchAction = '';
 
             if (fadeOutTimer !== null) clearTimeout(fadeOutTimer);

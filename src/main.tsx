@@ -33,14 +33,15 @@ try {
   // Silent fallback for theme engine bootstrap
 }
 try {
-  applyNativeAndroidViewportLock(platformCapabilities.isNativeAndroid);
+  const isNativeAndroid = platformCapabilities.isNativeAndroid;
+  applyNativeAndroidViewportLock(isNativeAndroid);
   if (platformCapabilities.isWeb && typeof document !== 'undefined') {
     document.documentElement.classList.add('siraj-web-shell');
     if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
       navigator.storage.persist().catch(() => undefined);
     }
   }
-  installGlobalZoomLock();
+  installGlobalZoomLock(isNativeAndroid);
 } catch (zoomErr) {
   console.warn("Global zoom lock initialization skipped:", zoomErr);
 }

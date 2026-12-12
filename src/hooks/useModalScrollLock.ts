@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { platformCapabilities } from '@/lib/platform-capabilities';
 
 let activeLockCount = 0;
 let savedScrollY = 0;
@@ -227,7 +228,7 @@ export function useModalScrollLock(
     const prevOverscroll = container.style.overscrollBehavior;
     const prevTouchAction = container.style.touchAction;
     container.style.overscrollBehavior = 'contain';
-    container.style.touchAction = 'pan-y';
+    container.style.touchAction = platformCapabilities.isNativeAndroid ? 'pan-y' : 'pan-y pinch-zoom';
     container.setAttribute('data-modal-scroll-container', 'true');
 
     let touchStartY = 0;

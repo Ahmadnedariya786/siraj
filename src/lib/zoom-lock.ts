@@ -11,9 +11,13 @@
  * with `[data-allow-pinch-zoom="true"]`.
  */
 
+import { platformCapabilities } from './platform-capabilities';
+
 export const ALLOW_PINCH_ZOOM_SELECTOR = '[data-allow-pinch-zoom="true"]';
 export const ENUMERATED_PINCH_ZOOM_SURFACES: readonly string[] = [];
 
+export const WEB_ACCESSIBLE_VIEWPORT =
+  'width=device-width, initial-scale=1.0, viewport-fit=cover';
 export const ANDROID_LOCKED_VIEWPORT =
   'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
 
@@ -21,12 +25,16 @@ export const ANDROID_LOCKED_VIEWPORT =
  * Programmatically enforces the pinch-zoom viewport lock on Capacitor Android
  * while keeping static HTML accessible (`user-scalable` unrestricted) on Web.
  */
-export function applyNativeAndroidViewportLock(isNativeAndroid: boolean): boolean {
-  if (!isNativeAndroid || typeof document === 'undefined') {
+export function applyNativeAndroidViewportLock(isNativeAndroid: boolean = platformCapabilities.isNativeAndroid): boolean {
+  if (typeof document === 'undefined') {
     return false;
   }
   const meta = document.querySelector('meta[name="viewport"]');
   if (!meta) return false;
+  if (!isNativeAndroid) {
+    meta.setAttribute('content', WEB_ACCESSIBLE_VIEWPORT);
+    return false;
+  }
   meta.setAttribute('content', ANDROID_LOCKED_VIEWPORT);
   return true;
 }
@@ -40,8 +48,15 @@ function isAllowedZoomTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest(ALLOW_PINCH_ZOOM_SELECTOR));
 }
 
-export function installGlobalZoomLock(): () => void {
+export function installGlobalZoomLock(isNativeAndroid: boolean = platformCapabilities.isNativeAndroid): () => void {
   if (typeof document === 'undefined' || typeof window === 'undefined') {
+    return () => {};
+  }
+  // Never block standard two-finger pinch-to-zoom or accessibility zoom on Web
+  if (!isNativeAndroid) {
+    if (document.documentElement.style.touchAction === 'pan-x pan-y') {
+      document.documentElement.style.touchAction = '';
+    }
     return () => {};
   }
   if (zoomLockInstalled) {
@@ -91,6 +106,7 @@ export function installGlobalZoomLock(): () => void {
 
   // Disable compositor-thread pinch-zoom on root while keeping single-finger pan-x/pan-y & Aa controls intact
   const prevTouchAction = document.documentElement.style.touchAction;
+  document.documentElement.classList.add('siraj-native-zoom-lock');
   document.documentElement.style.touchAction = 'pan-x pan-y';
 
   document.addEventListener('touchstart', handleTouchStart, { passive: false, capture: true });

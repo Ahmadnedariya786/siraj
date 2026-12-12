@@ -3142,6 +3142,15 @@ html[lang="ur"] [data-quran-arabic="true"],
   touch-action: pan-y !important;
 }
 
+html.siraj-web-shell .sheet-scroll-contain {
+  touch-action: pan-y pinch-zoom !important;
+}
+
+html.siraj-native-zoom-lock,
+html.siraj-native-zoom-lock body {
+  touch-action: pan-x pan-y !important;
+}
+
 /* ── Qaza Pending & Blinking Alerts (Theme-Reactive System) ── */
 @keyframes qazaPulseBlink {
   0%, 100% {
