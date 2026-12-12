@@ -1617,8 +1617,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
   const handleClearCache = async () => {
     const res = await clearTemporaryCache();
     setStorageBreakdown(res.breakdown);
-    const stats = await getStorageStats();
-    setStorageStats(stats);
+    setShowClearCacheDialog(false);
     const description =
       res.freedBytes > 0
         ? `Cleared ${res.freedFormatted} of temporary cache. Personal data is safe.`
@@ -1627,7 +1626,7 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
       title: 'Temporary Cache Cleared',
       description,
     });
-    setShowClearCacheDialog(false);
+    getStorageStats().then(setStorageStats).catch(() => {});
   };
 
   const handleClearQuranDownloads = async () => {

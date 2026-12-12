@@ -267,55 +267,56 @@ export async function getStorageBreakdown(): Promise<StorageBreakdown> {
     // SessionStorage read fallback
   }
 
-  // E-books cache bytes
-  let ebooksBytes = 0;
-  try {
-    const stats = await getStorageStats();
-    ebooksBytes = stats.totalSize || 0;
-  } catch {
-    // Ebooks stats fallback
-  }
-
-  // Window.caches (CacheStorage) estimation
-  let cacheStorageBytes = 0;
-  if (typeof window !== 'undefined' && 'caches' in window) {
-    try {
-      const cacheNames = await caches.keys();
-      if (cacheNames.length > 0) {
-        if ('storage' in navigator && 'estimate' in navigator.storage) {
-          const est = await navigator.storage.estimate();
-          const details = est.usageDetails as Record<string, number> | undefined;
-          if (typeof details?.caches === 'number' && details.caches > 0) {
-            cacheStorageBytes = details.caches;
-          }
-        }
-        if (cacheStorageBytes === 0) {
-          for (const cacheName of cacheNames) {
-            if (isProtectedAppShellCache(cacheName)) continue;
+  // Measure E-books cache bytes and clearable runtime CacheStorage bytes concurrently
+  const [ebooksBytes, cacheStorageBytes] = await Promise.all([
+    (async () => {
+      try {
+        const stats = await getStorageStats();
+        return stats.totalSize || 0;
+      } catch {
+        return 0;
+      }
+    })(),
+    (async () => {
+      if (typeof window === 'undefined' || !('caches' in window)) return 0;
+      try {
+        const cacheNames = (await caches.keys()).filter((name) => !isProtectedAppShellCache(name));
+        const perCacheBytes = await Promise.all(
+          cacheNames.map(async (cacheName) => {
             try {
               const cache = await caches.open(cacheName);
               const reqs = await cache.keys();
-              for (const req of reqs) {
-                const res = await cache.match(req);
-                if (!res) continue;
-                const lenHeader = res.headers.get('content-length');
-                if (lenHeader && Number.isFinite(Number(lenHeader))) {
-                  cacheStorageBytes += Number(lenHeader);
-                } else if (res.type !== 'opaque') {
-                  const buf = await res.clone().arrayBuffer();
-                  cacheStorageBytes += buf.byteLength;
-                }
-              }
+              const entrySizes = await Promise.all(
+                reqs.map(async (req) => {
+                  try {
+                    const res = await cache.match(req);
+                    if (!res) return 0;
+                    const lenHeader = res.headers.get('content-length');
+                    if (lenHeader && Number.isFinite(Number(lenHeader))) {
+                      return Number(lenHeader);
+                    }
+                    if (res.type !== 'opaque') {
+                      const blob = await res.clone().blob();
+                      return blob.size;
+                    }
+                  } catch {
+                    return 0;
+                  }
+                  return 0;
+                })
+              );
+              return entrySizes.reduce((sum, n) => sum + n, 0);
             } catch {
-              // Ignore individual cache read error
+              return 0;
             }
-          }
-        }
+          })
+        );
+        return perCacheBytes.reduce((sum, n) => sum + n, 0);
+      } catch {
+        return 0;
       }
-    } catch {
-      // Estimate fallback
-    }
-  }
+    })(),
+  ]);
 
   const temporaryBytes = tempLocalStorageBytes + ebooksBytes + cacheStorageBytes;
   const totalStorageBytes = temporaryBytes + protectedBytes;
