@@ -246,14 +246,14 @@ class NextPrayerWidget : AppWidgetProvider() {
                 // Colors & Font Scale
                 views.setTextColor(R.id.widget_header_title, accentCol)
                 views.setTextColor(R.id.widget_hijri_date, accentCol)
-                views.setTextColor(R.id.widget_gregorian_clock, subCol)
+                views.setTextColor(R.id.widget_gregorian_clock, if (isMakruh) accentCol else subCol)
                 views.setTextColor(R.id.widget_location, textCol)
                 views.setTextColor(R.id.widget_section_label, accentCol)
                 views.setTextColor(R.id.widget_prayer_name, textCol)
                 views.setTextColor(R.id.widget_prayer_time, subCol)
                 views.setTextColor(R.id.widget_qaza_end_time, if (isMakruh) accentCol else subCol)
                 views.setTextColor(R.id.widget_countdown_chrono, accentCol)
-                views.setTextColor(R.id.widget_clock, textCol)
+                views.setTextColor(R.id.widget_clock, if (isMakruh) Color.WHITE else textCol)
                 views.setInt(R.id.widget_header_divider, "setColorFilter", Color.parseColor("#24FFFFFF"))
 
                 val scaledHeroSp = (22f * style.fontScale / 100f).coerceIn(18f, 28f)

@@ -339,9 +339,9 @@ class NoorCircularClockWidget : AppWidgetProvider() {
                     val subCol = Color.parseColor(style.subHex)
 
                     views.setTextColor(R.id.widget_hijri_date, accentCol)
-                    views.setTextColor(R.id.widget_gregorian_clock, subCol)
-                    views.setTextColor(R.id.widget_city_dot, subCol)
-                    views.setTextColor(R.id.widget_clock, textCol)
+                    views.setTextColor(R.id.widget_gregorian_clock, if (isMakruh) accentCol else subCol)
+                    views.setTextColor(R.id.widget_city_dot, if (isMakruh) accentCol else subCol)
+                    views.setTextColor(R.id.widget_clock, if (isMakruh) Color.WHITE else textCol)
                     views.setTextColor(R.id.widget_prayer_pill, if (isMakruh) Color.parseColor("#FCA5A5") else textCol)
                     views.setTextColor(R.id.widget_countdown_chrono, if (isMakruh) Color.parseColor("#EF4444") else accentCol)
                     views.setTextColor(

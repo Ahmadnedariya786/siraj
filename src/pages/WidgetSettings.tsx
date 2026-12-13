@@ -1122,7 +1122,11 @@ export const WidgetSettings: React.FC = () => {
                     >
                       {formattedHijriDate}
                     </span>
-                    <span className="text-[9.5px] font-medium whitespace-nowrap" style={{ color: activePreset.subHex }}>
+                    <span
+                      data-testid="next-prayer-gregorian-line"
+                      className="text-[9.5px] font-medium whitespace-nowrap"
+                      style={{ color: makruh ? heroAccent : activePreset.subHex }}
+                    >
                       {prayerStripMeta.gregorianShort}
                     </span>
                   </div>
@@ -1350,14 +1354,19 @@ export const WidgetSettings: React.FC = () => {
                         {formattedHijriDate}
                       </span>
 
-                      <span className={`${is2x2 ? 'text-[8px]' : 'text-[10px]'} font-medium truncate max-w-[135px] mt-0.5`} style={{ color: activePreset.subHex }}>
+                      <span
+                        data-testid="circular-date-city-line"
+                        className={`${is2x2 ? 'text-[8px]' : 'text-[10px]'} font-medium truncate max-w-[135px] mt-0.5`}
+                        style={{ color: makruh ? dialAccent : activePreset.subHex }}
+                      >
                         {prayerStripMeta.gregorianShort}{config.showCity ? ` · ${shortCity}` : ''}
                       </span>
 
                       <div
+                        data-testid="circular-clock-time"
                         className="font-extrabold font-mono tracking-tight tabular-nums leading-none my-1"
                         style={{
-                          color: activePreset.textHex,
+                          color: makruh ? '#FFFFFF' : activePreset.textHex,
                           fontSize: `${(stackChip ? 1.65 : is2x2 ? 1.95 : 2.5) * (config.fontScale / 100)}rem`,
                         }}
                       >
