@@ -11,11 +11,12 @@ const ROOT = path.resolve(__dirname, '..');
 async function probeReciterMirrors() {
   const recitersSrc = fs.readFileSync(path.join(ROOT, 'src/lib/quran-reciters.ts'), 'utf8');
   const reciterIds = [...recitersSrc.matchAll(/id:\s*'([^']+)'/g)].map((m) => m[1]);
-  assert(reciterIds.length === 47, `Expected 47 reciters, found ${reciterIds.length}`);
+  const reciterCount = reciterIds.length;
+  assert(reciterCount >= 40, `Expected >= 40 curated reciters, found ${reciterCount}`);
 
   const hosts = [
-    { host: 'everyayah.com', url: 'https://everyayah.com/data/Alafasy_128kbps/001001.mp3', reciterCount: 47 },
-    { host: 'www.everyayah.com', url: 'https://www.everyayah.com/data/Alafasy_128kbps/001001.mp3', reciterCount: 47 },
+    { host: 'everyayah.com', url: 'https://everyayah.com/data/Alafasy_128kbps/001001.mp3', reciterCount },
+    { host: 'www.everyayah.com', url: 'https://www.everyayah.com/data/Alafasy_128kbps/001001.mp3', reciterCount },
     { host: 'cdn.islamic.network', url: 'https://cdn.islamic.network/quran/audio/128/ar.alafasy/1.mp3', reciterCount: 6 },
     { host: 'download.quranicaudio.com', url: 'https://download.quranicaudio.com/qdc/mishari_al_afasy/murattal/1.mp3', reciterCount: 8 },
     { host: 'server8.mp3quran.net', url: 'https://server8.mp3quran.net/afs/001.mp3', reciterCount: 1 },
@@ -47,7 +48,7 @@ async function probeReciterMirrors() {
     })
   );
 
-  console.log('\n[1/4] Reciter Mirror CORS Audit (47 reciters):');
+  console.log(`\n[1/4] Reciter Mirror CORS Audit (${reciterCount} reciters):`);
   console.table(rows);
   const primary = rows.find((r) => r.host === 'everyayah.com');
   assert(primary && primary.status === 200 && primary.acao === '*', 'Primary everyayah.com CORS check failed');

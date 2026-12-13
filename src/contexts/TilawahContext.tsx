@@ -181,7 +181,27 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [currentSurah, setCurrentSurah] = useState<number>(initialSaved.surah || 1);
   const [currentAyah, setCurrentAyah] = useState<number>(initialSaved.ayah || 1);
   const [reciter, setReciterState] = useState<TilawahReciter>(() => {
-    return getReciterById(initialSaved.reciterId);
+    const resolved = getReciterById(initialSaved.reciterId);
+    // Persist valid fallback ID immediately if a stale/removed reciter ID was stored
+    if (initialSaved.reciterId && resolved.id !== initialSaved.reciterId) {
+      try {
+        const raw = localStorage.getItem(STORAGE_STATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        localStorage.setItem(
+          STORAGE_STATE_KEY,
+          JSON.stringify({
+            ...(parsed && typeof parsed === 'object' ? parsed : {}),
+            surah: initialSaved.surah || 1,
+            ayah: initialSaved.ayah || 1,
+            reciterId: resolved.id,
+            speed: initialSaved.speed || 1,
+          })
+        );
+      } catch {
+        // Storage safe fallback
+      }
+    }
+    return resolved;
   });
   const [playbackSpeed, setPlaybackSpeedState] = useState<PlaybackSpeed>(
     initialSaved.speed || 1
@@ -565,9 +585,9 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (surah: number, ayah: number, reciterParam?: string | TilawahReciter) => {
       let reciterObj = reciter;
       if (typeof reciterParam === 'string') {
-        reciterObj = TILAWAH_RECITERS.find((r) => r.id === reciterParam) || reciter;
+        reciterObj = getReciterById(reciterParam);
       } else if (reciterParam) {
-        reciterObj = reciterParam;
+        reciterObj = getReciterById(reciterParam.id);
       }
       const audio = audioRef.current;
       if (!audio) return;

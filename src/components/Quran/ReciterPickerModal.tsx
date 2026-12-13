@@ -92,7 +92,7 @@ export const ReciterPickerModal: React.FC<ReciterPickerModalProps> = ({
                   className="tracking-tight text-[var(--text-primary)]"
                   style={{ fontSize: '0.92rem', fontWeight: 800, whiteSpace: 'nowrap' }}
                 >
-                  47 EveryAyah reciters
+                  {QURAN_RECITERS.length} EveryAyah reciters
                 </h2>
                 <span
                   className="uppercase bg-[var(--accent)]/15 text-[var(--accent-text)] border border-[var(--accent)]/30"
@@ -139,7 +139,7 @@ export const ReciterPickerModal: React.FC<ReciterPickerModalProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search 47 authentic reciters..."
+              placeholder={`Search ${QURAN_RECITERS.length} authentic reciters...`}
               className="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none focus:border-[var(--accent)] transition-colors"
             />
             {searchQuery && (

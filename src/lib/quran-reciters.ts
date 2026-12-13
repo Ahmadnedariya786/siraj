@@ -1,5 +1,5 @@
 /**
- * Siraj — Authentic Quran Reciters Registry (45+ Curated Reciters)
+ * Siraj — Authentic Quran Reciters Registry (43 Curated Reciters)
  *
  * Backed by the global EveryAyah CDN:
  * https://everyayah.com/data/{everyAyahDir}/{surah3}{ayah3}.mp3
@@ -225,19 +225,7 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     country: 'UAE',
     note: 'Calm Sudais-inspired harmony',
   },
-  // 18. Abdullaah Awaad Al-Juhaynee
-  {
-    id: 'ar.abdullahaljuhaynee',
-    name: 'Abdullah Awaad Al-Juhaynee',
-    arabicName: 'عبد الله عواد الجهني',
-    shortName: 'Al-Juhaynee',
-    everyAyahDir: 'Abdullaah_3awwaad_Al-Juhaynee_128kbps',
-    bitrate: '128 kbps',
-    style: 'Murattal',
-    country: 'Saudi Arabia',
-    note: 'Imam of Masjid al-Haram',
-  },
-  // 19. Abdullah Basfar
+  // 18. Abdullah Basfar
   {
     id: 'ar.abdullahbasfar',
     name: 'Abdullah Basfar',
@@ -369,7 +357,7 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     country: 'Sudan',
     note: 'Sudanese melodic cadence',
   },
-  // 30. Muhsin Al-Qasim
+  // 29. Muhsin Al-Qasim
   {
     id: 'ar.muhsinalqasim',
     name: 'Muhsin Al-Qasim',
@@ -381,19 +369,7 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     country: 'Saudi Arabia',
     note: 'Imam and Khateeb of Masjid an-Nabawi',
   },
-  // 31. Mustafa Ismail
-  {
-    id: 'ar.mustafaismail',
-    name: 'Mustafa Ismail',
-    arabicName: 'مصطفى إسماعيل',
-    shortName: 'Mustafa Ismail',
-    everyAyahDir: 'Mustafa_Ismail_48kbps',
-    bitrate: '48 kbps',
-    style: 'Mujawwad',
-    country: 'Egypt',
-    note: 'The "Architect of Tajweed" and maqam titan',
-  },
-  // 32. Mahmoud Ali Al-Banna
+  // 30. Mahmoud Ali Al-Banna
   {
     id: 'ar.mahmoudalibanna',
     name: 'Mahmoud Ali Al-Banna',
@@ -525,19 +501,19 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     country: 'Egypt',
     note: 'Classical Egyptian radio master',
   },
-  // 43. Ahmed Neana
+  // 41. Ahmed Neana
   {
     id: 'ar.ahmedneana',
     name: 'Ahmed Neana',
     arabicName: 'أحمد نعينع',
     shortName: 'Neana',
-    everyAyahDir: 'Ahmad_Neana_128kbps',
+    everyAyahDir: 'Ahmed_Neana_128kbps',
     bitrate: '128 kbps',
     style: 'Mujawwad',
     country: 'Egypt',
     note: 'Student of Mustafa Ismail, physician-qari',
   },
-  // 44. Karim Mansoori
+  // 42. Karim Mansoori
   {
     id: 'ar.karimmansoori',
     name: 'Karim Mansoori',
@@ -549,7 +525,7 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     country: 'Iran',
     note: 'International Quran competition laureate',
   },
-  // 45. Shahriar Parhizgar
+  // 43. Shahriar Parhizgar
   {
     id: 'ar.parhizgar',
     name: 'Shahriar Parhizgar',
@@ -560,30 +536,6 @@ export const QURAN_RECITERS: AuthenticReciter[] = [
     style: 'Murattal',
     country: 'Iran',
     note: 'Pioneering accurate Hafiz recitation standard',
-  },
-  // 46. Bandar Baleela
-  {
-    id: 'ar.bandarbaleela',
-    name: 'Bandar Baleela',
-    arabicName: 'بندر بليلة',
-    shortName: 'Baleela',
-    everyAyahDir: 'Bandar_Baleela_128kbps',
-    bitrate: '128 kbps',
-    style: 'Murattal',
-    country: 'Saudi Arabia',
-    note: 'Imam of Masjid al-Haram, peaceful delivery',
-  },
-  // 47. Hatem Fareed
-  {
-    id: 'ar.hatemfareed',
-    name: 'Hatem Fareed Al-Waer',
-    arabicName: 'حاتم فريد الواعر',
-    shortName: 'Hatem Fareed',
-    everyAyahDir: 'Hatem_Fareed_128kbps',
-    bitrate: '128 kbps',
-    style: 'Murattal',
-    country: 'Egypt',
-    note: 'Alexandrian Taraweeh favorite',
   },
 ];
 
@@ -606,6 +558,12 @@ export function getReciterById(id?: string | number | null): AuthenticReciter {
   // 2. Direct match by EveryAyah directory name
   const dirMatch = QURAN_RECITERS.find((r) => r.everyAyahDir.toLowerCase() === strId);
   if (dirMatch) return dirMatch;
+
+  // Canonical 'ar.*' IDs that no longer exist in QURAN_RECITERS must fall back cleanly
+  // to DEFAULT_QURAN_RECITER rather than accidentally substring-matching another reciter.
+  if (strId.startsWith('ar.')) {
+    return DEFAULT_QURAN_RECITER;
+  }
 
   // 3. Substring / fuzzy match on id or shortName (e.g. 'alafasy' -> 'ar.alafasy', 'sudais' -> 'ar.abdurrahmaansudais')
   const fuzzy = QURAN_RECITERS.find(

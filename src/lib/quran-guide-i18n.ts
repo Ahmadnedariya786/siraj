@@ -5,6 +5,13 @@
  */
 
 import type { LanguageCode } from './language-config';
+import { QURAN_RECITERS } from './quran-reciters';
+
+const RECITER_COUNT = QURAN_RECITERS.length;
+const RECITER_COUNT_EN = String(RECITER_COUNT);
+const RECITER_COUNT_AR = String(RECITER_COUNT).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
+const RECITER_COUNT_UR = String(RECITER_COUNT).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+const RECITER_COUNT_BN = String(RECITER_COUNT).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]);
 
 export interface QuranGuideCard {
   id: 'mushaf' | 'tilawah' | 'wbw' | 'tafsir' | 'hifz' | 'modes' | 'khatmah' | 'sajdah';
@@ -114,9 +121,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '47 Reciters',
+        badge: `${RECITER_COUNT_EN} Reciters`,
         title: '🎧 Siraj Tilawah Player & Auto-Page Turn',
-        description: 'Stream or save full Surahs from 47 curated reciters with 7 speeds (0.5×–2×), Ayah Pause (0–5s / Match Ayah), Sleep Timer (15m–End of Surah), Interval Loops & lock-screen controls.',
+        description: `Stream or save full Surahs from ${RECITER_COUNT_EN} curated reciters with 7 speeds (0.5×–2×), Ayah Pause (0–5s / Match Ayah), Sleep Timer (15m–End of Surah), Interval Loops & lock-screen controls.`,
         tip: 'Keep 🔄 Auto-Page ON so the Mushaf flips pages in real time with the highlighted Ayah.',
       },
       {
@@ -182,9 +189,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '47 قاری صاحبان',
+        badge: `${RECITER_COUNT_EN} قاری صاحبان`,
         title: '🎧 سراج تلاوت پلیئر اور خودکار صفحہ پلٹنا',
-        description: '47 منتخب قاری صاحبان کی آواز میں تلاوت 7 اسپیڈز (0.5× تا 2×)، آیت وقفہ، سلیپ ٹائمر، رینج لوپ اور لاک اسکرین کنٹرولز کے ساتھ سنیں یا آف لائن محفوظ کریں۔',
+        description: `${RECITER_COUNT_EN} منتخب قاری صاحبان کی آواز میں تلاوت 7 اسپیڈز (0.5× تا 2×)، آیت وقفہ، سلیپ ٹائمر، رینج لوپ اور لاک اسکرین کنٹرولز کے ساتھ سنیں یا آف لائن محفوظ کریں۔`,
         tip: '🔄 Auto-Page ON رکھیں تاکہ تلاوت کی جاری آیت کے ساتھ صفحہ خودکار طور پر آگے بڑھتا رہے۔',
       },
       {
@@ -250,9 +257,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '٤٧ قارئاً',
+        badge: `${RECITER_COUNT_AR} قارئاً`,
         title: '🎧 مشغّل سراج للتلاوة وتقليب الصفحات التلقائي',
-        description: 'استمع أو احفظ السور بصوت ٤٧ قارئاً مع ٧ سرعات (0.5×–2×) ومهلة الآية ومؤقت النوم وتكرار النطاق والتحكم من شاشة القفل.',
+        description: `استمع أو احفظ السور بصوت ${RECITER_COUNT_AR} قارئاً مع ٧ سرعات (0.5×–2×) ومهلة الآية ومؤقت النوم وتكرار النطاق والتحكم من شاشة القفل.`,
         tip: 'أبقِ ميزة 🔄 Auto-Page مفعّلة لتقليب صفحة المصحف تلقائياً مع الآية المقروءة.',
       },
       {
@@ -318,9 +325,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '৪৭ জন কারী',
+        badge: `${RECITER_COUNT_BN} জন কারী`,
         title: '🎧 সিরাজ তিলাওয়াত প্লেয়ার ও অটো-পেজ টার্ন',
-        description: '৪৭ জন কারীর তিলাওয়াত ৭টি স্পিড (0.5×–2×), আয়াত বিরতি, স্লিপ টাইমার, রেঞ্জ লুপ এবং লক-স্ক্রিন কন্ট্রোলসহ শুনুন বা অফলাইনে সংরক্ষণ করুন।',
+        description: `${RECITER_COUNT_BN} জন কারীর তিলাওয়াত ৭টি স্পিড (0.5×–2×), আয়াত বিরতি, স্লিপ টাইমার, রেঞ্জ লুপ এবং লক-স্ক্রিন কন্ট্রোলসহ শুনুন বা অফলাইনে সংরক্ষণ করুন।`,
         tip: '🔄 Auto-Page ON চালু রাখলে তিলাওয়াতের সাথে সাথে মুসহাফের পৃষ্ঠা নিজেই উল্টে যাবে।',
       },
       {
@@ -386,9 +393,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '47 чтецов',
+        badge: `${RECITER_COUNT_EN} чтецов`,
         title: '🎧 Плеер Сирадж Тилява и автоперелистывание',
-        description: '47 чтецов, 7 скоростей (0.5×–2×), пауза после аята, таймер сна, повтор фрагментов, управление с экрана блокировки и офлайн-загрузка сур.',
+        description: `${RECITER_COUNT_EN} чтецов, 7 скоростей (0.5×–2×), пауза после аята, таймер сна, повтор фрагментов, управление с экрана блокировки и офлайн-загрузка сур.`,
         tip: 'Включите 🔄 Auto-Page ON, чтобы страницы Мусхафа перелистывались автоматически вслед за чтением.',
       },
       {
@@ -454,9 +461,9 @@ const GUIDE_TRANSLATIONS: Record<LanguageCode, QuranGuideData> = {
       },
       {
         id: 'tilawah',
-        badge: '47 récitateurs',
+        badge: `${RECITER_COUNT_EN} récitateurs`,
         title: '🎧 Lecteur Siraj Tilawah & page automatique',
-        description: '47 récitateurs, 7 vitesses (0.5×–2×), pause entre versets, minuterie de sommeil, boucles personnalisées, écran verrouillé et mode hors ligne.',
+        description: `${RECITER_COUNT_EN} récitateurs, 7 vitesses (0.5×–2×), pause entre versets, minuterie de sommeil, boucles personnalisées, écran verrouillé et mode hors ligne.`,
         tip: 'Laissez 🔄 Auto-Page ON pour tourner les pages automatiquement au rythme de la récitation.',
       },
       {
@@ -532,7 +539,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'Khatmah',
     startPlan: 'Start 30–90d Plan',
     tilawah: 'Tilawah',
-    tilawahSub: '47 Reciters • Gapless',
+    tilawahSub: `${RECITER_COUNT_EN} Reciters • Gapless`,
     oftenRead: 'Sunnah Surahs',
     searchPlaceholder: 'Search Surah, Juz, Page...',
     jump: 'Jump',
@@ -585,7 +592,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'ختمہ',
     startPlan: '۳۰–۹۰ دن کا منصوبہ شروع کریں',
     tilawah: 'تلاوت',
-    tilawahSub: '۴۷ قراء • بلاتعطل',
+    tilawahSub: `${RECITER_COUNT_UR} قراء • بلاتعطل`,
     oftenRead: 'مسنون سورتیں',
     searchPlaceholder: 'سورہ، پارہ، یا صفحہ تلاش کریں...',
     jump: 'چھلانگ',
@@ -638,7 +645,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'ختمة',
     startPlan: 'ابدأ خطة ٣٠–٩٠ يوم',
     tilawah: 'تلاوة',
-    tilawahSub: '٤٧ قارئ • متواصل',
+    tilawahSub: `${RECITER_COUNT_AR} قارئ • متواصل`,
     oftenRead: 'السور المسنونة',
     searchPlaceholder: 'ابحث عن سورة، جزء، صفحة...',
     jump: 'انتقال',
@@ -691,7 +698,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'খতম',
     startPlan: '৩০–৯০ দিনের পরিকল্পনা শুরু করুন',
     tilawah: 'তিলাওয়াত',
-    tilawahSub: '৪৭ ক্বারী • বিরতিহীন',
+    tilawahSub: `${RECITER_COUNT_BN} ক্বারী • বিরতিহীন`,
     oftenRead: 'সুন্নাত সূরাসমূহ',
     searchPlaceholder: 'সূরা, পারা, পৃষ্ঠা খুঁজুন...',
     jump: 'যান',
@@ -744,7 +751,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'Хатма',
     startPlan: 'Начать план 30–90 дней',
     tilawah: 'Тиляват',
-    tilawahSub: '47 чтецов • Без пауз',
+    tilawahSub: `${RECITER_COUNT_EN} чтецов • Без пауз`,
     oftenRead: 'Сунна-суры',
     searchPlaceholder: 'Поиск суры, джуза, страницы...',
     jump: 'Перейти',
@@ -797,7 +804,7 @@ const UI_STRINGS: Record<LanguageCode, QuranUIStrings> = {
     khatmah: 'Khatmah',
     startPlan: 'Démarrer plan 30–90j',
     tilawah: 'Tilawah',
-    tilawahSub: '47 Récitateurs • Sans pause',
+    tilawahSub: `${RECITER_COUNT_EN} Récitateurs • Sans pause`,
     oftenRead: 'Sourates Sunnah',
     searchPlaceholder: 'Rechercher sourate, juz, page...',
     jump: 'Aller',
