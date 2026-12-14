@@ -687,6 +687,11 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
               geoPosition.timeZone = nearest.timezone;
             }
           }
+          const concurrentSaved = getUserLocation() || getStoredLocation();
+          if (concurrentSaved) {
+            await fetchPrayerTimesWithCoordinates(concurrentSaved);
+            return;
+          }
           saveLocation(geoPosition);
           await fetchPrayerTimesWithCoordinates(geoPosition);
           return;
@@ -743,6 +748,11 @@ export function usePrayerTimes(): UsePrayerTimesReturn {
             timeZone: nearest?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone,
             source: 'ip'
           };
+          const concurrentSaved = getUserLocation() || getStoredLocation();
+          if (concurrentSaved) {
+            await fetchPrayerTimesWithCoordinates(concurrentSaved);
+            return;
+          }
           saveLocation(ipLocation);
           await fetchPrayerTimesWithCoordinates(ipLocation);
           return;

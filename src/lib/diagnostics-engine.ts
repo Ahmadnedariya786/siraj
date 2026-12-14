@@ -536,11 +536,12 @@ export function recordDiagnosticEvent(event: {
   const msg = event.message || 'Unknown Diagnostic Event';
   const lowerMsg = msg.toLowerCase();
 
-  // Guard: Never inflate real error counters with test capture verification events or benign IDB/DOM events
+  // Guard: Never inflate real error counters with test capture verification events, handled-offline info, or benign IDB/DOM events
   if (
     lowerMsg.includes('[diagnostic_test]') ||
     lowerMsg.includes('controlled verification error') ||
     lowerMsg.includes('diagnostic test') ||
+    lowerMsg.includes('[handled-offline]') ||
     lowerMsg.includes('istrusted') ||
     lowerMsg.includes('indexeddb error')
   ) {
@@ -936,9 +937,10 @@ export function initDiagnosticsEngine(): void {
       try {
         const msg = args.map(stringifyConsoleArg).join(' ');
         const lower = msg.toLowerCase();
-        // Don't record internal diagnostics logs, benign DOM/IDB event probe errors, or route-change aborts
+        // Don't record internal diagnostics logs, handled offline logs, benign DOM/IDB event probe errors, or route-change aborts
         if (
           !msg.includes('[NOOR_DIAGNOSTICS]') &&
+          !lower.includes('[handled-offline]') &&
           !lower.includes('istrusted') &&
           !lower.includes('indexeddb error') &&
           !lower.includes('aborterror') &&
@@ -977,8 +979,9 @@ export function initDiagnosticsEngine(): void {
       isCapturingConsole = true;
       try {
         const msg = args.map(stringifyConsoleArg).join(' ');
-        // Don't record internal diagnostics logs or known third-party informational noise
+        // Don't record internal diagnostics logs, handled offline notices, or known third-party informational noise
         const isInternalDiagnostics = msg.includes('[NOOR_DIAGNOSTICS]');
+        const isHandledOffline = msg.toLowerCase().includes('[handled-offline]');
         const isReducedMotionWarning =
           msg.includes('Reduced Motion enabled') ||
           msg.includes('reduced-motion') ||
@@ -990,7 +993,7 @@ export function initDiagnosticsEngine(): void {
           msg.includes('signal is aborted') ||
           msg.includes('[Mushaf] Online fetch failed');
 
-        if (!isInternalDiagnostics && !isReducedMotionWarning && !isSplashHandoffNotice && !isAbortWarning) {
+        if (!isInternalDiagnostics && !isHandledOffline && !isReducedMotionWarning && !isSplashHandoffNotice && !isAbortWarning) {
           recordDiagnosticEvent({
             category: 'CONSOLE_WARN',
             message: msg,

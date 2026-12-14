@@ -57,11 +57,30 @@ export function getHostFromUrl(url: string): string {
   }
 }
 
-export function emitAudioTilawahDiag(event: string, level: 'info' | 'warn' = 'info'): void {
+export interface AudioFailureMeta {
+  code: string;
+  message: string;
+  host: string;
+  reciterId: string;
+  platform: 'android' | 'web';
+  module: 'audio/tilawah' | 'audio/quran-player';
+}
+
+export function emitAudioTilawahDiag(
+  event: string,
+  level: 'info' | 'warn' = 'info',
+  meta?: AudioFailureMeta
+): void {
   const tag = `[audio/tilawah] ${event}`;
   recordBreadcrumb('AUDIO_TILAWAH', tag);
   if (level === 'warn') {
-    console.warn(tag);
+    if (meta) {
+      console.warn(tag, meta);
+    } else {
+      console.warn(tag);
+    }
+  } else if (meta) {
+    console.info(tag, meta);
   } else {
     console.info(tag);
   }
@@ -103,6 +122,8 @@ export interface LoadAndPlayOptions {
   urls: string[];
   token: number;
   isTokenCurrent: () => boolean;
+  reciterId?: string;
+  module?: 'audio/tilawah' | 'audio/quran-player';
   playbackSpeed?: number;
   initialTimeSec?: number;
   timeoutMs?: number;
@@ -120,6 +141,7 @@ export type LoadAndPlayResult =
 interface SingleAttemptOutcome {
   kind: 'ok' | 'stale' | 'retryable_fail' | 'fatal_fail';
   code?: string;
+  message?: string;
 }
 
 /**
@@ -136,6 +158,8 @@ export async function loadAndPlayWithReliability(
     audio,
     urls,
     isTokenCurrent,
+    reciterId,
+    module: moduleName = 'audio/tilawah',
     playbackSpeed,
     initialTimeSec,
     timeoutMs,
@@ -145,17 +169,26 @@ export async function loadAndPlayWithReliability(
   } = opts;
 
   const isNative = platformCapabilities.isNativeAndroid;
+  const platformLabel: 'android' | 'web' = isNative ? 'android' : 'web';
   const effectiveTimeoutMs = timeoutMs ?? (isNative ? NATIVE_AUDIO_LOAD_TIMEOUT_MS : AUDIO_LOAD_TIMEOUT_MS);
 
   if (!isTokenCurrent()) return { status: 'stale' };
   if (!urls.length) {
-    emitAudioTilawahDiag('PLAY_FAIL(NO_URLS)', 'warn');
+    emitAudioTilawahDiag('PLAY_FAIL(NO_URLS)', 'warn', {
+      code: 'NO_URLS',
+      message: 'No audio URLs provided',
+      host: 'none',
+      reciterId: reciterId || 'unknown',
+      platform: platformLabel,
+      module: moduleName,
+    });
     return { status: 'failed', code: 'NO_URLS', lastHost: 'none' };
   }
 
   const totalStartedAt = performance.now();
   let slowTriggered = false;
   let lastCode = 'LOAD_FAILED';
+  let lastMessage = 'Audio playback failed';
   let lastHost = getHostFromUrl(urls[0]);
 
   onElapsedSec?.(0);
@@ -234,7 +267,11 @@ export async function loadAndPlayWithReliability(
             return;
           }
           emitAudioTilawahDiag(`LOAD_TIMEOUT(${host})`, 'info');
-          finish({ kind: 'retryable_fail', code: 'TIMEOUT' });
+          finish({
+            kind: 'retryable_fail',
+            code: 'TIMEOUT',
+            message: `Timed out after ${effectiveTimeoutMs}ms loading audio from ${host}`,
+          });
         }, effectiveTimeoutMs);
       };
 
@@ -329,7 +366,8 @@ export async function loadAndPlayWithReliability(
           return;
         }
         const mediaCode = audio.error?.code ? `MEDIA_ERR_${audio.error.code}` : 'MEDIA_ERR';
-        finish({ kind: 'retryable_fail', code: mediaCode });
+        const mediaMessage = audio.error?.message || `Media element error (${mediaCode})`;
+        finish({ kind: 'retryable_fail', code: mediaCode, message: mediaMessage });
       };
 
       // Poll token validity cheaply while pending so invalidated loads abort promptly
@@ -397,10 +435,11 @@ export async function loadAndPlayWithReliability(
               }
               const e = err as { name?: string; message?: string };
               const errName = e?.name || 'PLAY_REJECTED';
+              const errMessage = e?.message || `play() rejected (${errName})`;
               if (errName === 'NotAllowedError') {
-                finish({ kind: 'fatal_fail', code: 'NotAllowedError' });
+                finish({ kind: 'fatal_fail', code: 'NotAllowedError', message: errMessage });
               } else {
-                finish({ kind: 'retryable_fail', code: errName });
+                finish({ kind: 'retryable_fail', code: errName, message: errMessage });
               }
             });
         }
@@ -409,8 +448,9 @@ export async function loadAndPlayWithReliability(
           finish({ kind: 'stale' });
           return;
         }
-        const e = err as { name?: string };
-        finish({ kind: 'retryable_fail', code: e?.name || 'PLAY_THROW' });
+        const e = err as { name?: string; message?: string };
+        const errName = e?.name || 'PLAY_THROW';
+        finish({ kind: 'retryable_fail', code: errName, message: e?.message || `play() threw (${errName})` });
       }
     });
   };
@@ -461,18 +501,37 @@ export async function loadAndPlayWithReliability(
         }
 
         lastCode = outcome.code || 'LOAD_FAILED';
-        if (lastCode === 'OFFLINE') {
+        lastMessage = outcome.message || `Audio playback failed (${lastCode})`;
+        if (
+          lastCode === 'OFFLINE' ||
+          (!url.startsWith('blob:') && typeof navigator !== 'undefined' && navigator.onLine === false)
+        ) {
+          resetAudioElement(audio);
           return { status: 'offline' };
         }
         if (outcome.kind === 'fatal_fail') {
-          emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn');
+          emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn', {
+            code: lastCode,
+            message: lastMessage,
+            host,
+            reciterId: reciterId || 'unknown',
+            platform: platformLabel,
+            module: moduleName,
+          });
           return { status: 'failed', code: lastCode, lastHost: host };
         }
       }
     }
 
     resetAudioElement(audio);
-    emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn');
+    emitAudioTilawahDiag(`PLAY_FAIL(${lastCode})`, 'warn', {
+      code: lastCode,
+      message: lastMessage,
+      host: lastHost,
+      reciterId: reciterId || 'unknown',
+      platform: platformLabel,
+      module: moduleName,
+    });
     return { status: 'failed', code: lastCode, lastHost };
   } finally {
     clearInterval(elapsedTimer);

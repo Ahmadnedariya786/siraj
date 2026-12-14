@@ -20,6 +20,7 @@ import { platformCapabilities } from "@/lib/platform-capabilities";
 import {
     emitAudioTilawahDiag,
     getAudioReliabilityStrings,
+    getHostFromUrl,
     isBenignAudioAbort,
     loadAndPlayWithReliability,
     resetAudioElement,
@@ -81,9 +82,13 @@ export function GlobalQuranPlayer() {
         isOfflineUnavailable, updateState, pause, resume, setProgress, setDuration
     } = useGlobalQuran();
     const reciterIdRef = useRef<string | undefined>(reciter?.id);
+    const surahNumberRef = useRef<number | null>(surahNumber);
     useEffect(() => {
         reciterIdRef.current = reciter?.id;
     }, [reciter?.id]);
+    useEffect(() => {
+        surahNumberRef.current = surahNumber;
+    }, [surahNumber]);
 
     const { isPlaying: isRadioPlaying, updateRadioState: updateRadioState } = useGlobalRadio();
 
@@ -199,9 +204,16 @@ export function GlobalQuranPlayer() {
             if (audio.paused) {
                 audio.play().catch((err: unknown) => {
                     if (token !== loadTokenRef.current || isBenignAudioAbort(err)) return;
-                    const e = err as { name?: string };
+                    const e = err as { name?: string; message?: string };
                     const code = e?.name || 'PLAY_REJECTED';
-                    emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+                    emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn', {
+                        code,
+                        message: e?.message || `play() rejected (${code})`,
+                        host: getHostFromUrl(audio.currentSrc || audio.src),
+                        reciterId: reciter.id || 'unknown',
+                        platform: platformCapabilities.isNativeAndroid ? 'android' : 'web',
+                        module: 'audio/quran-player',
+                    });
                     const strings = getAudioReliabilityStrings();
                     setAudioError(strings.errorToast);
                     updateState({ isPlaying: false });
@@ -265,6 +277,8 @@ export function GlobalQuranPlayer() {
                 urls,
                 token,
                 isTokenCurrent: () => token === loadTokenRef.current,
+                reciterId: reciter.id,
+                module: 'audio/quran-player',
                 playbackSpeed: 1,
                 initialTimeSec: progress > 0 ? progress : undefined,
                 onElapsedSec: (sec) => {
@@ -353,8 +367,16 @@ export function GlobalQuranPlayer() {
                 audio.currentTime = 0;
                 audio.play().catch((err: unknown) => {
                     if (isBenignAudioAbort(err)) return;
-                    const e = err as { name?: string };
-                    emitAudioTilawahDiag(`PLAY_FAIL(${e?.name || 'REPEAT_ERR'})`, 'warn');
+                    const e = err as { name?: string; message?: string };
+                    const code = e?.name || 'REPEAT_ERR';
+                    emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn', {
+                        code,
+                        message: e?.message || `Repeat playback failed (${code})`,
+                        host: getHostFromUrl(audio.currentSrc || audio.src),
+                        reciterId: reciterIdRef.current || 'unknown',
+                        platform: platformCapabilities.isNativeAndroid ? 'android' : 'web',
+                        module: 'audio/quran-player',
+                    });
                     const strings = getAudioReliabilityStrings();
                     setAudioError(strings.errorToast);
                     updateState({ isPlaying: false });
@@ -370,11 +392,18 @@ export function GlobalQuranPlayer() {
         };
         const handleError = () => {
             if (isManagedLoadRef.current) return;
+            if (!audio.getAttribute('src')) return;
+            const src = audio.currentSrc || audio.src || '';
+            if (!src.startsWith('blob:') && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                setIsAudioLoading(false);
+                updateState({ isPlaying: false, isOfflineUnavailable: true });
+                logHandledOfflineAudio(surahNumberRef.current, reciterIdRef.current);
+                toast({ title: getOfflineAudioToastText() });
+                return;
+            }
             setIsAudioLoading(false);
             updateState({ isPlaying: false });
-            logStructuredMediaError(audio, reciterIdRef.current);
-            const code = audio.error?.code ? `MEDIA_ERR_${audio.error.code}` : 'MEDIA_ERR';
-            emitAudioTilawahDiag(`PLAY_FAIL(${code})`, 'warn');
+            logStructuredMediaError(audio, reciterIdRef.current, 'audio/quran-player');
             const strings = getAudioReliabilityStrings();
             setAudioError(strings.errorToast);
             toast({ title: strings.errorToast, variant: 'destructive' });

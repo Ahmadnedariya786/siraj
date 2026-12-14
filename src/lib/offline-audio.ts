@@ -265,24 +265,28 @@ export async function cacheSurahAudio(
 }
 
 /**
- * Resolves an audio URL for seamless playback: returns Blob URL if cached in CacheStorage,
- * or original online stream URL if not yet downloaded.
+ * Resolves an audio URL (or ordered mirror list) for seamless playback: returns Blob URL
+ * if any candidate URL is cached in CacheStorage, or the primary online stream URL otherwise.
  */
-export async function resolveAudioPlaybackUrl(onlineUrl: string): Promise<string> {
-  if (typeof window === 'undefined' || !('caches' in window)) return onlineUrl;
+export async function resolveAudioPlaybackUrl(onlineUrlOrUrls: string | string[]): Promise<string> {
+  const candidates = Array.isArray(onlineUrlOrUrls) ? onlineUrlOrUrls.filter(Boolean) : [onlineUrlOrUrls].filter(Boolean);
+  const fallback = candidates[0] || '';
+  if (typeof window === 'undefined' || !('caches' in window) || candidates.length === 0) return fallback;
 
   try {
     const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
-    const match = await cache.match(onlineUrl);
-    if (match) {
-      const blob = await match.blob();
-      return URL.createObjectURL(blob);
+    for (const url of candidates) {
+      const match = await cache.match(url);
+      if (match) {
+        const blob = await match.blob();
+        return URL.createObjectURL(blob);
+      }
     }
   } catch {
     // Fallback directly to online URL
   }
 
-  return onlineUrl;
+  return fallback;
 }
 
 export interface ReciterStorageMeta {
@@ -530,37 +534,62 @@ export function getOfflineAudioToastText(): string {
       localStorage.getItem('i18nextLng') ||
       'en';
     if (lang.toLowerCase().startsWith('ur')) {
-      return 'آف لائن — آڈیو سٹریم دستیاب نہیں۔ محفوظ شدہ سورتیں سنیں یا انٹرنیٹ سے جڑیں۔';
+      return 'آف لائن: سٹریم دستیاب نہیں - آف لائن سننے کے لیے یہ سورت ڈاؤن لوڈ کریں';
     }
   } catch {
     // Fallback to English
   }
-  return 'Offline — audio stream unavailable. Try cached surahs or reconnect.';
+  return 'Offline: stream unavailable - download this surah for offline';
 }
 
-export function logHandledOfflineAudio(surahNumber: number | null, reciterId?: string): void {
-  console.info('[handled-offline] [audio/quran-player] Stream unavailable offline; track not cached', {
+export function logHandledOfflineAudio(
+  surahNumber: number | null,
+  reciterId?: string,
+  options?: {
+    ayahNumber?: number;
+    host?: string;
+    module?: 'audio/tilawah' | 'audio/quran-player';
+  }
+): void {
+  const moduleName = options?.module || 'audio/quran-player';
+  const platform = platformCapabilities.isNativeAndroid ? 'android' : 'web';
+  console.info(`[handled-offline] [${moduleName}] Stream unavailable offline; track not cached`, {
     surahNumber,
+    ...(typeof options?.ayahNumber === 'number' ? { ayahNumber: options.ayahNumber } : {}),
     reciterId: reciterId || 'unknown',
+    ...(options?.host ? { host: options.host } : {}),
+    platform,
+    module: moduleName,
   });
 }
 
-export function logStructuredMediaError(audio: HTMLAudioElement | null, reciterId?: string): void {
-  const code = audio?.error?.code ?? null;
-  const message = audio?.error?.message || undefined;
-  let srcHost = 'unknown';
+export function logStructuredMediaError(
+  audio: HTMLAudioElement | null,
+  reciterId?: string,
+  moduleName: 'audio/tilawah' | 'audio/quran-player' = 'audio/quran-player',
+  fallbackCode?: string,
+  fallbackMessage?: string
+): void {
+  const rawCode = audio?.error?.code;
+  const code = rawCode ? `MEDIA_ERR_${rawCode}` : (fallbackCode || 'MEDIA_ERR');
+  const message = audio?.error?.message || fallbackMessage || `Audio playback failed (${code})`;
+  let host = 'unknown';
   try {
     const rawSrc = audio?.currentSrc || audio?.src;
     if (rawSrc) {
-      srcHost = rawSrc.startsWith('blob:') ? 'blob-cache' : (new URL(rawSrc).host || 'local');
+      host = rawSrc.startsWith('blob:') ? 'offline-cache' : (new URL(rawSrc).host || 'local');
     }
   } catch {
-    srcHost = 'invalid-url';
+    host = 'invalid-url';
   }
-  console.error('[audio/quran-player] MediaError', {
+  const platform = platformCapabilities.isNativeAndroid ? 'android' : 'web';
+  console.error(`[${moduleName}] MediaError`, {
     code,
     message,
-    srcHost,
+    host,
+    srcHost: host,
     reciterId: reciterId || 'unknown',
+    platform,
+    module: moduleName,
   });
 }
