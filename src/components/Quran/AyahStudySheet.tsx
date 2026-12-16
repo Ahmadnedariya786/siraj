@@ -59,6 +59,7 @@ interface AyahStudySheetProps {
   onClose: () => void;
   surahNumber: number;
   initialAyah?: number;
+  initialTab?: StudyTab;
   currentPage?: number;
   onOpenClipStudio?: (surah: number, ayah: number) => void;
 }
@@ -265,6 +266,7 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
   onClose,
   surahNumber,
   initialAyah = 1,
+  initialTab,
   currentPage = 1,
   onOpenClipStudio,
 }) => {
@@ -288,7 +290,7 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
     () => getSajdahForAyah(surahNumber, activeAyah, sajdahMadhab),
     [surahNumber, activeAyah, sajdahMadhab],
   );
-  const [activeTab, setActiveTab] = useState<StudyTab>('translation');
+  const [activeTab, setActiveTab] = useState<StudyTab>(initialTab || 'translation');
   const [fontSizeOffset, setFontSizeOffset] = useState<number>(0); // -2 to +6
 
   // Arabic & Translation state
@@ -388,11 +390,17 @@ export const AyahStudySheet: React.FC<AyahStudySheetProps> = ({
   const surahInfo = useMemo(() => quranService.getSurahInfo(surahNumber), [surahNumber]);
   const totalAyahs = surahInfo ? surahInfo.numberOfAyahs : 7;
 
-  // Sync initial ayah when props change
+  // Sync initial ayah and tab when props or open state change
   useEffect(() => {
     setActiveAyah(initialAyah);
     setHifzRangeEnd(Math.min(totalAyahs, initialAyah + 3));
   }, [initialAyah, totalAyahs]);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
 
   // Listen to external color bookmarks changes
   useEffect(() => {

@@ -1496,6 +1496,44 @@ export default function RamadanMode() {
             </p>
           </Card>
 
+          {/* ── Huffaz Taraweeh Revision Entry Card ── */}
+          <button
+            type="button"
+            data-testid="ramadan-huffaz-entry-card"
+            onClick={() => navigate("/huffaz-taraweeh")}
+            className="w-full p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left rtl:text-right transition-colors hover:border-[var(--accent)] active:scale-[0.99]"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--border)",
+            }}
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
+              >
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
+                  {strings.huffazCardTitle}
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                  {strings.huffazCardSub}
+                </p>
+              </div>
+            </div>
+            <span
+              className="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap"
+              style={{
+                background: "var(--accent-soft)",
+                color: "var(--accent-text)",
+              }}
+            >
+              {strings.huffazCardAction}
+            </span>
+          </button>
+
           {/* ── Ramadan Progress Summary (Theme Harmonized) ── */}
           <Card
             className="p-4 border"

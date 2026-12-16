@@ -152,6 +152,7 @@ const KNOWN_STORAGE_KEYS: readonly string[] = [
   'quiz-active-event', 'quiz-notification-settings', 'quiz-last-notifications',
   // Favorites & social
   'favorites', 'islamic-names-favorites', 'mood-history', 'ramadan-activity', 'ramadan-data',
+  'siraj_huffaz_taraweeh_v1',
   'duas-favorites', 'zakat-calc-history', 'preferred-currency', 'noor_zakat_currency',
   'suhoor_precaution_min', 'maghrib_ihtiyat_min',
   // Seerah / Qisas / Hadith readers

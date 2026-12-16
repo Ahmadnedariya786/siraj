@@ -105,6 +105,7 @@ const PROTECTED_KEY_PATTERNS: RegExp[] = [
   // Eid, Ramadan, Currency & Financial Precautions
   /^eid[_-](?:checklist[_-]data|prayer|greeting)$/,
   /^ramadan[_-](?:data|activity)$/,
+  /^siraj[_-]huffaz[_-]taraweeh[_-]v1$/,
   /^noor[_-]zakat[_-]currency$/,
   /^preferred[_-]currency$/,
   /^suhoor[_-]precaution[_-]min$/,

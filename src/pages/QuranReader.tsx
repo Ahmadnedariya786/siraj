@@ -58,7 +58,7 @@ import { useLanguage } from '@/contexts/LanguageContext-new';
 import { getQuranUIStrings } from '@/lib/quran-guide-i18n';
 import { useTilawah } from '@/contexts/TilawahContext';
 import { quranFeaturesService } from '@/lib/quran-features';
-import { AyahStudySheet } from '@/components/Quran/AyahStudySheet';
+import { AyahStudySheet, type StudyTab } from '@/components/Quran/AyahStudySheet';
 import { updateAutoMovingBookmarks } from '@/lib/quran-bookmarks';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import {
@@ -123,13 +123,20 @@ export default function QuranReader() {
   });
 
   // Global Madinah Mushaf Page (1..604)
-  // Priority: 1. Valid ?page= query param; 2. Canonical SURAH_START_PAGES for routeSurahId
-  // NEVER let stale LS_LAST_PAGE hijack direct Surah navigation!
+  // Priority: 1. Valid ?page= query param; 2. Canonical (routeSurahId, ?ayah=) resolution; 3. SURAH_START_PAGES
+  // NEVER let stale LS_LAST_PAGE hijack direct Surah/Juz/Ayah navigation!
   const [mushafPageNumber, setMushafPageNumber] = useState<number>(() => {
     const pageParam = searchParams.get('page');
     if (pageParam) {
       const p = parseInt(pageParam, 10);
       if (!isNaN(p) && p >= 1 && p <= 604) return p;
+    }
+    const ayahParam = searchParams.get('ayah');
+    if (ayahParam) {
+      const a = parseInt(ayahParam, 10);
+      if (!isNaN(a) && a >= 1) {
+        return getKnownPageForAyah(routeSurahId, a) ?? getPageForSurahAndAyah(routeSurahId, a);
+      }
     }
     return SURAH_START_PAGES[routeSurahId] || 1;
   });
@@ -138,7 +145,9 @@ export default function QuranReader() {
   const [showStudySheet, setShowStudySheet] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [studyInitialAyah, setStudyInitialAyah] = useState(1);
+  const [studyInitialTab, setStudyInitialTab] = useState<StudyTab>('translation');
   const [studySurah, setStudySurah] = useState(routeSurahId);
+  const lastDeepLinkedHifzRef = useRef<string>('');
 
   // Siraj Clip Studio state
   const [showClipStudio, setShowClipStudio] = useState(false);
@@ -387,15 +396,27 @@ export default function QuranReader() {
     }
   }, [surahNum]);
 
-  // Sync with route param and query searchParams (?page=)
+  // Sync with route param and query searchParams (?page=, ?ayah=, ?hifz=1)
   useEffect(() => {
     const pageParam = searchParams.get('page');
+    const ayahParam = searchParams.get('ayah');
+    const hifzParam = searchParams.get('hifz');
+    const parsedAyah = ayahParam ? parseInt(ayahParam, 10) : NaN;
+    const hasValidAyah = !isNaN(parsedAyah) && parsedAyah >= 1;
+
+    let cancelled = false;
     let targetPage = SURAH_START_PAGES[routeSurahId] || 1;
+    let needsAsyncResolve = false;
+
     if (pageParam) {
       const parsedPage = parseInt(pageParam, 10);
       if (!isNaN(parsedPage) && parsedPage >= 1 && parsedPage <= 604) {
         targetPage = parsedPage;
       }
+    } else if (hasValidAyah) {
+      const known = getKnownPageForAyah(routeSurahId, parsedAyah);
+      targetPage = known ?? getPageForSurahAndAyah(routeSurahId, parsedAyah);
+      needsAsyncResolve = known === null;
     }
 
     if (targetPage !== mushafPageNumber) {
@@ -405,11 +426,37 @@ export default function QuranReader() {
       setSurahNum(routeSurahId);
     }
 
+    // Open Hifz Loop tab directly when deep-linked via ?hifz=1 (e.g. from Huffaz Taraweeh Hub)
+    if (hifzParam === '1') {
+      const hifzKey = `${routeSurahId}:${hasValidAyah ? parsedAyah : 1}:${hifzParam}`;
+      if (lastDeepLinkedHifzRef.current !== hifzKey) {
+        lastDeepLinkedHifzRef.current = hifzKey;
+        setStudySurah(routeSurahId);
+        setStudyInitialAyah(hasValidAyah ? parsedAyah : 1);
+        setStudyInitialTab('hifz');
+        setShowStudySheet(true);
+      }
+    } else {
+      lastDeepLinkedHifzRef.current = '';
+    }
+
     // If navigated to a DIFFERENT surah while audio is playing in background,
     // turn off autoFollow so the reader is not yanked back to the playing surah!
     if (isPlaying && currentSurah > 0 && currentSurah !== routeSurahId) {
       setAutoFollow(false);
     }
+
+    if (needsAsyncResolve && hasValidAyah) {
+      resolveMushafPageForAyah(routeSurahId, parsedAyah).then((resolvedPage) => {
+        if (!cancelled && resolvedPage >= 1 && resolvedPage <= 604) {
+          setMushafPageNumber((prev) => (prev === resolvedPage ? prev : resolvedPage));
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeSurahId, searchParams]);
 
@@ -712,6 +759,7 @@ export default function QuranReader() {
     const a = aNum || 1;
     setStudySurah(s);
     setStudyInitialAyah(a);
+    setStudyInitialTab('translation');
     setShowStudySheet(true);
   };
 
@@ -1103,6 +1151,11 @@ export default function QuranReader() {
               pageNumber={mushafPageNumber}
               surahNumber={surahNum}
               targetSurahNumber={routeSurahId}
+              targetAyahNumber={(() => {
+                const raw = searchParams.get('ayah');
+                const parsed = raw ? parseInt(raw, 10) : NaN;
+                return !isNaN(parsed) && parsed >= 1 ? parsed : undefined;
+              })()}
               surfaceMode={surfaceMode}
               showTajweed={showTajweed}
               lineFormat={lineFormat}
@@ -1715,6 +1768,7 @@ export default function QuranReader() {
           onClose={() => setShowStudySheet(false)}
           surahNumber={studySurah}
           initialAyah={studyInitialAyah}
+          initialTab={studyInitialTab}
           currentPage={mushafPageNumber}
           onOpenClipStudio={handleOpenClipStudio}
         />

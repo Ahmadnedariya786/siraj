@@ -94,6 +94,9 @@ export interface RamadanModeStrings {
   resetModalCancel: string;
   resetModalConfirm: string;
   toastResetDone: string;
+  huffazCardTitle: string;
+  huffazCardSub: string;
+  huffazCardAction: string;
 }
 
 const EN_STRINGS: RamadanModeStrings = {
@@ -207,6 +210,9 @@ const EN_STRINGS: RamadanModeStrings = {
   resetModalCancel: 'Cancel',
   resetModalConfirm: 'Reset Totals',
   toastResetDone: 'Ramadan tracker reset cleanly',
+  huffazCardTitle: 'Huffaz Taraweeh Revision →',
+  huffazCardSub: '30-Juz Daur matrix, Mutashabihat & night log',
+  huffazCardAction: 'Open Hub',
 };
 
 const UR_STRINGS: RamadanModeStrings = {
@@ -319,6 +325,9 @@ const UR_STRINGS: RamadanModeStrings = {
   resetModalCancel: 'منسوخ کریں',
   resetModalConfirm: 'ری سیٹ کریں',
   toastResetDone: 'رمضان ٹریکر کامیابی سے ری سیٹ ہو گیا',
+  huffazCardTitle: 'حفاظِ تراویح مراجعت ←',
+  huffazCardSub: '۳۰ پاروں کا دور، متشابہات اور تراویح موقف ریکارڈ',
+  huffazCardAction: 'حب کھولیں',
 };
 
 export function getRamadanStrings(lang: ContentLang | string): RamadanModeStrings {

@@ -41,6 +41,7 @@ interface InteractiveMushafPageProps {
   pageNumber: number;
   surahNumber: number;
   targetSurahNumber?: number;
+  targetAyahNumber?: number;
   surfaceMode: InteractiveMushafSurface;
   showTajweed: boolean;
   lineFormat?: MushafLineFormat;
@@ -311,6 +312,7 @@ function InteractiveMushafPageComponent({
   pageNumber,
   surahNumber,
   targetSurahNumber,
+  targetAyahNumber,
   surfaceMode,
   showTajweed,
   lineFormat,
@@ -361,6 +363,7 @@ function InteractiveMushafPageComponent({
   }, [onPageLoaded]);
 
   const lastReported7LRef = useRef<{ subPage: number; totalParts: number }>({ subPage: 0, totalParts: 0 });
+  const lastHandledTargetAyahRef = useRef<string>('');
   const mushafLinesContainerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -895,6 +898,32 @@ function InteractiveMushafPageComponent({
       }
     }
   }, [safeSubPage, totalParts7L, activeFormat]);
+
+  // Deep-link positioning for 7-Line mode: snap to whichever 7L part holds targetAyahNumber
+  useEffect(() => {
+    if (!targetAyahNumber || targetAyahNumber <= 0 || isPlaying || activeFormat !== 7 || subPages7L.length <= 1) {
+      return;
+    }
+    const targetSurah = targetSurahNumber || surahNumber;
+    const key = `${pageNumber}:${targetSurah}:${targetAyahNumber}`;
+    if (lastHandledTargetAyahRef.current === key) return;
+
+    for (let p = 1; p <= subPages7L.length; p++) {
+      const pBlocks = subPages7L[p - 1] || [];
+      const inThisPart = pBlocks.some(
+        (b) =>
+          b.type === 'ayah-line' &&
+          b.tokens.some((t) => t.surahNumber === targetSurah && t.verseNumber === targetAyahNumber)
+      );
+      if (inThisPart) {
+        lastHandledTargetAyahRef.current = key;
+        if (safeSubPage !== p) {
+          onSubPage7LChangeRef.current?.(p, subPages7L.length);
+        }
+        break;
+      }
+    }
+  }, [pageNumber, surahNumber, targetSurahNumber, targetAyahNumber, isPlaying, activeFormat, subPages7L, safeSubPage]);
 
   // Tilawah auto-flip for 7-Line mode (switches between Part 1, Part 2, etc.)
   useEffect(() => {

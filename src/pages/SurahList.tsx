@@ -1528,6 +1528,18 @@ export default function SurahList() {
               </span>
             </button>
           </div>
+
+          <div className="w-full flex items-center justify-end">
+            <button
+              type="button"
+              data-testid="quran-hub-huffaz-pill"
+              onClick={() => navigate("/huffaz-taraweeh")}
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--accent-text)] transition-colors active:scale-95 shadow-xs"
+            >
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span>{language === "ur" ? "حفاظ دور ←" : "Huffaz Daur →"}</span>
+            </button>
+          </div>
         </div>
 
         {/* VERSE OF THE DAY CARD (On Surahs Tab) */}

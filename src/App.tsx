@@ -302,6 +302,7 @@ const IslamicCalendar = lazy(() => import("./pages/IslamicCalendar"));
 const Ebooks = lazy(() => import("./pages/EbooksModern"));
 const QazaPage = lazy(() => import("./pages/QazaPage"));
 const RamadanMode = lazy(() => import("./pages/RamadanMode"));
+const HuffazTaraweeh = lazy(() => import("./pages/HuffazTaraweeh"));
 
 const NotificationHistory = lazy(() => import("./pages/NotificationHistory"));
 const NamesOfAllah = lazy(() => import("./pages/NamesOfAllah"));
@@ -500,6 +501,7 @@ function AppRoutes() {
           <Route path="/sajdah" element={<SajdahTracker />} />
           <Route path="/services/sajdah" element={<SajdahTracker />} />
           <Route path="/ramadan" element={<RamadanMode />} />
+          <Route path="/huffaz-taraweeh" element={<HuffazTaraweeh />} />
           <Route path="/menstrual-mode" element={<Navigate to="/noor-cycle" replace />} />
           <Route path="/enhanced-menstrual-mode" element={<Navigate to="/noor-cycle" replace />} />
           <Route path="/noor-cycle" element={<HaidhTracker />} />

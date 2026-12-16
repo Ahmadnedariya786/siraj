@@ -126,6 +126,8 @@ export interface AppUIStrings {
   eidChecklistSub: string;
   ramadanMode: string;
   ramadanModeSub: string;
+  huffazTaraweeh: string;
+  huffazTaraweehSub: string;
 
   // Home Dashboard & Prayers
   prayerTimes: string;
@@ -339,6 +341,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: 'Sunnahs & preparation guide',
     ramadanMode: 'Ramadan Mode',
     ramadanModeSub: 'Fasting tracker, Suhoor & Iftar, Quran',
+    huffazTaraweeh: 'Huffaz Taraweeh',
+    huffazTaraweehSub: '30-Juz Daur & Taraweeh revision',
 
     prayerTimes: 'Prayer Times',
     changeCity: 'Change City',
@@ -544,6 +548,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: 'السنن والاستعداد للعيد',
     ramadanMode: 'وضع رمضان',
     ramadanModeSub: 'متابعة الصيام والسحور والإفطار والقرآن',
+    huffazTaraweeh: 'مراجعة الحفّاظ للتراويح',
+    huffazTaraweehSub: 'دور ٣٠ جزءاً وتتبع ليالي التراويح',
 
     prayerTimes: 'أوقات الصلاة',
     changeCity: 'تغيير المدينة',
@@ -749,6 +755,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: 'عید کی مسنون تیاری',
     ramadanMode: 'رمضان موڈ',
     ramadanModeSub: 'روزہ، سحری و افطار اور تلاوت ٹریکر',
+    huffazTaraweeh: 'حفاظِ تراویح مراجعت',
+    huffazTaraweehSub: '۳۰ پاروں کا دور اور تراویح کی تیاری',
 
     prayerTimes: 'اوقات نماز',
     changeCity: 'شہر تبدیل کریں',
@@ -954,6 +962,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: 'ঈদের সুন্নতি প্রস্তুতি',
     ramadanMode: 'রমজান মোড',
     ramadanModeSub: 'রোজা, সেহরি, ইফতার ও কুরআন ট্র্যাকার',
+    huffazTaraweeh: 'হুফফাজ তারাবিহ',
+    huffazTaraweehSub: '৩০ পারা দাওর ও তারাবিহ রিভিশন',
 
     prayerTimes: 'নামাজের সময়সূচি',
     changeCity: 'শহর পরিবর্তন',
@@ -1159,6 +1169,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: 'Сунны подготовки к Иду',
     ramadanMode: 'Режим Рамадана',
     ramadanModeSub: 'Пост, сухур и ифтар, Коран-трекер',
+    huffazTaraweeh: 'Таравих для хафизов',
+    huffazTaraweehSub: 'Повторение 30 джузов и таравих',
 
     prayerTimes: 'Время намаза',
     changeCity: 'Сменить город',
@@ -1364,6 +1376,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     eidChecklistSub: "Préparatifs et sunnahs de l'Aïd",
     ramadanMode: 'Mode Ramadan',
     ramadanModeSub: 'Suivi du jeûne, Suhoor, Iftar et Coran',
+    huffazTaraweeh: 'Révision Tarawih Huffaz',
+    huffazTaraweehSub: 'Daur des 30 Juz & suivi Tarawih',
 
     prayerTimes: 'Horaires de Prière',
     changeCity: 'Changer de Ville',
