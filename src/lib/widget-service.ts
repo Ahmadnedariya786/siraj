@@ -13,7 +13,7 @@ import {
   syncPrayerData,
   syncDailyContent,
 } from './widgetBridge';
-import { computeFullPrayerSchedule, getCalculationMethod } from './prayer-times';
+import { computeFullPrayerSchedule, getCalculationMethod, getFastingWindows } from './prayer-times';
 import { evaluateMakruhState } from './makruh-times';
 import { getMadhab, get24HourTime } from './storage';
 import { isNativePlatform } from './capacitor-utils';
@@ -333,6 +333,7 @@ export function buildPrayerPayload(
       const dateKey = `${year}-${month}-${dayNum}`;
 
       const dayHijri = getUnifiedWidgetHijri(dayDate);
+      const dayFastWindows = getFastingWindows(dayDate, { latitude, longitude, locationName: locationLabel }, { is24h });
 
       upcomingDays.push({
         dateKey,
@@ -355,6 +356,10 @@ export function buildPrayerPayload(
         makruhSunsetStartMs: dayGhurub?.start.getTime() || (daySunsetMs - 15 * 60 * 1000),
         makruhSunsetEndMs: dayGhurub?.end.getTime() || daySunsetMs,
         makruhSunsetEndFormatted: dayGhurub?.endFormatted || daySunsetFormatted,
+        suhoorEpochMs: dayFastWindows.suhoorEnds.getTime(),
+        iftarEpochMs: dayFastWindows.iftar.getTime(),
+        suhoorFormatted: dayFastWindows.suhoorEndsFormatted,
+        iftarFormatted: dayFastWindows.iftarFormatted,
       });
     }
 
@@ -369,9 +374,10 @@ export function buildPrayerPayload(
       typeof calculateQiblaBearing === 'function' ? Math.round(calculateQiblaBearing(latitude, longitude)) : undefined;
     const qiblaDistanceKm =
       typeof calculateDistanceToKaabaKm === 'function' ? Math.round(calculateDistanceToKaabaKm(latitude, longitude)) : undefined;
+    const todayFastWindows = getFastingWindows(now, { latitude, longitude, locationName: locationLabel }, { is24h, now });
     const ramadanSummary =
       typeof computeRamadanWidgetSummary === 'function'
-        ? computeRamadanWidgetSummary(now, { suhoorTime: fajrItem?.startTimeFormatted, iftarTime: maghribItem?.startTimeFormatted })
+        ? computeRamadanWidgetSummary(now, { suhoorTime: todayFastWindows.suhoorEndsFormatted, iftarTime: todayFastWindows.iftarFormatted })
         : null;
 
     return {
@@ -439,6 +445,12 @@ export function buildPrayerPayload(
       upcomingEidName: ramadanSummary?.nextEid?.name,
       daysUntilEid: ramadanSummary?.nextEid?.daysRemaining,
       eidProgress: ramadanSummary?.nextEid?.progress,
+      suhoorTime: todayFastWindows.suhoorEndsFormatted,
+      iftarTime: todayFastWindows.iftarFormatted,
+      suhoorEpochMs: todayFastWindows.suhoorEnds.getTime(),
+      iftarEpochMs: todayFastWindows.iftar.getTime(),
+      tomorrowSuhoorEpochMs: todayFastWindows.tomorrowSuhoorEnds.getTime(),
+      suhoorPrecautionMin: todayFastWindows.precautionMinutes,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayload error:', err);
@@ -638,6 +650,7 @@ export async function buildPrayerPayloadChunked(
       const dayNum = String(dayDate.getDate()).padStart(2, '0');
       const dateKey = `${year}-${month}-${dayNum}`;
       const dayHijri = getUnifiedWidgetHijri(dayDate);
+      const dayFastWindows = getFastingWindows(dayDate, { latitude, longitude, locationName: locationLabel }, { is24h });
 
       upcomingDays.push({
         dateKey,
@@ -660,6 +673,10 @@ export async function buildPrayerPayloadChunked(
         makruhSunsetStartMs: dayGhurub?.start.getTime() || (daySunsetMs - 15 * 60 * 1000),
         makruhSunsetEndMs: dayGhurub?.end.getTime() || daySunsetMs,
         makruhSunsetEndFormatted: dayGhurub?.endFormatted || daySunsetFormatted,
+        suhoorEpochMs: dayFastWindows.suhoorEnds.getTime(),
+        iftarEpochMs: dayFastWindows.iftar.getTime(),
+        suhoorFormatted: dayFastWindows.suhoorEndsFormatted,
+        iftarFormatted: dayFastWindows.iftarFormatted,
       });
     }
 
@@ -674,9 +691,10 @@ export async function buildPrayerPayloadChunked(
       typeof calculateQiblaBearing === 'function' ? Math.round(calculateQiblaBearing(latitude, longitude)) : undefined;
     const qiblaDistanceKm =
       typeof calculateDistanceToKaabaKm === 'function' ? Math.round(calculateDistanceToKaabaKm(latitude, longitude)) : undefined;
+    const todayFastWindows = getFastingWindows(now, { latitude, longitude, locationName: locationLabel }, { is24h, now });
     const ramadanSummary =
       typeof computeRamadanWidgetSummary === 'function'
-        ? computeRamadanWidgetSummary(now, { suhoorTime: fajrItem?.startTimeFormatted, iftarTime: maghribItem?.startTimeFormatted })
+        ? computeRamadanWidgetSummary(now, { suhoorTime: todayFastWindows.suhoorEndsFormatted, iftarTime: todayFastWindows.iftarFormatted })
         : null;
 
     return {
@@ -736,6 +754,12 @@ export async function buildPrayerPayloadChunked(
       upcomingEidName: ramadanSummary?.nextEid?.name,
       daysUntilEid: ramadanSummary?.nextEid?.daysRemaining,
       eidProgress: ramadanSummary?.nextEid?.progress,
+      suhoorTime: todayFastWindows.suhoorEndsFormatted,
+      iftarTime: todayFastWindows.iftarFormatted,
+      suhoorEpochMs: todayFastWindows.suhoorEnds.getTime(),
+      iftarEpochMs: todayFastWindows.iftar.getTime(),
+      tomorrowSuhoorEpochMs: todayFastWindows.tomorrowSuhoorEnds.getTime(),
+      suhoorPrecautionMin: todayFastWindows.precautionMinutes,
     };
   } catch (err) {
     console.warn('[WidgetService] buildPrayerPayloadChunked error:', err);

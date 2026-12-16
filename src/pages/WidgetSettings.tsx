@@ -35,13 +35,13 @@ import { useLanguage } from '@/contexts/LanguageContext-new';
 import { usePrayerTimes } from '@/hooks/usePrayerTimes';
 import { useIslamicCalendar } from '@/hooks/useIslamicCalendar';
 import { loadStoredLocation } from '@/lib/location-state';
-import { computeFullPrayerSchedule, getCalculationMethod } from '@/lib/prayer-times';
+import { computeFullPrayerSchedule, getCalculationMethod, getFastingWindows } from '@/lib/prayer-times';
 import { evaluateMakruhState } from '@/lib/makruh-times';
 import { getMadhab, get24HourTime } from '@/lib/storage';
 import { WidgetService, getUnifiedWidgetHijri } from '@/lib/widget-service';
 import { getStoredHijriOffset } from '@/lib/hijri-date';
 import { calculateQiblaBearing, calculateDistanceToKaabaKm, getCardinalDirection } from '@/lib/qibla';
-import { computeRamadanWidgetSummary } from '@/lib/widget-ramadan';
+import { computeRamadanWidgetSummary, stripTimeMeridiem } from '@/lib/widget-ramadan';
 import { NAMES_OF_ALLAH } from '@/components/NamesOfAllahData';
 import {
   getWidgetInstanceConfig,
@@ -171,6 +171,7 @@ export const WidgetSettings: React.FC = () => {
 
   const [materialYouDynamicHex, setMaterialYouDynamicHex] = useState<string | null>(null);
   const [previewNameOffset, setPreviewNameOffset] = useState<number>(0);
+  const [ramadanPreviewPhase, setRamadanPreviewPhase] = useState<'auto' | 'pre' | 'in'>('auto');
 
   useEffect(() => {
     const syncOffset = () => setHijriOffset(getStoredHijriOffset());
@@ -275,14 +276,17 @@ export const WidgetSettings: React.FC = () => {
       }
     };
     updateTime();
-    const intervalMs = resolveTickIntervalMs(config.tickMode ?? 'adaptive', {
-      screenOn: true,
-      charging: false,
-      interactive: true,
-    });
+    const intervalMs =
+      previewTab === 'ramadan_countdown'
+        ? 1000
+        : resolveTickIntervalMs(config.tickMode ?? 'adaptive', {
+            screenOn: true,
+            charging: false,
+            interactive: true,
+          });
     const interval = setInterval(updateTime, intervalMs);
     return () => clearInterval(interval);
-  }, [config.tickMode]);
+  }, [config.tickMode, previewTab]);
 
   // Authoritative location resolution: latest stored location-storage -> hook -> Chhāpi, India
   const activeLocation = useMemo(() => {
@@ -639,14 +643,31 @@ export const WidgetSettings: React.FC = () => {
   }, [lat, lon]);
 
   const ramadanPreviewData = useMemo(() => {
-    const fajrSlot = prayerStripMeta.slots.find((s) => s.id === 'fajr');
-    const maghribSlot = prayerStripMeta.slots.find((s) => s.id === 'maghrib');
-    return computeRamadanWidgetSummary(new Date(nowTick), {
+    const nowDate = new Date(nowTick);
+    const is24h = get24HourTime();
+    const fw = getFastingWindows(nowDate, { latitude: lat, longitude: lon }, { is24h, now: nowDate });
+    const summary = computeRamadanWidgetSummary(nowDate, {
       hijriOffset,
-      suhoorTime: fajrSlot?.time || '05:10',
-      iftarTime: maghribSlot?.time || '18:15',
+      suhoorTime: fw.suhoorEndsFormatted,
+      iftarTime: fw.iftarFormatted,
     });
-  }, [nowTick, hijriOffset, prayerStripMeta.slots]);
+    const remainingMs = Math.max(0, fw.nextEventEpochMs - nowTick);
+    const totSec = Math.floor(remainingMs / 1000);
+    const hrs = Math.floor(totSec / 3600);
+    const mins = Math.floor((totSec % 3600) / 60);
+    const secs = totSec % 60;
+    const countdownHms = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    const hijriLabel = config.hijriScript === 'latin' ? hijriPair.hijriLatin : hijriPair.hijriArabic;
+    return {
+      ...summary,
+      suhoorDisplay: stripTimeMeridiem(fw.suhoorEndsFormatted),
+      iftarDisplay: stripTimeMeridiem(fw.iftarFormatted),
+      isIftarNext: fw.nextEvent === 'iftar',
+      countdownHms,
+      hijriLabel,
+      precautionMinutes: fw.precautionMinutes,
+    };
+  }, [nowTick, hijriOffset, lat, lon, config.hijriScript, hijriPair.hijriLatin, hijriPair.hijriArabic]);
 
   const dailyNamePreview = useMemo(() => {
     const fajrEpoch = prayerStripMeta.slots.find((s) => s.id === 'fajr')?.epochMs;
@@ -1947,59 +1968,201 @@ export const WidgetSettings: React.FC = () => {
               </div>
             )}
 
-            {/* ══════ PREVIEW 9: RAMADAN COUNTDOWN (4x1) ══════ */}
-            {previewTab === 'ramadan_countdown' && (
-              <div className="space-y-2" style={scrimRowStyle}>
-                <div
-                  data-testid="ramadan-preview-card"
-                  onClick={() => navigate('/ramadan')}
-                  className="flex items-center gap-3 cursor-pointer"
-                >
-                  <div className="relative w-12 h-12 shrink-0 flex items-center justify-center">
-                    <svg viewBox="0 0 60 60" className="w-full h-full -rotate-90">
-                      <circle cx="30" cy="30" r="24" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="4.5" />
-                      <circle
-                        cx="30"
-                        cy="30"
-                        r="24"
-                        fill="none"
-                        stroke={activePreset.accentHex}
-                        strokeWidth="4.5"
-                        strokeLinecap="round"
-                        strokeDasharray={2 * Math.PI * 24}
-                        strokeDashoffset={2 * Math.PI * 24 * (1 - ramadanPreviewData.ramadanProgress)}
-                      />
-                    </svg>
-                    <span className="absolute text-[9.5px] font-bold font-mono" style={{ color: activePreset.accentHex }}>
-                      {ramadanPreviewData.isRamadan ? `${ramadanPreviewData.ramadanDay}/30` : `${ramadanPreviewData.daysUntilRamadan}d`}
-                    </span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-bold truncate" style={{ color: activePreset.textHex }}>
-                      {ramadanPreviewData.headline}
-                    </div>
-                    <div className="text-[11px] truncate mt-0.5" style={{ color: activePreset.subHex }}>
-                      Suhoor {ramadanPreviewData.suhoorTime} • Iftar {ramadanPreviewData.iftarTime}
-                    </div>
-                  </div>
-                  {ramadanPreviewData.nextEid && (
-                    <span
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0"
+            {/* ══════ PREVIEW 9: RAMADAN COUNTDOWN (4x1 KASHKOL 3-COLUMN PILL CARD) ══════ */}
+            {previewTab === 'ramadan_countdown' && (() => {
+              const previewIsInRamadan =
+                ramadanPreviewPhase === 'in'
+                  ? true
+                  : ramadanPreviewPhase === 'pre'
+                    ? false
+                    : ramadanPreviewData.isRamadan;
+              const previewDayNum = ramadanPreviewData.isRamadan
+                ? ramadanPreviewData.ramadanDay
+                : 12;
+              const statusMicro = previewIsInRamadan
+                ? `Ramadan · Day ${previewDayNum}/30`
+                : `Ramadan · ${ramadanPreviewData.daysUntilRamadan}d`;
+              const footerText = config.showCity
+                ? `${displayCity.split(',')[0]} • ${ramadanPreviewData.hijriLabel}`
+                : ramadanPreviewData.hijriLabel;
+
+              // Relative contrast ink for highlighted pill (supports both #hex and circadian var)
+              const activePillInk = (() => {
+                const hex = activePreset.accentHex;
+                if (!hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) return '#0B0E14';
+                const full = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;
+                const r = parseInt(full.slice(1, 3), 16) / 255;
+                const g = parseInt(full.slice(3, 5), 16) / 255;
+                const b = parseInt(full.slice(5, 7), 16) / 255;
+                const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+                return lum > 0.45 ? '#0B0E14' : '#FFFFFF';
+              })();
+
+              const isIftarHighlight = ramadanPreviewData.isIftarNext;
+
+              return (
+                <div className="space-y-2.5" style={scrimRowStyle}>
+                  {/* Pre-Ramadan vs In-Ramadan Preview Toggle */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className="inline-flex items-center p-0.5 rounded-full border text-[10px] font-bold"
                       style={{
                         borderColor: activePreset.borderHex,
-                        color: activePreset.accentHex,
-                        backgroundColor: 'rgba(255,255,255,0.08)',
+                        backgroundColor: 'rgba(255,255,255,0.06)',
                       }}
+                      role="group"
+                      aria-label="Ramadan preview state toggle"
                     >
-                      {ramadanPreviewData.nextEid.name} • {ramadanPreviewData.nextEid.daysRemaining}d
-                    </span>
-                  )}
+                      <button
+                        type="button"
+                        data-testid="ramadan-preview-toggle-pre"
+                        onClick={() => setRamadanPreviewPhase('pre')}
+                        className="px-2.5 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        style={{
+                          backgroundColor: !previewIsInRamadan ? activePreset.accentHex : 'transparent',
+                          color: !previewIsInRamadan ? activePillInk : activePreset.subHex,
+                        }}
+                      >
+                        Pre-Ramadan ({ramadanPreviewData.daysUntilRamadan}d)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="ramadan-preview-toggle-in"
+                        onClick={() => setRamadanPreviewPhase('in')}
+                        className="px-2.5 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        style={{
+                          backgroundColor: previewIsInRamadan ? activePreset.accentHex : 'transparent',
+                          color: previewIsInRamadan ? activePillInk : activePreset.subHex,
+                        }}
+                      >
+                        In-Ramadan (Day {previewDayNum}/30)
+                      </button>
+                    </div>
+
+                    {ramadanPreviewData.nextEid && (
+                      <span
+                        className="text-[9.5px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap"
+                        style={{
+                          borderColor: activePreset.borderHex,
+                          color: activePreset.accentHex,
+                          backgroundColor: 'rgba(255,255,255,0.08)',
+                        }}
+                      >
+                        {ramadanPreviewData.nextEid.name} • {ramadanPreviewData.nextEid.daysRemaining}d
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Kashkol 3-Column Horizontal Pill Card */}
+                  <div
+                    data-testid="ramadan-preview-card"
+                    onClick={() => navigate('/ramadan')}
+                    className="grid grid-cols-3 items-stretch gap-2 cursor-pointer"
+                  >
+                    {/* Left Column: Iftar Pill */}
+                    <div
+                      data-testid="ramadan-preview-iftar-pill"
+                      data-active={isIftarHighlight ? 'true' : 'false'}
+                      className="rounded-2xl px-2 py-2.5 flex flex-col items-center justify-center text-center border transition-colors"
+                      style={
+                        isIftarHighlight
+                          ? {
+                              backgroundColor: activePreset.accentHex,
+                              borderColor: activePreset.accentHex,
+                              color: activePillInk,
+                            }
+                          : {
+                              backgroundColor: 'rgba(255,255,255,0.06)',
+                              borderColor: activePreset.borderHex,
+                              color: activePreset.textHex,
+                            }
+                      }
+                    >
+                      <span
+                        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
+                        style={{ color: isIftarHighlight ? activePillInk : activePreset.subHex }}
+                      >
+                        Iftar
+                      </span>
+                      <span
+                        dir="ltr"
+                        data-testid="ramadan-preview-iftar-time"
+                        className="text-base font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
+                        style={{ color: isIftarHighlight ? activePillInk : activePreset.textHex }}
+                      >
+                        {ramadanPreviewData.iftarDisplay}
+                      </span>
+                    </div>
+
+                    {/* Center Column: Left + Native Chronometer-Style Countdown + Status */}
+                    <div className="flex flex-col items-center justify-center text-center px-1 min-w-0">
+                      <span
+                        className="text-[9px] font-bold uppercase tracking-[0.14em]"
+                        style={{ color: activePreset.subHex }}
+                      >
+                        Left
+                      </span>
+                      <span
+                        dir="ltr"
+                        data-testid="ramadan-preview-countdown"
+                        className="text-lg font-extrabold font-mono tabular-nums tracking-tight whitespace-nowrap leading-none my-0.5"
+                        style={{ color: activePreset.accentHex }}
+                      >
+                        {ramadanPreviewData.countdownHms}
+                      </span>
+                      <span
+                        data-testid="ramadan-preview-status"
+                        className="text-[10px] font-bold truncate max-w-full leading-tight"
+                        style={{ color: activePreset.textHex }}
+                      >
+                        {statusMicro}
+                      </span>
+                      <span
+                        className="text-[9px] truncate max-w-full mt-0.5"
+                        style={{ color: activePreset.subHex }}
+                      >
+                        {footerText}
+                      </span>
+                    </div>
+
+                    {/* Right Column: Sahri / Suhoor Pill */}
+                    <div
+                      data-testid="ramadan-preview-suhoor-pill"
+                      data-active={!isIftarHighlight ? 'true' : 'false'}
+                      className="rounded-2xl px-2 py-2.5 flex flex-col items-center justify-center text-center border transition-colors"
+                      style={
+                        !isIftarHighlight
+                          ? {
+                              backgroundColor: activePreset.accentHex,
+                              borderColor: activePreset.accentHex,
+                              color: activePillInk,
+                            }
+                          : {
+                              backgroundColor: 'rgba(255,255,255,0.06)',
+                              borderColor: activePreset.borderHex,
+                              color: activePreset.textHex,
+                            }
+                      }
+                    >
+                      <span
+                        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
+                        style={{ color: !isIftarHighlight ? activePillInk : activePreset.subHex }}
+                      >
+                        Sahri
+                      </span>
+                      <span
+                        dir="ltr"
+                        data-testid="ramadan-preview-suhoor-time"
+                        className="text-base font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
+                        style={{ color: !isIftarHighlight ? activePillInk : activePreset.textHex }}
+                      >
+                        {ramadanPreviewData.suhoorDisplay}
+                      </span>
+                    </div>
+                  </div>
                 </div>
-                <div className="text-[10px] font-medium text-center" style={{ color: activePreset.subHex }}>
-                  4×1 Offline Hijri Countdown • Eid cards auto-activate within 60 days
-                </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* ══════ PREVIEW 10: DAILY ASMA-UL-HUSNA (2x2) ══════ */}
             {previewTab === 'daily_names' && (

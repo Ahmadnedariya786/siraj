@@ -100,6 +100,8 @@ public final class WidgetSyncScheduler {
                     addIfFuture(candidates, day.getMakruhZawaalEndMs(), nowMs);
                     addIfFuture(candidates, day.getMakruhSunsetStartMs(), nowMs);
                     addIfFuture(candidates, day.getMakruhSunsetEndMs(), nowMs);
+                    addIfFuture(candidates, day.getSuhoorEpochMs(), nowMs);
+                    addIfFuture(candidates, day.getIftarEpochMs(), nowMs);
                 }
             } else if (payload.getPrayers() != null) {
                 for (PrayerEntry entry : payload.getPrayers()) {
@@ -114,6 +116,9 @@ public final class WidgetSyncScheduler {
                 addIfFuture(candidates, payload.getMakruhZawaalEndMs(), nowMs);
                 addIfFuture(candidates, payload.getMakruhSunsetStartMs(), nowMs);
                 addIfFuture(candidates, payload.getMakruhSunsetEndMs(), nowMs);
+                addIfFuture(candidates, payload.getSuhoorEpochMs(), nowMs);
+                addIfFuture(candidates, payload.getIftarEpochMs(), nowMs);
+                addIfFuture(candidates, payload.getTomorrowSuhoorEpochMs(), nowMs);
             }
         }
 

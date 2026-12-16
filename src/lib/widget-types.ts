@@ -41,6 +41,10 @@ export interface DayPrayerSchedule {
   makruhSunsetStartMs: number;
   makruhSunsetEndMs: number;
   makruhSunsetEndFormatted: string;
+  suhoorEpochMs?: number;
+  iftarEpochMs?: number;
+  suhoorFormatted?: string;
+  iftarFormatted?: string;
 }
 
 export interface PrayerPayload {
@@ -106,6 +110,12 @@ export interface PrayerPayload {
   upcomingEidName?: string;
   daysUntilEid?: number;
   eidProgress?: number;
+  suhoorTime?: string;
+  iftarTime?: string;
+  suhoorEpochMs?: number;
+  iftarEpochMs?: number;
+  tomorrowSuhoorEpochMs?: number;
+  suhoorPrecautionMin?: number;
 }
 
 export interface WidgetInstanceSummary {

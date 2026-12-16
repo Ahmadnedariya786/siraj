@@ -46,6 +46,8 @@ object WidgetAlarmScheduler {
                     if (day.makruhZawaalEndMs > now) candidateTimestamps.add(day.makruhZawaalEndMs)
                     if (day.makruhSunsetStartMs > now) candidateTimestamps.add(day.makruhSunsetStartMs)
                     if (day.makruhSunsetEndMs > now) candidateTimestamps.add(day.makruhSunsetEndMs)
+                    if (day.suhoorEpochMs > now) candidateTimestamps.add(day.suhoorEpochMs + 1000L)
+                    if (day.iftarEpochMs > now) candidateTimestamps.add(day.iftarEpochMs + 1000L)
                 }
             } else {
                 for (p in prayers) {
@@ -57,6 +59,9 @@ object WidgetAlarmScheduler {
                 if (payload.makruhZawaalEndMs > now) candidateTimestamps.add(payload.makruhZawaalEndMs)
                 if (payload.makruhSunsetStartMs > now) candidateTimestamps.add(payload.makruhSunsetStartMs)
                 if (payload.makruhSunsetEndMs > now) candidateTimestamps.add(payload.makruhSunsetEndMs)
+                if (payload.suhoorEpochMs > now) candidateTimestamps.add(payload.suhoorEpochMs + 1000L)
+                if (payload.iftarEpochMs > now) candidateTimestamps.add(payload.iftarEpochMs + 1000L)
+                if (payload.tomorrowSuhoorEpochMs > now) candidateTimestamps.add(payload.tomorrowSuhoorEpochMs + 1000L)
             }
 
             candidateTimestamps.sort()

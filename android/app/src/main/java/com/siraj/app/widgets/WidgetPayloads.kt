@@ -40,7 +40,11 @@ data class DayPrayerSchedule(
     val makruhZawaalEndFormatted: String = "",
     val makruhSunsetStartMs: Long = 0L,
     val makruhSunsetEndMs: Long = 0L,
-    val makruhSunsetEndFormatted: String = ""
+    val makruhSunsetEndFormatted: String = "",
+    val suhoorEpochMs: Long = 0L,
+    val iftarEpochMs: Long = 0L,
+    val suhoorFormatted: String = "",
+    val iftarFormatted: String = ""
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("dateKey", dateKey)
@@ -63,6 +67,10 @@ data class DayPrayerSchedule(
         put("makruhSunsetStartMs", makruhSunsetStartMs)
         put("makruhSunsetEndMs", makruhSunsetEndMs)
         put("makruhSunsetEndFormatted", makruhSunsetEndFormatted)
+        put("suhoorEpochMs", suhoorEpochMs)
+        put("iftarEpochMs", iftarEpochMs)
+        put("suhoorFormatted", suhoorFormatted)
+        put("iftarFormatted", iftarFormatted)
     }
 
     companion object {
@@ -96,7 +104,11 @@ data class DayPrayerSchedule(
                 makruhZawaalEndFormatted = o.optString("makruhZawaalEndFormatted", ""),
                 makruhSunsetStartMs = o.optLong("makruhSunsetStartMs", 0L),
                 makruhSunsetEndMs = o.optLong("makruhSunsetEndMs", 0L),
-                makruhSunsetEndFormatted = o.optString("makruhSunsetEndFormatted", "")
+                makruhSunsetEndFormatted = o.optString("makruhSunsetEndFormatted", ""),
+                suhoorEpochMs = o.optLong("suhoorEpochMs", 0L),
+                iftarEpochMs = o.optLong("iftarEpochMs", 0L),
+                suhoorFormatted = o.optString("suhoorFormatted", ""),
+                iftarFormatted = o.optString("iftarFormatted", "")
             )
         }
     }
@@ -154,7 +166,13 @@ data class PrayerPayload(
     val ramadanProgress: Float = 0.6f,
     val upcomingEidName: String = "",
     val daysUntilEid: Int = -1,
-    val eidProgress: Float = 0f
+    val eidProgress: Float = 0f,
+    val suhoorTime: String = "",
+    val iftarTime: String = "",
+    val suhoorEpochMs: Long = 0L,
+    val iftarEpochMs: Long = 0L,
+    val tomorrowSuhoorEpochMs: Long = 0L,
+    val suhoorPrecautionMin: Int = 10
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("prayers", JSONArray().also { arr ->
@@ -215,6 +233,12 @@ data class PrayerPayload(
         put("upcomingEidName", upcomingEidName)
         put("daysUntilEid", daysUntilEid)
         put("eidProgress", eidProgress.toDouble())
+        put("suhoorTime", suhoorTime)
+        put("iftarTime", iftarTime)
+        put("suhoorEpochMs", suhoorEpochMs)
+        put("iftarEpochMs", iftarEpochMs)
+        put("tomorrowSuhoorEpochMs", tomorrowSuhoorEpochMs)
+        put("suhoorPrecautionMin", suhoorPrecautionMin)
     }
 
     companion object {
@@ -324,7 +348,13 @@ data class PrayerPayload(
                     ramadanProgress = o.optDouble("ramadanProgress", 0.6).toFloat(),
                     upcomingEidName = o.optString("upcomingEidName", ""),
                     daysUntilEid = o.optInt("daysUntilEid", -1),
-                    eidProgress = o.optDouble("eidProgress", 0.0).toFloat()
+                    eidProgress = o.optDouble("eidProgress", 0.0).toFloat(),
+                    suhoorTime = o.optString("suhoorTime", ""),
+                    iftarTime = o.optString("iftarTime", ""),
+                    suhoorEpochMs = o.optLong("suhoorEpochMs", 0L),
+                    iftarEpochMs = o.optLong("iftarEpochMs", 0L),
+                    tomorrowSuhoorEpochMs = o.optLong("tomorrowSuhoorEpochMs", 0L),
+                    suhoorPrecautionMin = o.optInt("suhoorPrecautionMin", 10)
                 )
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse PrayerPayload", e)
