@@ -1,4 +1,4 @@
-import React, { useState, useEffect, memo, lazy, Suspense } from "react";
+import React, { useState, useEffect, useMemo, memo, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
 import { Bell, MapPin, ChevronRight, Activity, Compass, X, Check } from "lucide-react";
@@ -23,6 +23,13 @@ import { UpdateBanner } from "@/components/UpdateBanner";
 import { ClockHero } from "@/components/clocks/ClockHero";
 import { HijriBasisNudgeCard } from "@/components/HijriBasisNudgeCard";
 import { TopQazaReminderBanner } from "@/components/TopQazaReminderBanner";
+import { JumuahSunnahCard } from "@/components/JumuahSunnahCard";
+import {
+  getJumuahWindowState,
+  loadJumuahSunnahState,
+  reconcileStaleJumuahStorage,
+  subscribeJumuahSunnah,
+} from "@/lib/jumuah-sunnah";
 import { hasHomeEntranceCompleted } from "@/lib/home-entrance";
 import { subscribeP1SlowSync } from "@/lib/boot-scheduler";
 import { saveHomeLastState } from "@/lib/home-last-state";
@@ -462,12 +469,86 @@ function PremiumDashboardInner({
 }: PremiumDashboardProps) {
   const navigate = useNavigate();
   const { animationEnabled, timeFormat } = useSettings();
-  const { t, ui, isRTL } = useLanguage();
+  const { t, ui, isRTL, language } = useLanguage();
   const { tier } = useAnimationTier();
   const { isRamadan, ramadanDay } = useIslamicCalendar();
   const [widgets, setWidgets] = useState<DashboardWidgetConfig[]>([]);
   const [todayWorship, setTodayWorship] = useState(() => getDayWorshipLog(formatDateKey(new Date())));
   const [slowSyncing, setSlowSyncing] = useState(false);
+  const [jumuahNowMs, setJumuahNowMs] = useState(() => Date.now());
+  const [jumuahRevision, setJumuahRevision] = useState(0);
+
+  const jumuahWindow = useMemo(
+    () => getJumuahWindowState(new Date(jumuahNowMs), prayers),
+    [jumuahNowMs, prayers, jumuahRevision]
+  );
+  const jumuahState = useMemo(
+    () => loadJumuahSunnahState(jumuahWindow.fridayDate),
+    [jumuahWindow.fridayDate, jumuahWindow.previewMode, jumuahRevision]
+  );
+
+  useEffect(() => {
+    if (!jumuahWindow.isPreview) {
+      reconcileStaleJumuahStorage(jumuahWindow.fridayDate);
+    }
+  }, [jumuahWindow.fridayDate, jumuahWindow.isPreview]);
+
+  useEffect(() => {
+    const bump = () => {
+      setJumuahNowMs(Date.now());
+      setJumuahRevision((r) => r + 1);
+    };
+    const unsubJumuah = subscribeJumuahSunnah(bump);
+    window.addEventListener('prayer-minute-offsets-changed', bump);
+    window.addEventListener('prayer-times-updated', bump);
+    window.addEventListener('focus', bump);
+    const onVis = () => {
+      if (document.visibilityState === 'visible') bump();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      unsubJumuah();
+      window.removeEventListener('prayer-minute-offsets-changed', bump);
+      window.removeEventListener('prayer-times-updated', bump);
+      window.removeEventListener('focus', bump);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, []);
+
+  useEffect(() => {
+    const checkBoundary = () => {
+      const now = Date.now();
+      const next = getJumuahWindowState(new Date(now), prayers);
+      if (
+        next.isActive !== jumuahWindow.isActive ||
+        next.phase !== jumuahWindow.phase ||
+        next.fridayDate !== jumuahWindow.fridayDate ||
+        next.isDuroodActive !== jumuahWindow.isDuroodActive ||
+        next.previewMode !== jumuahWindow.previewMode
+      ) {
+        setJumuahNowMs(now);
+      }
+    };
+
+    const intervalId = window.setInterval(checkBoundary, 2000);
+    let timeoutId: number | undefined;
+    if (jumuahWindow.nextTransitionAtMs !== null) {
+      const waitMs = Math.max(50, Math.min(2147483647, jumuahWindow.nextTransitionAtMs - Date.now() + 50));
+      timeoutId = window.setTimeout(checkBoundary, waitMs);
+    }
+    return () => {
+      window.clearInterval(intervalId);
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, [
+    prayers,
+    jumuahWindow.isActive,
+    jumuahWindow.phase,
+    jumuahWindow.fridayDate,
+    jumuahWindow.isDuroodActive,
+    jumuahWindow.previewMode,
+    jumuahWindow.nextTransitionAtMs,
+  ]);
 
   useEffect(() => subscribeP1SlowSync(setSlowSyncing), []);
 
@@ -952,6 +1033,14 @@ function PremiumDashboardInner({
 
         {/* ── Dynamic Widgets Container ── */}
         <div className="space-y-3">
+          {jumuahWindow.isActive && (
+            <JumuahSunnahCard
+              windowState={jumuahWindow}
+              state={jumuahState}
+              language={language}
+              isRTL={isRTL}
+            />
+          )}
           {widgets
             .filter(w => w.visible)
             .sort((a, b) => a.order - b.order)

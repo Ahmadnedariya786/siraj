@@ -1,5 +1,21 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
+import { useToast } from "@/hooks/use-toast";
+import {
+  SALAWAT_DHIKR_ID,
+  SALAWAT_DHIKR_PRESET,
+  JUMUAH_DUROOD_GOAL,
+} from "@/data/tasbeeh-dhikr";
+import {
+  getJumuahWindowState,
+  loadJumuahSunnahState,
+  incrementJumuahDuroodCount,
+  resetJumuahDuroodCount,
+  reconcileStaleJumuahStorage,
+  subscribeJumuahSunnah,
+  getJumuahSunnahCopy,
+} from "@/lib/jumuah-sunnah";
 import {
   RotateCcw, History, ChevronLeft, ChevronRight, ChevronDown,
   Volume2, VolumeX, Smartphone, Lock, Unlock, Maximize2, Minimize2,
@@ -88,21 +104,53 @@ const DHIKR_OPTIONS = [
   { value: "allahuakbar", label: "اللَّٰهُ أَكْبَرُ", transliteration: "Allahu Akbar", translation: "Allah is the Greatest", target: 33 },
   { value: "lailahaillallah", label: "لَا إِلَٰهَ إِلَّا ٱللَّٰهُ", transliteration: "La ilaha illallah", translation: "None has the right to be worshipped but Allah", target: 100 },
   { value: "astagfirullah", label: "أَسْتَغْفِرُ ٱللَّٰهَ", transliteration: "Astagfirullah", translation: "I seek forgiveness from Allah", target: 100 },
-  { value: "salawat", label: "اللَّهُمَّ صَلِّ عَلَىٰ مُحَمَّدٍ النَّبِيِّ الْأُمِّيِّ وَعَلَىٰ آلِهِ وَسَلِّمْ تَسْلِيمًا", transliteration: "ALLAHUMMA SALLI 'ALA MUHAMMADIN NABIYYIL UMMIYYI WA 'ALA ALIHI WA SALLIM TASLEEMA", translation: "O Allah, send blessings and peace upon Muhammad, the Unlettered Prophet, and upon his family", target: 10 },
+  SALAWAT_DHIKR_PRESET,
   { value: "hawqala", label: "لَا حَوْلَ وَلَا قُوَّةَ إِلَّا بِاللَّهِ الْعَلِيِّ الْعَظِيمِ", transliteration: "LA HAWLA WA LA QUWWATA ILLA BILLAHIL 'ALIYYIL 'AZIM", translation: "There is no power nor strength except with Allah, the Most High, the Most Great", target: 33 },
 ];
 
-const GOAL_OPTIONS = [33, 99, 100, 1000, Infinity];
+const GOAL_OPTIONS = [33, 80, 100, 1000, Infinity];
 
 type FeedbackMode = 'all' | 'vibrate' | 'silent';
 
 const Tasbeeh = () => {
   const { t, language, isRTL } = useLanguage();
   const { animationEnabled } = useSettings();
+  const { toast } = useToast();
+  const [searchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const dhikrParam = searchParams.get("dhikr");
+  const goalParam = searchParams.get("goal");
+  const sourceParam = searchParams.get("source");
+  const isJumuahSource = sourceParam === "jumuah";
   const tasbeehPack = TASBEEH_I18N[language] || TASBEEH_I18N.en;
-  const [count, setCount] = useState(0);
+  const jumuahCopy = getJumuahSunnahCopy(language);
+
+  const [jumuahRevision, setJumuahRevision] = useState(0);
+  useEffect(() => subscribeJumuahSunnah(() => setJumuahRevision((r) => r + 1)), []);
+  const jumuahWindow = useMemo(() => {
+    void jumuahRevision;
+    return getJumuahWindowState();
+  }, [jumuahRevision]);
+
+  const [selectedDhikr, setSelectedDhikr] = useState(() => {
+    if (dhikrParam && DHIKR_OPTIONS.some((d) => d.value === dhikrParam)) {
+      return dhikrParam;
+    }
+    return DHIKR_OPTIONS[0].value;
+  });
+
+  const initialCount = (() => {
+    const startDhikr =
+      dhikrParam && DHIKR_OPTIONS.some((d) => d.value === dhikrParam)
+        ? dhikrParam
+        : DHIKR_OPTIONS[0].value;
+    const active = startDhikr === SALAWAT_DHIKR_ID && (isJumuahSource || jumuahWindow.isActive);
+    return active ? loadJumuahSunnahState(jumuahWindow.fridayDate).duroodCount : 0;
+  })();
+
+  const [count, setCount] = useState(initialCount);
+  const countRef = useRef(initialCount);
   const [totalCount, setTotalCount] = useState(0);
-  const [selectedDhikr, setSelectedDhikr] = useState(DHIKR_OPTIONS[0].value);
   const [customDhikr, setCustomDhikr] = useState<CustomDhikrConfig | null>(() => {
     try {
       const raw = localStorage.getItem(CUSTOM_DHIKR_STORAGE_KEY);
@@ -123,7 +171,10 @@ const Tasbeeh = () => {
   const [dhikrSheetOpen, setDhikrSheetOpen] = useState(false);
   const [showResetDialog, setShowResetDialog] = useState(false);
   useModalScrollLock(showResetDialog);
-  const [targetGoal, setTargetGoal] = useState<number>(33);
+  const [targetGoal, setTargetGoal] = useState<number>(() => {
+    const parsed = goalParam ? parseInt(goalParam, 10) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : 33;
+  });
   const [sessionSeconds, setSessionSeconds] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -172,10 +223,40 @@ const Tasbeeh = () => {
 
   const label = currentDhikr.transliteration;
 
-  // Initialize total from storage
+  // Initialize total from storage and reconcile stale Friday storage when active
   useEffect(() => {
     setTotalCount(getTasbeehTotal());
-  }, []);
+    if (!jumuahWindow.isPreview) {
+      reconcileStaleJumuahStorage(jumuahWindow.fridayDate);
+    }
+  }, [jumuahWindow.fridayDate, jumuahWindow.isPreview]);
+
+  // Sync deep-link query params when search changes without overriding manual goal cycling
+  const prevSearchKeyRef = useRef(searchKey);
+  useEffect(() => {
+    if (prevSearchKeyRef.current === searchKey) return;
+    prevSearchKeyRef.current = searchKey;
+    const latestWin = getJumuahWindowState();
+    const isValidDhikr = dhikrParam && DHIKR_OPTIONS.some((d) => d.value === dhikrParam);
+    if (isValidDhikr) {
+      setIsChainMode(false);
+      setSelectedDhikr(dhikrParam);
+      if (dhikrParam === SALAWAT_DHIKR_ID && (isJumuahSource || latestWin.isActive)) {
+        const saved = loadJumuahSunnahState(latestWin.fridayDate).duroodCount;
+        countRef.current = saved;
+        setCount(saved);
+      } else {
+        countRef.current = 0;
+        setCount(0);
+      }
+    }
+    if (goalParam) {
+      const parsed = parseInt(goalParam, 10);
+      if (Number.isFinite(parsed) && parsed > 0) {
+        setTargetGoal(parsed);
+      }
+    }
+  }, [searchKey, dhikrParam, goalParam, isJumuahSource]);
 
   // Session timer that ticks cleanly while page is open
   useEffect(() => {
@@ -244,34 +325,53 @@ const Tasbeeh = () => {
     }
   }, []);
 
+  const isJumuahDuroodActive =
+    !isChainMode &&
+    selectedDhikr === SALAWAT_DHIKR_ID &&
+    (isJumuahSource || jumuahWindow.isActive);
+
   // Core increment logic
   const handleIncrement = useCallback(() => {
-    setCount(prev => {
-      const newCount = prev + 1;
-      const target = isChainMode ? SUNNAH_CHAIN_STEPS[chainStepIndex].target : targetGoal;
-      const activeLabel = isChainMode ? SUNNAH_CHAIN_STEPS[chainStepIndex].transliteration : label;
+    const target = isChainMode ? SUNNAH_CHAIN_STEPS[chainStepIndex].target : targetGoal;
+    const activeLabel = isChainMode ? SUNNAH_CHAIN_STEPS[chainStepIndex].transliteration : label;
+
+    if (isJumuahDuroodActive) {
+      const latestWin = getJumuahWindowState();
+      const { state: nextJumuah, justCompletedGoal } = incrementJumuahDuroodCount(
+        latestWin.fridayDate,
+        JUMUAH_DUROOD_GOAL
+      );
+      const newCount = nextJumuah.duroodCount;
+      countRef.current = newCount;
+      setCount(newCount);
 
       addTasbeehEntry(activeLabel);
       setTotalCount(getTasbeehTotal());
 
-      if (isChainMode && newCount >= target) {
-        triggerHapticFeedback('milestone');
+      if (justCompletedGoal) {
+        toast({
+          title: jumuahCopy.duroodCompleteToastTitle,
+          description: jumuahCopy.duroodCompleteToastDesc,
+          duration: 4500,
+        });
+        if (feedbackMode === 'all' || feedbackMode === 'vibrate') {
+          triggerHapticFeedback('milestone');
+        }
         if (feedbackMode === 'all') {
           playAudioClick();
         }
-        setTimeout(() => {
-          triggerDhikrSwitch(() => {
-            setChainStepIndex(prevStep => (prevStep + 1) % SUNNAH_CHAIN_STEPS.length);
-            setCount(0);
-          });
-        }, 180);
-        return newCount;
+        return;
       }
 
-      // Feedback
       if (feedbackMode === 'all' || feedbackMode === 'vibrate') {
         const goalNum = target === Infinity ? 100 : target;
-        if (newCount === 33 || newCount === 99 || newCount === 100 || (newCount % goalNum === 0 && newCount > 0)) {
+        if (
+          newCount === 33 ||
+          newCount === 80 ||
+          newCount === 99 ||
+          newCount === 100 ||
+          (newCount % goalNum === 0 && newCount > 0)
+        ) {
           triggerHapticFeedback('milestone');
         } else {
           triggerHapticFeedback('increment');
@@ -280,10 +380,62 @@ const Tasbeeh = () => {
       if (feedbackMode === 'all') {
         playAudioClick();
       }
+      return;
+    }
 
-      return newCount;
-    });
-  }, [chainStepIndex, feedbackMode, isChainMode, label, playAudioClick, targetGoal, triggerHapticFeedback]);
+    const newCount = countRef.current + 1;
+    countRef.current = newCount;
+    setCount(newCount);
+
+    addTasbeehEntry(activeLabel);
+    setTotalCount(getTasbeehTotal());
+
+    if (isChainMode && newCount >= target) {
+      triggerHapticFeedback('milestone');
+      if (feedbackMode === 'all') {
+        playAudioClick();
+      }
+      setTimeout(() => {
+        triggerDhikrSwitch(() => {
+          setChainStepIndex(prevStep => (prevStep + 1) % SUNNAH_CHAIN_STEPS.length);
+          countRef.current = 0;
+          setCount(0);
+        });
+      }, 180);
+      return;
+    }
+
+    // Feedback
+    if (feedbackMode === 'all' || feedbackMode === 'vibrate') {
+      const goalNum = target === Infinity ? 100 : target;
+      if (
+        newCount === 33 ||
+        newCount === 80 ||
+        newCount === 99 ||
+        newCount === 100 ||
+        (newCount % goalNum === 0 && newCount > 0)
+      ) {
+        triggerHapticFeedback('milestone');
+      } else {
+        triggerHapticFeedback('increment');
+      }
+    }
+    if (feedbackMode === 'all') {
+      playAudioClick();
+    }
+  }, [
+    chainStepIndex,
+    feedbackMode,
+    isChainMode,
+    isJumuahDuroodActive,
+    jumuahCopy.duroodCompleteToastDesc,
+    jumuahCopy.duroodCompleteToastTitle,
+    label,
+    playAudioClick,
+    targetGoal,
+    toast,
+    triggerHapticFeedback,
+  ]);
 
   // Keep a stable ref for auto counter updated every render
   const latestIncrementRef = useRef(handleIncrement);
@@ -330,20 +482,36 @@ const Tasbeeh = () => {
   }, [showResetDialog]);
 
   const confirmReset = () => {
+    if (isJumuahDuroodActive) {
+      resetJumuahDuroodCount(getJumuahWindowState().fridayDate);
+    }
+    countRef.current = 0;
     setCount(0);
     triggerHapticFeedback('reset');
     setShowResetDialog(false);
+  };
+
+  const applySelectedDhikr = (value: string) => {
+    setSelectedDhikr(value);
+    if (value === "custom" && customDhikr) {
+      setTargetGoal(customDhikr.target);
+    }
+    const latestWin = getJumuahWindowState();
+    if (value === SALAWAT_DHIKR_ID && (isJumuahSource || latestWin.isActive)) {
+      const saved = loadJumuahSunnahState(latestWin.fridayDate).duroodCount;
+      countRef.current = saved;
+      setCount(saved);
+    } else {
+      countRef.current = 0;
+      setCount(0);
+    }
   };
 
   const handleDhikrChange = (value: string) => {
     if (isLocked) return;
     setIsAutoCounting(false);
     triggerDhikrSwitch(() => {
-      setSelectedDhikr(value);
-      if (value === "custom" && customDhikr) {
-        setTargetGoal(customDhikr.target);
-      }
-      setCount(0);
+      applySelectedDhikr(value);
     });
     triggerHapticFeedback('select');
   };
@@ -359,6 +527,7 @@ const Tasbeeh = () => {
     triggerDhikrSwitch(() => {
       setSelectedDhikr("custom");
       setTargetGoal(config.target);
+      countRef.current = 0;
       setCount(0);
     });
     triggerHapticFeedback('select');
@@ -370,7 +539,7 @@ const Tasbeeh = () => {
     const idx = DHIKR_OPTIONS.findIndex(d => d.value === selectedDhikr);
     const prevIdx = (idx - 1 + DHIKR_OPTIONS.length) % DHIKR_OPTIONS.length;
     triggerDhikrSwitch(() => {
-      setSelectedDhikr(DHIKR_OPTIONS[prevIdx].value);
+      applySelectedDhikr(DHIKR_OPTIONS[prevIdx].value);
     });
     triggerHapticFeedback('select');
   };
@@ -381,7 +550,7 @@ const Tasbeeh = () => {
     const idx = DHIKR_OPTIONS.findIndex(d => d.value === selectedDhikr);
     const nextIdx = (idx + 1) % DHIKR_OPTIONS.length;
     triggerDhikrSwitch(() => {
-      setSelectedDhikr(DHIKR_OPTIONS[nextIdx].value);
+      applySelectedDhikr(DHIKR_OPTIONS[nextIdx].value);
     });
     triggerHapticFeedback('select');
   };
@@ -390,6 +559,7 @@ const Tasbeeh = () => {
     if (isLocked) return;
     triggerDhikrSwitch(() => {
       setChainStepIndex(prev => (prev - 1 + SUNNAH_CHAIN_STEPS.length) % SUNNAH_CHAIN_STEPS.length);
+      countRef.current = 0;
       setCount(0);
     });
     triggerHapticFeedback('select');
@@ -399,6 +569,7 @@ const Tasbeeh = () => {
     if (isLocked) return;
     triggerDhikrSwitch(() => {
       setChainStepIndex(prev => (prev + 1) % SUNNAH_CHAIN_STEPS.length);
+      countRef.current = 0;
       setCount(0);
     });
     triggerHapticFeedback('select');
@@ -585,8 +756,16 @@ const Tasbeeh = () => {
                 if (isLocked) return;
                 setIsAutoCounting(false);
                 triggerDhikrSwitch(() => {
-                  setIsChainMode(prev => !prev);
-                  setCount(0);
+                  const nextChain = !isChainMode;
+                  setIsChainMode(nextChain);
+                  if (!nextChain && selectedDhikr === SALAWAT_DHIKR_ID && (isJumuahSource || jumuahWindow.isActive)) {
+                    const saved = loadJumuahSunnahState(jumuahWindow.fridayDate).duroodCount;
+                    countRef.current = saved;
+                    setCount(saved);
+                  } else {
+                    countRef.current = 0;
+                    setCount(0);
+                  }
                 });
                 triggerHapticFeedback('select');
               }}
@@ -767,6 +946,31 @@ const Tasbeeh = () => {
               data-testid="tasbeeh-dhikr-content"
               className={`relative z-10 w-full flex flex-col items-center gap-1 ${dhikrPhaseClassName}`}
             >
+              {isJumuahDuroodActive && (
+                <div
+                  data-testid="tasbeeh-jumuah-pill"
+                  className="px-2.5 py-0.5 rounded-full text-[10px] font-bold border mb-1 inline-flex items-center gap-1"
+                  style={{
+                    background: 'var(--accent-soft)',
+                    borderColor: 'var(--accent)',
+                    color: 'var(--accent-text)',
+                    fontFamily: language === 'ur' ? 'var(--font-urdu)' : undefined,
+                  }}
+                >
+                  <span>
+                    {jumuahCopy.tasbeehPill.split('80x').map((part, idx, arr) =>
+                      idx < arr.length - 1 ? (
+                        <span key={idx}>
+                          {part}
+                          <bdi dir="ltr">80x</bdi>
+                        </span>
+                      ) : (
+                        part
+                      )
+                    )}
+                  </span>
+                </div>
+              )}
               {/* Main Arabic Calligraphy (Rendered ONCE) */}
               <div
                 className="relative z-10 quran-arabic select-none w-full px-2"
@@ -819,6 +1023,7 @@ const Tasbeeh = () => {
             <div className="relative z-10 pt-1.5 w-full flex flex-col items-center gap-1.5">
               <button
                 type="button"
+                data-testid="tasbeeh-goal-pill"
                 disabled={isLocked || isChainMode}
                 onClick={cycleGoal}
                 className="px-2.5 py-0.5 rounded-full font-bold transition-transform active:scale-95 select-none disabled:opacity-80"

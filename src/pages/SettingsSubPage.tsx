@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { HijriBasisControl } from '@/components/HijriBasisControl';
+import { JumuahPreviewSimulatorCard } from '@/components/JumuahPreviewSimulatorCard';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
   ArrowLeft,
@@ -4393,6 +4394,9 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
 
             {/* Live 8-Theme OTA Update Progress Simulator (Owner Vault Only) */}
             <OtaThemeSimulatorCard initialThemeId={currentTheme} />
+
+            {/* Isolated Jumu'ah Sunnah Card Preview Simulator (Owner Vault Only) */}
+            <JumuahPreviewSimulatorCard />
 
             {/* Cryptographic Owner Authorization Vault Card */}
             <OwnerSecurityVaultCard

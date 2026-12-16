@@ -351,7 +351,7 @@ const VIRTUE_DATA: Record<LanguageCode, {
  */
 export function getOrderedSunnahSurahs(
   activeWindow: PrayerWindow,
-  isFriday: boolean,
+  isJumuahActive: boolean,
   lang: LanguageCode = 'en'
 ): {
   orderedList: SunnahSurahItem[];
@@ -361,8 +361,8 @@ export function getOrderedSunnahSurahs(
   const b = BADGES[lang] || BADGES.en;
   const v = VIRTUE_DATA[lang] || VIRTUE_DATA.en;
 
-  // Friday Rule: From Fajr all the way until Maghrib, Al-Kahf is ALWAYS #1 Spotlight
-  const isFridayDaytime = isFriday && (activeWindow === 'fajr' || activeWindow === 'dhuhr' || activeWindow === 'asr');
+  // Unified Jumu'ah Rule: Thursday post-Maghrib through Friday Maghrib, Al-Kahf is ALWAYS #1 Spotlight
+  const isFridayDaytime = isJumuahActive;
 
   let featuredKey: PrayerWindow = activeWindow;
   let featuredBase = BASE_SURAHS[activeWindow];
@@ -380,7 +380,7 @@ export function getOrderedSunnahSurahs(
     ...featuredBase,
     targetWindow: featuredKey,
     badgeLabel: featuredBadge,
-    isSpecialFriday: isFriday && (featuredBase.number === 18),
+    isSpecialFriday: isJumuahActive && (featuredBase.number === 18),
   };
 
   // Build remaining 4 surahs
@@ -399,8 +399,7 @@ export function getOrderedSunnahSurahs(
     let badge = b[w];
     let isSpecial = false;
 
-    // If today is Friday and this surah is Kahf (w === 'asr'), give it secondary Jumu'ah badge
-    if (isFriday && base.number === 18) {
+    if (isJumuahActive && base.number === 18) {
       badge = b.jumuah;
       isSpecial = true;
     }

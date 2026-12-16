@@ -330,6 +330,11 @@ const MosqueFinder = lazy(() => import("./pages/MosqueFinder"));
 const SettingsCalculationPage = lazy(() => import("./pages/SettingsCalculationPage"));
 const SajdahTracker = lazy(() => import("./pages/SajdahTracker"));
 
+function RedirectToTasbeeh() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: "/tasbeeh", search: location.search, hash: location.hash }} replace />;
+}
+
 function AppRoutes() {
   const location = useLocation();
   const { animationEnabled } = useSettings();
@@ -465,8 +470,8 @@ function AppRoutes() {
           <Route path="/quran/:surahName" element={<QuranReader />} />
           <Route path="/quran-progress" element={<QuranProgress />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
-          <Route path="/tasbih" element={<Navigate to="/tasbeeh" replace />} />
-          <Route path="/services/tasbih" element={<Navigate to="/tasbeeh" replace />} />
+          <Route path="/tasbih" element={<RedirectToTasbeeh />} />
+          <Route path="/services/tasbih" element={<RedirectToTasbeeh />} />
           <Route path="/services/calendar" element={<Navigate to="/calendar" replace />} />
           <Route path="/timetable" element={<MonthlyTimetable />} />
           <Route path="/services/timetable" element={<Navigate to="/timetable" replace />} />

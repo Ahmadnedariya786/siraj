@@ -29,6 +29,7 @@ import { getQuranUIStrings } from "@/lib/quran-guide-i18n";
 import { useTilawah } from "@/contexts/TilawahContext";
 import { usePrayerTimes } from "@/hooks/usePrayerTimes";
 import { getActivePrayerWindow, getOrderedSunnahSurahs } from "@/lib/sunnah-spotlight";
+import { isWithinJumuahKahfWindow } from "@/lib/jumuah-sunnah";
 import {
   BOOKMARK_COLORS,
   getColorBookmarks,
@@ -369,15 +370,24 @@ export default function SurahList() {
   const dailyAyah = useMemo(() => getDailyAyah(), []);
   const allSurahs = useMemo(() => quranService.getAllSurahs(), []);
 
-  // Time & day awareness for Sunnah badges and 5-Waqt Spotlight
-  const isFridayToday = useMemo(() => new Date().getDay() === 5, []);
+  // Time & day awareness unified with shared Jumu'ah window (Thursday post-Maghrib through Friday Maghrib)
+  const [spotlightNowMs, setSpotlightNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setSpotlightNowMs(Date.now()), 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const isJumuahActiveToday = useMemo(
+    () => isWithinJumuahKahfWindow(new Date(spotlightNowMs), prayerTimes, { ignorePreview: true }),
+    [spotlightNowMs, prayerTimes]
+  );
   const activePrayerWindow = useMemo(() => {
-    return getActivePrayerWindow(new Date(), prayerTimes);
-  }, [prayerTimes]);
+    return getActivePrayerWindow(new Date(spotlightNowMs), prayerTimes);
+  }, [spotlightNowMs, prayerTimes]);
 
   const { orderedList: sunnahList, featuredSurah, virtue: spotlightVirtue } = useMemo(() => {
-    return getOrderedSunnahSurahs(activePrayerWindow, isFridayToday, language);
-  }, [activePrayerWindow, isFridayToday, language]);
+    return getOrderedSunnahSurahs(activePrayerWindow, isJumuahActiveToday, language);
+  }, [activePrayerWindow, isJumuahActiveToday, language]);
 
   const tokenizedReference = useMemo(() => {
     const raw = dailyAyah?.reference || dailyAyah?.subtitle || "Al-Baqarah 2:45";

@@ -141,6 +141,9 @@ const PROTECTED_KEY_PATTERNS: RegExp[] = [
   // Sajdah-e-Tilawat Tracker & Reminder Preference
   /^siraj[_-]sajdah[_-]tracker[_-]v1$/,
   /^siraj[_-]sajdah[_-]reminder[_-]enabled[_-]v1$/,
+  // Jumu'ah Sunnah Checklist & Reminder Preference
+  /^siraj[_-]jumuah[_-]sunnah[_-]v1$/,
+  /^siraj[_-]jumuah[_-]reminders[_-]enabled[_-]v1$/,
 ];
 
 export function isProtectedPersonalKey(key: string): boolean {

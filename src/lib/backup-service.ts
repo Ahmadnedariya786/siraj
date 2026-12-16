@@ -125,6 +125,7 @@ const KNOWN_STORAGE_KEYS: readonly string[] = [
   'salah-tracker', 'salah-streak', 'qaza-prayers', 'processed-salah-qaza',
   'qaza-history', 'qaza-daily-goal', 'menstrual-mode-data', 'haidh-tracker-v2',
   'siraj_sajdah_tracker_v1', 'siraj_sajdah_reminder_enabled_v1',
+  'siraj_jumuah_sunnah_v1', 'siraj_jumuah_reminders_enabled_v1',
   'menstrual-symptoms', 'menstrual-mood-entries', 'salah-focus-settings',
   'salah-current-session', 'salah-session-history', 'salah-audio-backup',
   'quran-volume', 'radio-volume', 'notifications-enabled',
