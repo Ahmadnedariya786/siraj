@@ -1018,7 +1018,8 @@ export default function IslamicCalendar() {
             {selectedDate && (
               <div
                 onClick={() => setShowDetailModal(true)}
-                className="mt-3 flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer"
+                data-testid="calendar-selected-day-card"
+                className="mt-3 flex flex-col gap-2 p-2.5 sm:p-3 rounded-2xl border transition-all cursor-pointer"
                 style={{
                   background: 'var(--surface-2)',
                   borderColor: 'var(--border)',
@@ -1027,22 +1028,23 @@ export default function IslamicCalendar() {
                 }}
                 title="Tap to view full details"
               >
-                <div className="flex flex-col min-w-0 flex-1">
-                  <div
-                    className="font-bold flex items-center gap-1.5 flex-wrap"
-                    style={{
-                      fontSize: '0.76rem',
-                      fontWeight: 700,
-                      color: 'var(--accent-text)',
-                      lineHeight: 1.25,
-                    }}
-                  >
-                    <span style={{ whiteSpace: 'normal', wordBreak: 'break-word' }}>
+                {/* Row 1: Single-line Hijri Date + TODAY pill + Gregorian date + chevron */}
+                <div className="flex items-center justify-between gap-2 w-full">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                    <span
+                      data-testid="calendar-selected-hijri"
+                      className="font-bold whitespace-nowrap shrink-0"
+                      style={{
+                        fontSize: '0.84rem',
+                        color: 'var(--accent-text)',
+                        lineHeight: 1.25,
+                      }}
+                    >
                       {selectedDate.hijriDay} {normalizeHijriMonth(selectedDate.hijriMonth.en)} {selectedDate.hijriYear} AH
                     </span>
                     {selectedDate.isToday && (
                       <span
-                        className="text-[9px] uppercase font-extrabold flex-shrink-0 leading-none select-none"
+                        className="text-[9px] uppercase font-extrabold shrink-0 leading-none select-none"
                         style={{
                           background: 'var(--accent)',
                           color: 'var(--on-accent)',
@@ -1056,58 +1058,33 @@ export default function IslamicCalendar() {
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
-                    {selectedDate.weekday ? `${selectedDate.weekday.slice(0, 3)}, ` : ''}{selectedDate.gregorianDate}
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-[11px] font-medium whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                      {selectedDate.weekday ? `${selectedDate.weekday.slice(0, 3)}, ` : ''}{selectedDate.gregorianDate}
+                    </span>
+                    <ChevronDown className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
                   </div>
                 </div>
 
-                {/* Status pill badge container — unclipped and wrap-safe */}
-                <div
-                  className="flex items-center justify-end flex-wrap gap-1.5 shrink-0"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'flex-end',
-                    flexWrap: 'wrap',
-                    gap: '6px',
-                    overflow: 'visible',
-                  }}
-                >
-                  {(() => {
-                    const status = getDayStatus(selectedDate);
-                    return status ? (
-                      <div
-                        className="rounded-full font-bold flex items-center gap-1 select-none leading-normal"
-                        style={{
-                          fontSize: '0.66rem',
-                          padding: '3px 8px',
-                          flexShrink: 0,
-                          background: 'var(--accent-soft)',
-                          border: '1px solid var(--accent)',
-                          color: 'var(--accent-text)',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {status}
-                      </div>
-                    ) : (
-                      <div
-                        className="rounded-full font-semibold select-none leading-normal"
-                        style={{
-                          fontSize: '0.66rem',
-                          padding: '3px 8px',
-                          flexShrink: 0,
-                          background: 'var(--surface)',
-                          color: 'var(--text-secondary)',
-                          border: '1px solid var(--border)',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        Details ↗
-                      </div>
-                    );
-                  })()}
-                </div>
+                {/* Row 2: Full-width Event / Status Pill (clean word-wrap, never crushes date row) */}
+                {(() => {
+                  const status = getDayStatus(selectedDate);
+                  if (!status) return null;
+                  return (
+                    <div
+                      data-testid="calendar-selected-event-pill"
+                      className="w-full rounded-xl font-semibold px-3 py-1.5 text-xs leading-snug break-words whitespace-normal"
+                      style={{
+                        background: 'var(--accent-soft)',
+                        border: '1px solid var(--accent)',
+                        color: 'var(--accent-text)',
+                      }}
+                    >
+                      {status}
+                    </div>
+                  );
+                })()}
               </div>
             )}
           </div>
@@ -1217,26 +1194,42 @@ export default function IslamicCalendar() {
           </CardHeader>
           <CardContent>
             <div className="grid gap-3">
-              {importantDates.map((event, index) => (
-                <div
-                  key={index}
-                  className="rounded-2xl p-4 transition-all duration-200 border"
-                  style={{
-                    background: 'var(--surface-2)',
-                    borderColor: 'var(--border)',
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
-                      <event.Icon className="w-5 h-5 text-primary" />
-                    </div>
-                    <div className="flex-1">
-                      <h3 className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>{event.name}</h3>
-                      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{event.description}</p>
+              {importantDates.map((event, index) => {
+                const isRamadanCard = event.name === "Ramadan";
+                return (
+                  <div
+                    key={index}
+                    role={isRamadanCard ? "button" : undefined}
+                    tabIndex={isRamadanCard ? 0 : undefined}
+                    data-testid={isRamadanCard ? "calendar-ramadan-card" : undefined}
+                    onClick={isRamadanCard ? () => navigate("/ramadan") : undefined}
+                    onKeyDown={isRamadanCard ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        navigate("/ramadan");
+                      }
+                    } : undefined}
+                    className={`rounded-2xl p-4 transition-all duration-200 border ${isRamadanCard ? "cursor-pointer hover:opacity-95 active:scale-[0.99]" : ""}`}
+                    style={{
+                      background: 'var(--surface-2)',
+                      borderColor: isRamadanCard ? 'var(--accent)' : 'var(--border)',
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center shrink-0">
+                        <event.Icon className="w-5 h-5 text-primary" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-bold text-sm" style={{ color: 'var(--text-primary)' }}>{event.name}</h3>
+                        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>{event.description}</p>
+                      </div>
+                      {isRamadanCard && (
+                        <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+                      )}
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </CardContent>
         </Card>

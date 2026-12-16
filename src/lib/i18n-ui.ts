@@ -124,6 +124,8 @@ export interface AppUIStrings {
   fitranaCalcSub: string;
   eidChecklist: string;
   eidChecklistSub: string;
+  ramadanMode: string;
+  ramadanModeSub: string;
 
   // Home Dashboard & Prayers
   prayerTimes: string;
@@ -335,6 +337,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'Ramadan charity calculation',
     eidChecklist: 'Eid Checklist',
     eidChecklistSub: 'Sunnahs & preparation guide',
+    ramadanMode: 'Ramadan Mode',
+    ramadanModeSub: 'Fasting tracker, Suhoor & Iftar, Quran',
 
     prayerTimes: 'Prayer Times',
     changeCity: 'Change City',
@@ -538,6 +542,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'حساب زكاة الفطر',
     eidChecklist: 'قائمة سنن العيد',
     eidChecklistSub: 'السنن والاستعداد للعيد',
+    ramadanMode: 'وضع رمضان',
+    ramadanModeSub: 'متابعة الصيام والسحور والإفطار والقرآن',
 
     prayerTimes: 'أوقات الصلاة',
     changeCity: 'تغيير المدينة',
@@ -741,6 +747,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'صدقۃ الفطر کا حساب',
     eidChecklist: 'عید چیک لسٹ',
     eidChecklistSub: 'عید کی مسنون تیاری',
+    ramadanMode: 'رمضان موڈ',
+    ramadanModeSub: 'روزہ، سحری و افطار اور تلاوت ٹریکر',
 
     prayerTimes: 'اوقات نماز',
     changeCity: 'شہر تبدیل کریں',
@@ -944,6 +952,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'রমজান ফিতরার হিসাব',
     eidChecklist: 'ঈদ চেকলিস্ট',
     eidChecklistSub: 'ঈদের সুন্নতি প্রস্তুতি',
+    ramadanMode: 'রমজান মোড',
+    ramadanModeSub: 'রোজা, সেহরি, ইফতার ও কুরআন ট্র্যাকার',
 
     prayerTimes: 'নামাজের সময়সূচি',
     changeCity: 'শহর পরিবর্তন',
@@ -1147,6 +1157,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'Расчет закят аль-фитр',
     eidChecklist: 'Чек-лист праздника',
     eidChecklistSub: 'Сунны подготовки к Иду',
+    ramadanMode: 'Режим Рамадана',
+    ramadanModeSub: 'Пост, сухур и ифтар, Коран-трекер',
 
     prayerTimes: 'Время намаза',
     changeCity: 'Сменить город',
@@ -1350,6 +1362,8 @@ const UI_DICTIONARIES: Record<LanguageCode, AppUIStrings> = {
     fitranaCalcSub: 'Zakat al-Fitr pour le Ramadan',
     eidChecklist: "Checklist de l'Aïd",
     eidChecklistSub: "Préparatifs et sunnahs de l'Aïd",
+    ramadanMode: 'Mode Ramadan',
+    ramadanModeSub: 'Suivi du jeûne, Suhoor, Iftar et Coran',
 
     prayerTimes: 'Horaires de Prière',
     changeCity: 'Changer de Ville',

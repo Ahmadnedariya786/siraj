@@ -37,7 +37,12 @@ import { PageTransition } from "@/components/PageTransition";
 import { widgetRefreshManager } from "@/lib/widget-refresh";
 import { getPrayerDisplayName, isMatchingPrayer } from "@/lib/prayer-utils";
 import { calculatePrayerTimes, formatPrayerTime } from "@/lib/prayer-calculator";
-import { autoApplyRegionalPresetIfFirstMigration, getMaghribIhtiyatMin } from "@/lib/prayer-times";
+import {
+  autoApplyRegionalPresetIfFirstMigration,
+  getMaghribIhtiyatMin,
+  getSuhoorPrecautionMin,
+  getFastingWindows,
+} from "@/lib/prayer-times";
 import { loadStoredLocation } from "@/lib/location-state";
 import { LOCATION_STORAGE_KEY } from "@/lib/location-config";
 
@@ -213,6 +218,25 @@ function getInitialNextPrayer(): { name: string; time: string; targetTime: Date 
 }
 
 function getInitialSuhoorIftaar(): { suhoorTime: string; suhoorLabel: string; iftaarTime: string; iftaarLabel: string } | undefined {
+  const is24h = typeof localStorage !== 'undefined' && localStorage.getItem('time-format') === '24h';
+  if (cachedDashboardPrayers.length >= 5) {
+    const f = cachedDashboardPrayers.find((p) => p.name === 'Fajr');
+    const m = cachedDashboardPrayers.find((p) => p.name === 'Maghrib');
+    if (f && m) {
+      const loc = loadStoredLocation() || { latitude: 23.0225, longitude: 72.5714 };
+      const fw = getFastingWindows(new Date(), loc, {
+        fajr: f.date || f.time,
+        maghrib: m.date || m.time,
+        is24h,
+      });
+      return {
+        suhoorTime: fw.suhoorEndsFormatted,
+        suhoorLabel: 'Suhoor',
+        iftaarTime: fw.iftarFormatted,
+        iftaarLabel: 'Iftaar',
+      };
+    }
+  }
   const snap = readHomeLastStateSync();
   if (snap?.suhoorIftaar?.suhoorTime && snap?.suhoorIftaar?.iftaarTime) {
     return snap.suhoorIftaar;
@@ -448,10 +472,19 @@ export default function Dashboard() {
       }
       cachedDashboardPrayers = prayerList;
 
-      // Suhoor & Iftaar times derived strictly from calculation output per Guard 1
-      const sTime = timings.Imsak ? formatTimeFromAPI(timings.Imsak) : formatTimeFromAPI(timings.Fajr);
+      // Suhoor & Iftaar times derived via single shared Fiqh-safe getFastingWindows helper
+      const fastingWindows = getFastingWindows(
+        new Date(),
+        { latitude: location.latitude, longitude: location.longitude },
+        {
+          fajr: timings.Fajr,
+          maghrib: timings.Maghrib,
+          is24h: timeFormat === '24h',
+        }
+      );
+      const sTime = fastingWindows.suhoorEndsFormatted;
       const sLabel = "Suhoor";
-      const iTime = formatTimeFromAPI(timings.Maghrib);
+      const iTime = fastingWindows.iftarFormatted;
       setSuhoorIftaar(prev => (prev?.suhoorTime === sTime && prev?.iftaarTime === iTime) ? prev : {
         suhoorTime: sTime,
         suhoorLabel: sLabel,
@@ -526,11 +559,20 @@ export default function Dashboard() {
       cachedDashboardPrayers = fallbackPrayers;
       setPrayers(fallbackPrayers);
 
-      // Offline Suhoor & Iftaar per Guard 1
+      // Offline Suhoor & Iftaar via single shared Fiqh-safe getFastingWindows helper
+      const offlineFastWindows = getFastingWindows(
+        new Date(),
+        { latitude: location.latitude, longitude: location.longitude },
+        {
+          fajr: fallbackTimings.Fajr,
+          maghrib: fallbackTimings.Maghrib,
+          is24h: timeFormat === '24h',
+        }
+      );
       const offlineSuhoor = {
-        suhoorTime: formatTimeFromAPI(fallbackTimings.Fajr),
+        suhoorTime: offlineFastWindows.suhoorEndsFormatted,
         suhoorLabel: "Suhoor",
-        iftaarTime: formatTimeFromAPI(fallbackTimings.Maghrib),
+        iftaarTime: offlineFastWindows.iftarFormatted,
         iftaarLabel: "Iftaar",
       };
       setSuhoorIftaar(offlineSuhoor);
@@ -591,8 +633,17 @@ export default function Dashboard() {
         cachedDashboardPrayers = prayerList;
         setPrayers(prayerList);
 
-        const sTime = timings.Imsak ? formatTimeFromAPI(timings.Imsak) : formatTimeFromAPI(timings.Fajr);
-        const iTime = formatTimeFromAPI(timings.Maghrib);
+        const fastWindows = getFastingWindows(
+          new Date(),
+          { latitude: location.latitude, longitude: location.longitude },
+          {
+            fajr: timings.Fajr,
+            maghrib: timings.Maghrib,
+            is24h: timeFormat === '24h',
+          }
+        );
+        const sTime = fastWindows.suhoorEndsFormatted;
+        const iTime = fastWindows.iftarFormatted;
         setSuhoorIftaar({
           suhoorTime: sTime,
           suhoorLabel: "Suhoor",
@@ -615,6 +666,7 @@ export default function Dashboard() {
     };
 
     window.addEventListener('prayer-offsets-changed', handleOffsetsChange);
+    window.addEventListener('suhoor-precaution-changed', handleOffsetsChange);
     window.addEventListener(PRAYER_OFFSETS_CHANGED_EVENT, handleOffsetsChange);
     window.addEventListener('madhab-changed', handleSettingsChange);
     window.addEventListener('prayer-method-changed', handleSettingsChange);
@@ -622,17 +674,18 @@ export default function Dashboard() {
 
     return () => {
       window.removeEventListener('prayer-offsets-changed', handleOffsetsChange);
+      window.removeEventListener('suhoor-precaution-changed', handleOffsetsChange);
       window.removeEventListener(PRAYER_OFFSETS_CHANGED_EVENT, handleOffsetsChange);
       window.removeEventListener('madhab-changed', handleSettingsChange);
       window.removeEventListener('prayer-method-changed', handleSettingsChange);
       window.removeEventListener('focus', handleOffsetsChange);
     };
-  }, [loadPrayerTimes, formatTimeFromAPI, parseTimeToDate]);
+  }, [loadPrayerTimes, formatTimeFromAPI, parseTimeToDate, location.latitude, location.longitude, timeFormat]);
 
   // Re-read offsets on mount or route transition
   const lastOffsetsRef = useRef(cachedOffsetsFingerprint || "");
   useEffect(() => {
-    const currentOffsetsStr = `${JSON.stringify(getPrayerMinuteOffsets())}_ih${getMaghribIhtiyatMin()}`;
+    const currentOffsetsStr = `${JSON.stringify(getPrayerMinuteOffsets())}_ih${getMaghribIhtiyatMin()}_sp${getSuhoorPrecautionMin()}`;
     if (lastOffsetsRef.current !== currentOffsetsStr) {
       lastOffsetsRef.current = currentOffsetsStr;
       cachedOffsetsFingerprint = currentOffsetsStr;

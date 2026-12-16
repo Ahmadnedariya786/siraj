@@ -17,7 +17,13 @@ import type { LanguageCode } from '@/lib/language-config';
 import { cn } from '@/lib/utils';
 import { evaluateMakruhState, formatCountdownRemaining, type MakruhWindowInfo } from '@/lib/makruh-times';
 import { evaluateNaflPrayers } from '@/lib/nafl-prayers';
-import { computeFullPrayerSchedule, type FullPrayerSchedule } from '@/lib/prayer-times';
+import {
+  computeFullPrayerSchedule,
+  getFastingWindows,
+  getSuhoorPrecautionMin,
+  formatFastingFormulaText,
+  type FullPrayerSchedule,
+} from '@/lib/prayer-times';
 import { getPrimaryMasjid, type MosqueItem } from '@/lib/mosque-service';
 import { convertGregorianToHijri, getStoredHijriOffset } from '@/lib/hijri-date';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -773,7 +779,19 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
     return Math.min(100, Math.max(5, Math.round(raw)));
   }, [nextPrayer.progress]);
 
-  // Derive Suhoor & Iftaar data strictly from calculation outputs per Guard 1
+  // Derive Suhoor & Iftaar data via single shared getFastingWindows helper
+  const [suhoorPrecautionMin, setSuhoorPrecautionMinState] = useState<number>(() => getSuhoorPrecautionMin());
+
+  useEffect(() => {
+    const syncPrecaution = () => setSuhoorPrecautionMinState(getSuhoorPrecautionMin());
+    window.addEventListener('suhoor-precaution-changed', syncPrecaution);
+    window.addEventListener(PRAYER_OFFSETS_CHANGED_EVENT, syncPrecaution);
+    return () => {
+      window.removeEventListener('suhoor-precaution-changed', syncPrecaution);
+      window.removeEventListener(PRAYER_OFFSETS_CHANGED_EVENT, syncPrecaution);
+    };
+  }, []);
+
   const fajrPrayer = useMemo(() => {
     return prayers.find(p => (p.originalName || p.name).toLowerCase() === 'fajr');
   }, [prayers]);
@@ -782,8 +800,27 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
     return prayers.find(p => (p.originalName || p.name).toLowerCase() === 'maghrib');
   }, [prayers]);
 
-  const suhoorTime = suhoorIftaar?.suhoorTime || fajrPrayer?.time || '--:--';
-  const iftaarTime = suhoorIftaar?.iftaarTime || maghribPrayer?.time || '--:--';
+  const computedFastWindows = useMemo(() => {
+    if (!location.latitude || !location.longitude) return null;
+    if (!fajrPrayer && !maghribPrayer && !suhoorIftaar) return null;
+    return getFastingWindows(
+      new Date(),
+      { latitude: location.latitude, longitude: location.longitude },
+      {
+        fajr: fajrPrayer?.date || fajrPrayer?.time,
+        maghrib: maghribPrayer?.date || maghribPrayer?.time,
+        precautionMinutes: suhoorPrecautionMin,
+        is24h: timeFormat === '24h',
+      }
+    );
+  }, [location.latitude, location.longitude, fajrPrayer, maghribPrayer, suhoorIftaar, suhoorPrecautionMin, timeFormat]);
+
+  const suhoorTime = suhoorIftaar?.suhoorTime || computedFastWindows?.suhoorEndsFormatted || '--:--';
+  const iftaarTime = suhoorIftaar?.iftaarTime || computedFastWindows?.iftarFormatted || '--:--';
+  const fastingFormulaLabel = useMemo(
+    () => formatFastingFormulaText(suhoorPrecautionMin, language === 'ur' ? 'ur' : 'en'),
+    [suhoorPrecautionMin, language]
+  );
 
   // Arabic calligraphy vocalized waqt mapping (Part 2)
   const WAQT_CALLIGRAPHY_MAP: Record<string, string> = {
@@ -1206,6 +1243,14 @@ export const PrayerTimesSectionComponent: React.FC<PrayerTimesSectionProps> = ({
           </span>
         </div>
       </div>
+
+      <p
+        className="mt-1.5 text-[10px] leading-snug text-center text-[var(--text-secondary)] px-2 break-words"
+        title={fastingFormulaLabel}
+        data-testid="home-fasting-formula-chip"
+      >
+        {fastingFormulaLabel}
+      </p>
 
       {/* ═════════════════════════════════════════════════════════════ */}
       {/* INTERACTIVE DATE SWITCHER BAR (< YESTERDAY | TODAY | TOMORROW >) */}

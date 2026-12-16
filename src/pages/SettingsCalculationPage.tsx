@@ -15,6 +15,9 @@ import {
   applyRegionalPreset,
   getMaghribIhtiyatMin,
   setMaghribIhtiyatMin,
+  getSuhoorPrecautionMin,
+  setSuhoorPrecautionMin,
+  formatFastingFormulaText,
 } from "@/lib/prayer-times";
 import { HijriBasisControl } from "@/components/HijriBasisControl";
 import { getHijriBasisInfo, getStoredHijriOffset } from "@/lib/hijri-date";
@@ -29,6 +32,7 @@ export default function SettingsCalculationPage() {
   });
   const [madhab, setMadhabState] = useState<MadhabType>(() => getMadhab());
   const [maghribIhtiyat, setMaghribIhtiyatState] = useState<number>(() => getMaghribIhtiyatMin());
+  const [suhoorPrecaution, setSuhoorPrecautionState] = useState<number>(() => getSuhoorPrecautionMin());
   const [hijriOffset, setHijriOffsetState] = useState<number>(() => getStoredHijriOffset());
   const hijriBasisInfo = useMemo(
     () => getHijriBasisInfo(hijriOffset, language === 'ur' ? 'ur' : 'en'),
@@ -47,15 +51,18 @@ export default function SettingsCalculationPage() {
   useEffect(() => {
     const handleOffsetsChange = () => {
       setMaghribIhtiyatState(getMaghribIhtiyatMin());
+      setSuhoorPrecautionState(getSuhoorPrecautionMin());
       setMadhabState(getMadhab());
       setHijriOffsetState(getStoredHijriOffset());
     };
     window.addEventListener('prayer-offsets-changed', handleOffsetsChange);
+    window.addEventListener('suhoor-precaution-changed', handleOffsetsChange);
     window.addEventListener('hijri-date-offset-changed', handleOffsetsChange);
     window.addEventListener('madhab-changed', handleOffsetsChange);
     window.addEventListener('prayer-method-changed', handleOffsetsChange);
     return () => {
       window.removeEventListener('prayer-offsets-changed', handleOffsetsChange);
+      window.removeEventListener('suhoor-precaution-changed', handleOffsetsChange);
       window.removeEventListener('hijri-date-offset-changed', handleOffsetsChange);
       window.removeEventListener('madhab-changed', handleOffsetsChange);
       window.removeEventListener('prayer-method-changed', handleOffsetsChange);
@@ -262,6 +269,92 @@ export default function SettingsCalculationPage() {
                 <span>Precautionary (+3m)</span>
                 <span className="text-[10px] font-normal opacity-80">Deeniyat / South Asia</span>
               </button>
+            </div>
+          </Card>
+
+          {/* Suhoor Precaution (Imsak) Configurable 0-15m */}
+          <Card className="p-4 space-y-3 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }} data-testid="suhoor-precaution-card">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="min-w-0">
+                <Label className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  {language === 'ur' ? 'سحری احتیاط (امساک)' : 'Suhoor Precaution (Imsak)'}
+                </Label>
+                <p className="text-[11px] text-[var(--text-secondary)] mt-0.5 leading-snug">
+                  {formatFastingFormulaText(suhoorPrecaution, language === 'ur' ? 'ur' : 'en')}
+                </p>
+              </div>
+              <span
+                className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 tabular-nums"
+                style={{ background: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+              >
+                {suhoorPrecaution === 0 ? '0 min (Fajr)' : `-${suhoorPrecaution} min`}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5 p-1 rounded-xl" style={{ background: 'var(--surface-2)', border: '1px solid var(--border)' }}>
+              {[0, 5, 10, 15].map((presetMin) => {
+                const isSelected = suhoorPrecaution === presetMin;
+                return (
+                  <button
+                    key={presetMin}
+                    type="button"
+                    data-testid={`suhoor-preset-${presetMin}`}
+                    onClick={() => {
+                      const next = setSuhoorPrecautionMin(presetMin);
+                      setSuhoorPrecautionState(next);
+                      toast({
+                        title: language === 'ur'
+                          ? `سحری احتیاط ${next} منٹ مقرر کی گئی`
+                          : `Suhoor precaution set to ${next === 0 ? '0m (Exact Fajr)' : `${next}m before Fajr`}`,
+                      });
+                    }}
+                    className="py-2 px-2 rounded-lg text-xs font-bold transition-all text-center cursor-pointer tabular-nums"
+                    style={{
+                      background: isSelected ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'transparent',
+                      color: isSelected ? 'var(--on-accent)' : 'var(--text-secondary)',
+                    }}
+                  >
+                    {presetMin === 0 ? '0m' : `${presetMin}m`}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="text-xs text-[var(--text-secondary)]">
+                {language === 'ur' ? 'باریک ترتیب (0 تا 15 منٹ)' : 'Fine tune (0–15 minutes)'}
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="suhoor-precaution-dec"
+                  disabled={suhoorPrecaution <= 0}
+                  onClick={() => {
+                    const next = setSuhoorPrecautionMin(suhoorPrecaution - 1);
+                    setSuhoorPrecautionState(next);
+                  }}
+                  className="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] font-bold text-sm disabled:opacity-40 cursor-pointer"
+                  aria-label="Decrease Suhoor precaution minutes"
+                >
+                  −
+                </button>
+                <span className="w-10 text-center text-xs font-bold tabular-nums text-[var(--text-primary)]" data-testid="suhoor-precaution-value">
+                  {suhoorPrecaution}m
+                </span>
+                <button
+                  type="button"
+                  data-testid="suhoor-precaution-inc"
+                  disabled={suhoorPrecaution >= 15}
+                  onClick={() => {
+                    const next = setSuhoorPrecautionMin(suhoorPrecaution + 1);
+                    setSuhoorPrecautionState(next);
+                  }}
+                  className="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-primary)] font-bold text-sm disabled:opacity-40 cursor-pointer"
+                  aria-label="Increase Suhoor precaution minutes"
+                >
+                  +
+                </button>
+              </div>
             </div>
           </Card>
 

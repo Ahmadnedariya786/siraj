@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatPrayerTime } from "@/lib/time-formatter";
+import { useLanguage } from "@/contexts/LanguageContext-new";
+import { getFastingWindows, getSuhoorPrecautionMin, formatFastingFormulaText } from "@/lib/prayer-times";
 import type { PrayerTimesWithEnd } from "@/hooks/usePrayerTimes";
 
 export interface RamadanWidgetProps {
@@ -41,23 +43,52 @@ export function RamadanWidget({
   timeZone,
 }: RamadanWidgetProps) {
   const navigate = useNavigate();
+  const { language } = useLanguage();
   const [nextInfo, setNextInfo] = useState<NextInfo>({ label: "", time: null, countdown: "" });
+  const [suhoorPrecaution, setSuhoorPrecaution] = useState<number>(() => getSuhoorPrecautionMin());
+
+  useEffect(() => {
+    const syncPrecaution = () => setSuhoorPrecaution(getSuhoorPrecautionMin());
+    window.addEventListener("suhoor-precaution-changed", syncPrecaution);
+    window.addEventListener("prayer-offsets-changed", syncPrecaution);
+    return () => {
+      window.removeEventListener("suhoor-precaution-changed", syncPrecaution);
+      window.removeEventListener("prayer-offsets-changed", syncPrecaution);
+    };
+  }, []);
 
   const fajrStart = prayerTimesWithEnd?.fajr?.start ?? null;
   const maghribStart = prayerTimesWithEnd?.maghrib?.start ?? null;
 
+  const fastingWindows = useMemo(() => {
+    if (!fajrStart || !maghribStart) return null;
+    return getFastingWindows(
+      new Date(),
+      { latitude: 0, longitude: 0, timeZone },
+      {
+        fajr: fajrStart,
+        maghrib: maghribStart,
+        precautionMinutes: suhoorPrecaution,
+        is24h: timeFormat === "24" || timeFormat === "24h",
+      }
+    );
+  }, [fajrStart, maghribStart, suhoorPrecaution, timeFormat, timeZone]);
+
+  const suhoorEndDate = fastingWindows?.suhoorEnds ?? fajrStart;
+  const iftarDate = fastingWindows?.iftar ?? maghribStart;
+
   const suhoorTimeText = useMemo(() => {
-    if (!fajrStart) return "";
-    return formatPrayerTime(fajrStart, timeFormat, timeZone);
-  }, [fajrStart, timeFormat, timeZone]);
+    if (!suhoorEndDate) return "";
+    return formatPrayerTime(suhoorEndDate, timeFormat, timeZone);
+  }, [suhoorEndDate, timeFormat, timeZone]);
 
   const iftarTimeText = useMemo(() => {
-    if (!maghribStart) return "";
-    return formatPrayerTime(maghribStart, timeFormat, timeZone);
-  }, [maghribStart, timeFormat, timeZone]);
+    if (!iftarDate) return "";
+    return formatPrayerTime(iftarDate, timeFormat, timeZone);
+  }, [iftarDate, timeFormat, timeZone]);
 
   const computeNext = useCallback(() => {
-    if (!isRamadan || !fajrStart || !maghribStart) {
+    if (!isRamadan || !suhoorEndDate || !iftarDate) {
       setNextInfo(prev =>
         prev.label === "" && prev.time === null && prev.countdown === ""
           ? prev
@@ -68,21 +99,18 @@ export function RamadanWidget({
 
     const now = new Date();
 
-    // Ramadan day events:
-    // - Before Fajr: Suhoor ends at Fajr
-    // - Between Fajr and Maghrib: Iftar at Maghrib
-    // - After Maghrib: Suhoor ends tomorrow (approx. +24h from today's Fajr)
+    // Ramadan day events via single shared Suhoor Ends (Fajr - precaution) & Home Maghrib rules
     let label: string;
     let time: Date;
-    if (now < fajrStart) {
+    if (now < suhoorEndDate) {
       label = "Suhoor ends";
-      time = fajrStart;
-    } else if (now < maghribStart) {
+      time = suhoorEndDate;
+    } else if (now < iftarDate) {
       label = "Iftar";
-      time = maghribStart;
+      time = iftarDate;
     } else {
       label = "Suhoor ends (tomorrow)";
-      time = new Date(fajrStart.getTime() + 24 * 60 * 60 * 1000);
+      time = new Date(suhoorEndDate.getTime() + 24 * 60 * 60 * 1000);
     }
     const countdown = formatCountdown(time.getTime() - now.getTime());
 
@@ -96,7 +124,7 @@ export function RamadanWidget({
       }
       return { label, time, countdown };
     });
-  }, [isRamadan, fajrStart, maghribStart]);
+  }, [isRamadan, suhoorEndDate, iftarDate]);
 
   useEffect(() => {
     if (!isRamadan) return;
@@ -106,14 +134,14 @@ export function RamadanWidget({
   }, [isRamadan, computeNext]);
 
   const fastingProgress = useMemo(() => {
-    if (!isRamadan || !fajrStart || !maghribStart) return null;
+    if (!isRamadan || !suhoorEndDate || !iftarDate) return null;
     const now = new Date();
-    if (now <= fajrStart) return 0;
-    if (now >= maghribStart) return 100;
-    const total = maghribStart.getTime() - fajrStart.getTime();
-    const done = now.getTime() - fajrStart.getTime();
+    if (now <= suhoorEndDate) return 0;
+    if (now >= iftarDate) return 100;
+    const total = iftarDate.getTime() - suhoorEndDate.getTime();
+    const done = now.getTime() - suhoorEndDate.getTime();
     return Math.round((done / Math.max(1, total)) * 100);
-  }, [isRamadan, fajrStart, maghribStart]);
+  }, [isRamadan, suhoorEndDate, iftarDate]);
 
   if (!isRamadan) {
     return (
@@ -186,25 +214,29 @@ export function RamadanWidget({
         ) : (
           <>
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] backdrop-blur-sm">
+              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)]">
                 <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-[var(--text-secondary)] mb-1">
                   <Sunrise className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Suhoor ends
                 </div>
-                <div className="text-xl font-bold font-serif italic tabular-nums text-[var(--text-primary)]">
+                <div className="text-xl font-bold font-serif italic tabular-nums text-[var(--text-primary)] whitespace-nowrap">
                   {suhoorTimeText}
                 </div>
               </div>
-              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)] backdrop-blur-sm">
+              <div className="p-3 rounded-2xl bg-[var(--surface-2)] border border-[var(--border)]">
                 <div className="flex items-center gap-2 text-xs uppercase tracking-wider font-bold text-[var(--text-secondary)] mb-1">
                   <Sunset className="w-3.5 h-3.5 text-[var(--accent)]" />
                   Iftar
                 </div>
-                <div className="text-xl font-bold font-serif italic tabular-nums text-[var(--text-primary)]">
+                <div className="text-xl font-bold font-serif italic tabular-nums text-[var(--text-primary)] whitespace-nowrap">
                   {iftarTimeText}
                 </div>
               </div>
             </div>
+
+            <p className="text-[10px] text-center text-[var(--text-secondary)] leading-snug">
+              {formatFastingFormulaText(suhoorPrecaution, language === "ur" ? "ur" : "en")}
+            </p>
 
             <div className="p-3 rounded-2xl bg-[var(--accent-soft)] border border-[var(--border)]">
               <div className="flex items-center justify-between gap-2">

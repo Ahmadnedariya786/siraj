@@ -4,7 +4,8 @@
  */
 import { getMadhab } from './storage';
 import { calculatePrayerTimes, getCalculationMethod } from './prayer-calculator';
-import { getPrayerMinuteOffsets, applyOffsetsToTimings } from './prayer-offsets';
+import { getPrayerMinuteOffsets, applyOffsetsToTimings, adjustTimeStringByMinutes } from './prayer-offsets';
+import { getSuhoorPrecautionMin } from './prayer-times';
 
 export function sanitizeHijriDiacritics(str: string): string {
   if (!str) return '';
@@ -599,14 +600,19 @@ export class AladhanAPI {
   static async getRamadanTimes(
     latitude: number,
     longitude: number,
-    method: number = 1,
+    method?: number,
     school?: number // 0 for Shafi, 1 for Hanafi
   ): Promise<{ suhoor: string; iftar: string } | null> {
     try {
-      const { timings } = await this.getTodaysPrayerTimes(latitude, longitude, method);
+      const resolvedMethod = method ?? this.getResolvedMethodId();
+      const resolvedSchool = school ?? this.getResolvedSchool();
+      const { timings: rawTimings } = await this.getTodaysPrayerTimes(latitude, longitude, resolvedMethod, resolvedSchool);
+      const offsets = getPrayerMinuteOffsets();
+      const timings = applyOffsetsToTimings(rawTimings, offsets);
+      const precaution = getSuhoorPrecautionMin();
 
       return {
-        suhoor: timings.Imsak || timings.Fajr,
+        suhoor: adjustTimeStringByMinutes(timings.Fajr, -precaution),
         iftar: timings.Maghrib
       };
     } catch {
@@ -642,10 +648,12 @@ export class AladhanAPI {
         { name: 'Isha', time: this.parseTime(timings.Isha) }
       ];
 
-      // Add Ramadan times if applicable
+      // Add Ramadan times if applicable (single-source: Fajr - precaution & Maghrib)
       if (isRamadan) {
+        const precaution = getSuhoorPrecautionMin();
+        const suhoorEndsDate = new Date(this.parseTime(timings.Fajr).getTime() - precaution * 60000);
         prayerTimes.unshift(
-          { name: 'Suhoor Ends', time: this.parseTime(timings.Imsak || timings.Fajr) },
+          { name: 'Suhoor Ends', time: suhoorEndsDate },
           { name: 'Iftar', time: this.parseTime(timings.Maghrib) }
         );
       }

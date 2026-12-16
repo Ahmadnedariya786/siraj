@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, memo, lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
 import { m } from "framer-motion";
-import { Bell, MapPin, ChevronRight, Activity, Compass, X, Check } from "lucide-react";
+import { Bell, MapPin, ChevronRight, Activity, Compass, X, Check, Moon } from "lucide-react";
 import { App as CapacitorApp } from '@capacitor/app';
 import { platformCapabilities } from "@/lib/platform-capabilities";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,8 @@ import {
 import { hasHomeEntranceCompleted } from "@/lib/home-entrance";
 import { subscribeP1SlowSync } from "@/lib/boot-scheduler";
 import { saveHomeLastState } from "@/lib/home-last-state";
+import { convertGregorianToHijri, getStoredHijriOffset } from "@/lib/hijri-date";
+import { computeRamadanWidgetSummary } from "@/lib/widget-ramadan";
 import { PrayerTimesSection } from "@/components/PrayerTimesSection";
 import { getDayWorshipLog, formatDateKey } from "@/lib/worship-log";
 import { getPrayerHistory } from "@/lib/salah-tracker";
@@ -710,6 +712,31 @@ function PremiumDashboardInner({
     navigate('/prayer-stats');
   }, [navigate]);
 
+  const [hijriSeasonTick, setHijriSeasonTick] = useState(0);
+  useEffect(() => {
+    const bump = () => setHijriSeasonTick((n) => n + 1);
+    window.addEventListener('hijri-date-offset-changed', bump);
+    return () => window.removeEventListener('hijri-date-offset-changed', bump);
+  }, []);
+
+  const hijriSeasonData = useMemo(() => {
+    void hijriSeasonTick;
+    const offset = getStoredHijriOffset();
+    const todayHijri = convertGregorianToHijri(new Date(), offset);
+    if (!todayHijri) return null;
+    const m = todayHijri.hijriMonthNumber;
+    const d = todayHijri.hijriDay;
+    // Active strictly between 1 Rajab (month 7) and Eid al-Fitr (1 Shawwal, month 10 day 1)
+    const inSeason = m === 7 || m === 8 || m === 9 || (m === 10 && d === 1);
+    if (!inSeason) return null;
+    const summary = computeRamadanWidgetSummary(new Date(), { hijriOffset: offset });
+    return {
+      month: m,
+      day: d,
+      summary,
+    };
+  }, [hijriDate, hijriSeasonTick]);
+
   return (
     <div
       className="min-h-screen flex flex-col bg-transparent text-foreground relative overflow-x-hidden"
@@ -977,6 +1004,45 @@ function PremiumDashboardInner({
           previousPrayer={previousPrayer}
           prayers={prayers}
         />
+
+        {/* ── Seasonal 1 Rajab → Eid al-Fitr Ramadan Entry Pill (Frame-1 Synchronous, CLS=0) ── */}
+        {hijriSeasonData && (
+          <button
+            type="button"
+            data-testid="home-seasonal-ramadan-pill"
+            onClick={() => navigate("/ramadan")}
+            className="w-full h-10 px-3.5 rounded-2xl border flex items-center justify-between gap-2 text-start transition-colors hover:opacity-95 active:scale-[0.99] cursor-pointer"
+            style={{
+              background: "var(--surface)",
+              borderColor: "var(--accent)",
+              color: "var(--text-primary)",
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <Moon className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--accent-text)" }} />
+              <span className="text-xs font-bold truncate">
+                {language === "ur"
+                  ? hijriSeasonData.summary.isRamadan
+                    ? `رمضان المبارک · دن ${hijriSeasonData.summary.ramadanDay} · رمضان موڈ`
+                    : hijriSeasonData.month === 10
+                      ? "عید الفطر مبارک · رمضان و عید موڈ"
+                      : `رمضان موڈ · ${hijriSeasonData.summary.daysUntilRamadan} دن باقی`
+                  : hijriSeasonData.summary.isRamadan
+                    ? `Ramadan Mubarak · Day ${hijriSeasonData.summary.ramadanDay}`
+                    : hijriSeasonData.month === 10
+                      ? "Eid al-Fitr Mubarak · Ramadan Mode"
+                      : `Ramadan Mode · ${hijriSeasonData.summary.daysUntilRamadan}d left`}
+              </span>
+            </div>
+            <span
+              className="text-[10px] font-bold uppercase tracking-wider shrink-0 flex items-center gap-0.5 px-2 py-0.5 rounded-full"
+              style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
+            >
+              {language === "ur" ? "کھولیں" : "Open"}
+              <ChevronRight className={`w-3 h-3 ${isRTL ? "rotate-180" : ""}`} />
+            </span>
+          </button>
+        )}
 
         {/* ── Region-Aware One-Time Hijri Basis Nudge (IN/PK) ── */}
         <HijriBasisNudgeCard />

@@ -214,6 +214,99 @@ class QuranFeaturesService {
     return current;
   }
 
+  getPagesReadCountSync(): number {
+    const uniqueCount = this.getReadPages().length;
+    if (uniqueCount > 0) return Math.min(604, uniqueCount);
+    try {
+      const wpRaw = localStorage.getItem(this.WIDGET_PROGRESS_KEY);
+      if (wpRaw) {
+        const wp = JSON.parse(wpRaw);
+        const total = Number(wp?.totalPagesRead);
+        if (Number.isFinite(total) && total > 0) {
+          return Math.min(604, Math.trunc(total));
+        }
+      }
+    } catch {
+      // Safe read fallback
+    }
+    return 0;
+  }
+
+  adjustPagesReadCount(delta: number): number {
+    if (!Number.isFinite(delta) || delta === 0) {
+      return this.getPagesReadCountSync();
+    }
+    const pages = this.getReadPages();
+    // If readPages was empty while widget progress recorded pages, seed cleanly first
+    if (pages.length === 0) {
+      const baseline = this.getPagesReadCountSync();
+      for (let i = 1; i <= baseline && i <= 604; i++) {
+        pages.push(i);
+      }
+    }
+
+    if (delta > 0) {
+      let remaining = Math.trunc(delta);
+      let candidate = pages.length > 0 ? Math.min(604, pages[pages.length - 1] + 1) : 1;
+      const pageSet = new Set(pages);
+      while (remaining > 0 && pageSet.size < 604) {
+        if (!pageSet.has(candidate)) {
+          pageSet.add(candidate);
+          remaining--;
+        }
+        candidate = candidate >= 604 ? 1 : candidate + 1;
+      }
+      const nextPages = Array.from(pageSet).sort((a, b) => a - b);
+      safeSetLocalStorageItem(this.READ_PAGES_KEY, JSON.stringify(nextPages));
+      this.syncGlobalProgressAfterCountChange(nextPages.length);
+      return nextPages.length;
+    } else {
+      const removeCount = Math.min(pages.length, Math.abs(Math.trunc(delta)));
+      const nextPages = pages.slice(0, pages.length - removeCount);
+      safeSetLocalStorageItem(this.READ_PAGES_KEY, JSON.stringify(nextPages));
+      this.syncGlobalProgressAfterCountChange(nextPages.length);
+      return nextPages.length;
+    }
+  }
+
+  private syncGlobalProgressAfterCountChange(pagesCount: number): void {
+    const safePages = Math.max(0, Math.min(604, pagesCount));
+    const percent = Math.round((safePages / 604) * 100);
+    try {
+      const wpRaw = localStorage.getItem(this.WIDGET_PROGRESS_KEY);
+      const existing = wpRaw ? JSON.parse(wpRaw) : {};
+      const nextWidget = {
+        currentSurah: existing?.currentSurah || 1,
+        currentAyah: existing?.currentAyah || 1,
+        currentJuz: Math.max(1, Math.min(30, Math.ceil(safePages / 20) || 1)),
+        totalPagesRead: safePages,
+        totalPercent: safePages < 604 && percent >= 100 ? 99 : percent,
+        dailyStreak: existing?.dailyStreak || 0,
+        lastReadTimestamp: Date.now(),
+        lastReadLabel: safePages > 0 ? (existing?.lastReadLabel || `Page ${safePages}`) : '',
+        goalPercent: existing?.goalPercent ?? percent,
+        completedKhatmahs: existing?.completedKhatmahs || 0,
+        lastUpdated: Date.now(),
+      };
+      safeSetLocalStorageItem(this.WIDGET_PROGRESS_KEY, JSON.stringify(nextWidget));
+
+      const khatmahRaw = localStorage.getItem('noor-khatmah-plan');
+      if (khatmahRaw) {
+        const kp = JSON.parse(khatmahRaw);
+        if (kp && typeof kp === 'object') {
+          kp.currentPage = safePages;
+          kp.lastUpdated = Date.now();
+          safeSetLocalStorageItem('noor-khatmah-plan', JSON.stringify(kp));
+        }
+      }
+    } catch {
+      // Safe storage fallback
+    }
+    this.getRecitationProgress().then((progress) => this.syncWidgetProgress(progress));
+    window.dispatchEvent(new CustomEvent('noorconnect:quran-progress-changed'));
+    window.dispatchEvent(new CustomEvent('widget-refresh'));
+  }
+
   async updateRecitationProgress(
     surahNumber: number,
     surahName: string,

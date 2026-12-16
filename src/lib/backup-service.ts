@@ -151,8 +151,9 @@ const KNOWN_STORAGE_KEYS: readonly string[] = [
   'quiz-combo-state', 'quiz-xp-transactions', 'quiz-lives-system', 'quiz-time-events',
   'quiz-active-event', 'quiz-notification-settings', 'quiz-last-notifications',
   // Favorites & social
-  'favorites', 'islamic-names-favorites', 'mood-history', 'ramadan-activity',
-  'duas-favorites', 'zakat-calc-history', 'preferred-currency',
+  'favorites', 'islamic-names-favorites', 'mood-history', 'ramadan-activity', 'ramadan-data',
+  'duas-favorites', 'zakat-calc-history', 'preferred-currency', 'noor_zakat_currency',
+  'suhoor_precaution_min', 'maghrib_ihtiyat_min',
   // Seerah / Qisas / Hadith readers
   'noor-seerah-progress', 'noor-seerah-bookmarks', 'noor-seerah-font-size', 'noor-seerah-last-read',
   'noor-qisas-progress', 'noor-qisas-bookmarks', 'noor-qisas-font-size', 'noor-qisas-last-read',

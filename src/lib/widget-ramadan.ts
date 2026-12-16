@@ -18,6 +18,8 @@ export interface RamadanWidgetSummary {
   ramadanHijriYear: number;
   ramadanGregorianYear: number;
   ramadanStartMonthYear: string; // e.g. "February 2027"
+  ramadanStartShortMonthYear: string; // e.g. "Feb 2027"
+  ramadanStartDateIso: string; // YYYY-MM-DD of 1 Ramadan
   daysUntilRamadan: number;
   ramadanProgress: number; // 0..1 year progress or day/30 during Ramadan
   headline: string; // e.g. "Ramadan 2027 • 142 days" or "Ramadan Day 12/30"
@@ -85,7 +87,8 @@ export function daysUntilRamadan(
 
 export function formatRamadanStartBanner(days: number, startMonthYear: string): string {
   const unit = days === 1 ? 'day' : 'days';
-  return `Starts in ${days} ${unit} • ${startMonthYear}`;
+  const cleanMonthYear = (startMonthYear || '').trim();
+  return cleanMonthYear ? `Starts in ${days} ${unit} · ${cleanMonthYear}` : `Starts in ${days} ${unit}`;
 }
 
 export function computeRamadanWidgetSummary(
@@ -117,6 +120,14 @@ export function computeRamadanWidgetSummary(
     month: 'long',
     year: 'numeric',
   });
+  const ramadanStartShortMonthYear = startRefDate.toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+  });
+  const pad2 = (n: number) => String(n).padStart(2, '0');
+  const ramadanStartDateIso =
+    nextRamadanStart?.gregorianIso ||
+    `${startRefDate.getFullYear()}-${pad2(startRefDate.getMonth() + 1)}-${pad2(startRefDate.getDate())}`;
 
   const ramadanProgress = isRamadan
     ? Math.max(0.03, Math.min(1, ramadanDay / 30))
@@ -188,6 +199,8 @@ export function computeRamadanWidgetSummary(
     ramadanHijriYear: targetRamadanYear,
     ramadanGregorianYear,
     ramadanStartMonthYear,
+    ramadanStartShortMonthYear,
+    ramadanStartDateIso,
     daysUntilRamadan: daysRemaining,
     ramadanProgress,
     headline,

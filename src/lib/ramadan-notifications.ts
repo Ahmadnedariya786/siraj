@@ -1,4 +1,5 @@
 import { unifiedNotifications } from './unified-notifications';
+import { getSuhoorPrecautionMin } from './prayer-times';
 
 export class RamadanNotifications {
   private static instance: RamadanNotifications;
@@ -24,24 +25,29 @@ export class RamadanNotifications {
     return date;
   }
 
-  // Schedule Suhoor reminder (30 minutes before Fajr)
+  // Schedule Suhoor reminder anchored to Home Fajr - precautionMinutes
   async scheduleSuhoorReminder(fajrTime: string, location: string) {
     const fajrDate = this.buildTimeToday(fajrTime);
     if (!fajrDate) return;
 
-    const suhoorTime = new Date(fajrDate);
-    suhoorTime.setMinutes(suhoorTime.getMinutes() - 30); // 30 minutes before Fajr
+    const precaution = getSuhoorPrecautionMin();
+    const suhoorEndsDate = new Date(fajrDate.getTime() - precaution * 60000);
+    const suhoorPrepTime = new Date(suhoorEndsDate.getTime() - 20 * 60000);
+    const suhoorEndLabel = suhoorEndsDate.toLocaleTimeString('en-US', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
 
-    if (suhoorTime > new Date()) {
-      await unifiedNotifications.schedulePrayerNotification('Suhoor', suhoorTime, {
+    if (suhoorPrepTime > new Date()) {
+      await unifiedNotifications.schedulePrayerNotification('Suhoor', suhoorPrepTime, {
         title: 'Suhoor Time',
-        body: `Eat your Suhoor in ${location}. Fajr is at ${fajrTime}`,
+        body: `Eat your Suhoor in ${location}. Suhoor ends at ${suhoorEndLabel}`,
         icon: 'moon'
       });
 
-      // Schedule water reminder before Suhoor ends
-      const waterBeforeSuhoorTime = new Date(suhoorTime);
-      waterBeforeSuhoorTime.setMinutes(waterBeforeSuhoorTime.getMinutes() + 20); // 20 minutes after Suhoor starts
+      // Schedule water reminder 10 minutes before Suhoor ends
+      const waterBeforeSuhoorTime = new Date(suhoorEndsDate.getTime() - 10 * 60000);
 
       if (waterBeforeSuhoorTime > new Date()) {
         await unifiedNotifications.schedulePrayerNotification('Water-Before-Suhoor', waterBeforeSuhoorTime, {

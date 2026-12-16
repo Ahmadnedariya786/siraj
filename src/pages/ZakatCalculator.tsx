@@ -18,7 +18,6 @@ import {
   ChevronUp,
   Check,
   X,
-  Search,
   Wheat,
   Wallet,
   Building2,
@@ -32,6 +31,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ContentLanguageBar } from "@/components/ContentLanguageBar";
+import { CurrencyPickerModal } from "@/components/CurrencyPickerModal";
 import { useModalScrollLock } from "@/hooks/useModalScrollLock";
 import { useContentLanguage } from "@/lib/content-translator";
 import { getZakatUIStrings } from "@/lib/zakat-i18n";
@@ -142,7 +142,6 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
   const [showOverrideModal, setShowOverrideModal] = useState<boolean>(false);
   const [showCurrencySheet, setShowCurrencySheet] = useState<boolean>(false);
   const [showPuritySheet, setShowPuritySheet] = useState<boolean>(false);
-  const [currencySearch, setCurrencySearch] = useState<string>('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [pdfPrintMode, setPdfPrintMode] = useState<PdfPrintMode>(() => getSavedPdfPrintMode());
 
@@ -150,11 +149,9 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
   const [overrideGoldGram, setOverrideGoldGram] = useState<string>('');
   const [overrideSilverGram, setOverrideSilverGram] = useState<string>('');
 
-  const currencyScrollRef = React.useRef<HTMLDivElement>(null);
   const purityScrollRef = React.useRef<HTMLDivElement>(null);
   // Lock body scroll when either modal or sheet is open
-  useModalScrollLock(showShariahRulesModal || showOverrideModal || showCurrencySheet || showPuritySheet);
-  useModalScrollLock(showCurrencySheet, currencyScrollRef);
+  useModalScrollLock(showShariahRulesModal || showOverrideModal || showPuritySheet);
   useModalScrollLock(showPuritySheet, purityScrollRef);
 
   // Wealth Inputs
@@ -258,18 +255,6 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
     loadRates(newCurr, false);
     toast.success(`Currency switched to ${newCurr}`);
   };
-
-  // Filtered Currencies for Search
-  const filteredCurrencies = useMemo(() => {
-    const q = currencySearch.trim().toLowerCase();
-    if (!q) return SUPPORTED_CURRENCIES;
-    return SUPPORTED_CURRENCIES.filter(
-      (c) =>
-        c.code.toLowerCase().includes(q) ||
-        c.name.toLowerCase().includes(q) ||
-        c.symbol.toLowerCase().includes(q)
-    );
-  }, [currencySearch]);
 
   // Safe parse helper
   const parseNum = (val: string): number => {
@@ -2414,135 +2399,17 @@ export default function ZakatCalculator({ isEmbedded = false, onBack }: ZakatCal
       )}
 
       {/* ════════════════════════════════════════════════════════════════════ */}
-      {/* BOTTOM SHEET 1: THEMED CURRENCY SELECTOR (PORTAL MODAL)              */}
+      {/* BOTTOM SHEET 1: SHARED THEMED CURRENCY SELECTOR (PORTAL MODAL)       */}
       {/* ════════════════════════════════════════════════════════════════════ */}
-      {showCurrencySheet && typeof document !== 'undefined' && createPortal(
-        <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-[rgba(2,4,10,0.80)] animate-in fade-in duration-150"
-          onClick={() => {
-            setShowCurrencySheet(false);
-            setCurrencySearch('');
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Select Currency"
-        >
-          <div
-            className="w-full max-w-[340px] bg-[var(--bg-elev)] border border-[var(--border)] rounded-[24px] flex flex-col shadow-2xl max-h-[80vh] overflow-hidden animate-in zoom-in-95 duration-150"
-            style={{
-              boxShadow: '0 20px 60px -15px rgba(0, 0, 0, 0.7)',
-              fontFamily: isUrdu ? 'var(--font-urdu), serif' : undefined,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header */}
-            <div className="p-3.5 border-b border-[var(--border)] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-[var(--accent-soft)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
-                  <Coins className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-sm text-[var(--text-primary)]">
-                    Select Currency
-                  </h3>
-                  <p className="text-[10px] text-[var(--text-secondary)]">
-                    Live rates & Nisab thresholds
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowCurrencySheet(false);
-                  setCurrencySearch('');
-                }}
-                className="w-8 h-8 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0 active:scale-95"
-                aria-label="Close currency sheet"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Search Input */}
-            <div className="p-2.5 border-b border-[var(--border)] bg-[var(--surface)]">
-              <div className="relative flex items-center">
-                <Search className="w-3.5 h-3.5 text-[var(--text-secondary)] absolute left-2.5 pointer-events-none" />
-                <input
-                  type="text"
-                  value={currencySearch}
-                  onChange={(e) => setCurrencySearch(e.target.value)}
-                  placeholder="Search currency, code, or country..."
-                  className="w-full bg-[var(--surface-2)] border border-[var(--border)] rounded-xl pl-8 pr-3 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)]"
-                />
-                {currencySearch && (
-                  <button
-                    type="button"
-                    onClick={() => setCurrencySearch('')}
-                    className="absolute right-2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* List */}
-            <div
-              ref={currencyScrollRef}
-              data-testid="zakat-currency-scroll"
-              className="p-2.5 overflow-y-auto space-y-1 max-h-[55vh] sheet-scroll-contain"
-              style={{ overscrollBehavior: 'contain', touchAction: 'pan-y' }}
-            >
-              {filteredCurrencies.length === 0 ? (
-                <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
-                  No currencies match "{currencySearch}"
-                </div>
-              ) : (
-                filteredCurrencies.map((c) => {
-                  const isSelected = activeCurrency === c.code;
-                  return (
-                    <button
-                      key={c.code}
-                      type="button"
-                      onClick={() => {
-                        handleCurrencyChange(c.code);
-                        setShowCurrencySheet(false);
-                        setCurrencySearch('');
-                      }}
-                      className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-left active:scale-[0.98] transition-transform duration-100 ${
-                        isSelected
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--accent-text)] ring-1 ring-[var(--accent)]/30'
-                          : 'bg-[var(--surface-2)] border-[var(--border)] text-[var(--text-primary)] hover:border-[var(--accent)]/40'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xl leading-none shrink-0">{c.flag}</span>
-                        <div className="min-w-0">
-                          <div className="font-bold text-xs flex items-center gap-1.5">
-                            <span>{c.code}</span>
-                            <span className="text-[11px] text-[var(--text-secondary)] font-normal">({c.symbol})</span>
-                          </div>
-                          <div className="text-[10px] text-[var(--text-secondary)] font-medium truncate">
-                            {c.name}
-                          </div>
-                        </div>
-                      </div>
-                      {isSelected ? (
-                        <span className="w-5 h-5 rounded-full bg-[var(--accent)] text-[var(--on-accent)] flex items-center justify-center shrink-0 shadow-sm ml-2">
-                          <Check className="w-3 h-3 stroke-[3]" />
-                        </span>
-                      ) : (
-                        <span className="w-5 h-5 rounded-full border border-[var(--border)] shrink-0 ml-2" />
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      <CurrencyPickerModal
+        open={showCurrencySheet}
+        selectedCurrency={activeCurrency}
+        onSelect={handleCurrencyChange}
+        onClose={() => setShowCurrencySheet(false)}
+        subtitle="Live rates & Nisab thresholds"
+        isUrdu={isUrdu}
+        testId="zakat-currency-scroll"
+      />
 
       {/* ════════════════════════════════════════════════════════════════════ */}
       {/* BOTTOM SHEET 2: THEMED GOLD PURITY SELECTOR (PORTAL MODAL)           */}

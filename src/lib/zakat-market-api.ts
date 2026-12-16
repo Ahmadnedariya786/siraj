@@ -37,6 +37,23 @@ export const SUPPORTED_CURRENCIES: CurrencyConfig[] = [
   { code: 'KWD', symbol: 'د.ك', name: 'Kuwaiti Dinar', flag: '🇰🇼', baselineGoldPerGram: 27.20, baselineSilverPerGram: 0.33 },
   { code: 'QAR', symbol: 'ر.ق', name: 'Qatari Riyal', flag: '🇶🇦', baselineGoldPerGram: 322.00, baselineSilverPerGram: 3.93 },
   { code: 'OMR', symbol: 'ر.ع', name: 'Omani Rial', flag: '🇴🇲', baselineGoldPerGram: 34.10, baselineSilverPerGram: 0.42 },
+  { code: 'BHD', symbol: 'د.ب', name: 'Bahraini Dinar', flag: '🇧🇭', baselineGoldPerGram: 33.40, baselineSilverPerGram: 0.41 },
+  { code: 'JOD', symbol: 'د.ا', name: 'Jordanian Dinar', flag: '🇯🇴', baselineGoldPerGram: 62.75, baselineSilverPerGram: 0.77 },
+  { code: 'EGP', symbol: 'E£', name: 'Egyptian Pound', flag: '🇪🇬', baselineGoldPerGram: 4320, baselineSilverPerGram: 52.80 },
+  { code: 'MAD', symbol: 'د.م.', name: 'Moroccan Dirham', flag: '🇲🇦', baselineGoldPerGram: 880, baselineSilverPerGram: 10.75 },
+  { code: 'DZD', symbol: 'دج', name: 'Algerian Dinar', flag: '🇩🇿', baselineGoldPerGram: 11850, baselineSilverPerGram: 145 },
+  { code: 'TND', symbol: 'د.ت', name: 'Tunisian Dinar', flag: '🇹🇳', baselineGoldPerGram: 278, baselineSilverPerGram: 3.40 },
+  { code: 'IQD', symbol: 'ع.د', name: 'Iraqi Dinar', flag: '🇮🇶', baselineGoldPerGram: 116000, baselineSilverPerGram: 1415 },
+  { code: 'NGN', symbol: '₦', name: 'Nigerian Naira', flag: '🇳🇬', baselineGoldPerGram: 142000, baselineSilverPerGram: 1730 },
+  { code: 'KES', symbol: 'KSh', name: 'Kenyan Shilling', flag: '🇰🇪', baselineGoldPerGram: 11400, baselineSilverPerGram: 139 },
+  { code: 'ZAR', symbol: 'R', name: 'South African Rand', flag: '🇿🇦', baselineGoldPerGram: 1610, baselineSilverPerGram: 19.65 },
+  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', flag: '🇸🇬', baselineGoldPerGram: 118.50, baselineSilverPerGram: 1.45 },
+  { code: 'BND', symbol: 'B$', name: 'Brunei Dollar', flag: '🇧🇳', baselineGoldPerGram: 118.50, baselineSilverPerGram: 1.45 },
+  { code: 'CHF', symbol: 'CHF', name: 'Swiss Franc', flag: '🇨🇭', baselineGoldPerGram: 78.20, baselineSilverPerGram: 0.96 },
+  { code: 'JPY', symbol: '¥', name: 'Japanese Yen', flag: '🇯🇵', baselineGoldPerGram: 13650, baselineSilverPerGram: 167 },
+  { code: 'NZD', symbol: 'NZ$', name: 'New Zealand Dollar', flag: '🇳🇿', baselineGoldPerGram: 148.00, baselineSilverPerGram: 1.81 },
+  { code: 'SEK', symbol: 'kr', name: 'Swedish Krona', flag: '🇸🇪', baselineGoldPerGram: 945, baselineSilverPerGram: 11.55 },
+  { code: 'NOK', symbol: 'kr', name: 'Norwegian Krone', flag: '🇳🇴', baselineGoldPerGram: 970, baselineSilverPerGram: 11.85 },
 ];
 
 export const GOLD_KARAT_MULTIPLIERS: Record<
@@ -399,4 +416,22 @@ export function calculateUshr(
 
   const due = Math.round(Math.max(0, harvestValue) * rate);
   return { rate, due, label, percentage };
+}
+
+/**
+ * Currency-aware quick charity adjustment chips for Ramadan Mode & Fidya.
+ */
+export function getCharityQuickChips(currencyCode: string): {
+  decrement: number;
+  addSmall: number;
+  addLarge: number;
+} {
+  const code = (currencyCode || 'INR').toUpperCase();
+  if (code === 'IDR' || code === 'IQD') {
+    return { decrement: 10000, addSmall: 10000, addLarge: 50000 };
+  }
+  if (['INR', 'PKR', 'BDT', 'EGP', 'TRY', 'NGN', 'KES', 'JPY'].includes(code)) {
+    return { decrement: 100, addSmall: 100, addLarge: 500 };
+  }
+  return { decrement: 10, addSmall: 10, addLarge: 50 };
 }

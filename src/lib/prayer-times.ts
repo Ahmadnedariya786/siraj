@@ -27,7 +27,13 @@ export {
   CALCULATION_METHOD_LABELS
 };
 import { prayerMethods, type PrayerMethod } from './prayer-methods';
-import { getPrayerMinuteOffsets, applyOffsetToDate, type PrayerMinuteOffsets } from './prayer-offsets';
+import {
+  getPrayerMinuteOffsets,
+  applyOffsetToDate,
+  applyOffsetsToTimings,
+  PRAYER_OFFSETS_CHANGED_EVENT,
+  type PrayerMinuteOffsets,
+} from './prayer-offsets';
 
 export interface RegionalPrayerPreset {
   id: string;
@@ -238,8 +244,55 @@ export function getRegionalPrayerPreset(
 }
 
 export const STORAGE_MAGHRIB_IHTIYAT = 'maghrib_ihtiyat_min';
+export const STORAGE_SUHOOR_PRECAUTION = 'suhoor_precaution_min';
+export const DEFAULT_SUHOOR_PRECAUTION_MIN = 10;
 export const STORAGE_DHUHR_ZAWAAL_SAFETY = 'dhuhr_zawaal_safety_min';
 export const REGIONAL_PRESET_APPLIED_FLAG = 'noor_prayer_precision_v3_migrated';
+
+/**
+ * Get Suhoor precaution (Imsak buffer) in minutes before Fajr (0-15, default 10).
+ */
+export function getSuhoorPrecautionMin(): number {
+  try {
+    const val = localStorage.getItem(STORAGE_SUHOOR_PRECAUTION);
+    if (val !== null) {
+      const parsed = parseInt(val, 10);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(15, parsed));
+      }
+    }
+  } catch {
+    // Storage fallback
+  }
+  return DEFAULT_SUHOOR_PRECAUTION_MIN;
+}
+
+/**
+ * Set Suhoor precaution minutes before Fajr (clamped 0-15) and mirror to native Preferences.
+ */
+export function setSuhoorPrecautionMin(minutes: number): number {
+  const clamped = Math.max(
+    0,
+    Math.min(15, Math.round(Number.isFinite(minutes) ? minutes : DEFAULT_SUHOOR_PRECAUTION_MIN))
+  );
+  try {
+    localStorage.setItem(STORAGE_SUHOOR_PRECAUTION, String(clamped));
+    localStorage.removeItem('noor_cached_suhoor_iftaar');
+    if (typeof window !== 'undefined') {
+      import('@capacitor/preferences')
+        .then(({ Preferences }) =>
+          Preferences.set({ key: STORAGE_SUHOOR_PRECAUTION, value: String(clamped) })
+        )
+        .catch(() => {});
+      window.dispatchEvent(new CustomEvent('suhoor-precaution-changed', { detail: { minutes: clamped } }));
+      window.dispatchEvent(new Event(PRAYER_OFFSETS_CHANGED_EVENT));
+      window.dispatchEvent(new Event('prayer-offsets-changed'));
+    }
+  } catch {
+    // Storage fallback
+  }
+  return clamped;
+}
 
 /**
  * Get Maghrib precautionary ihtiyat minutes (0 or 3).
@@ -770,6 +823,7 @@ export function computeFullPrayerSchedule(
     madhab?: MadhabType;
     maghribIhtiyatMin?: number;
     dhuhrZawaalSafetyMin?: number;
+    suhoorPrecautionMin?: number;
     is24h?: boolean;
     offsets?: PrayerMinuteOffsets;
   }
@@ -964,8 +1018,11 @@ export function computeFullPrayerSchedule(
   ];
 
   // Sunnah and Fasting Times calculation
-  // Khatm Sehri: 10 mins before Fajr start
-  const khatmSehri = new Date(fajr.getTime() - 10 * 60000);
+  const suhoorPrecaution = typeof options?.suhoorPrecautionMin === 'number'
+    ? Math.max(0, Math.min(15, Math.round(options.suhoorPrecautionMin)))
+    : getSuhoorPrecautionMin();
+  // Khatm Sehri: user-configurable precaution mins before Fajr start (default 10m)
+  const khatmSehri = new Date(fajr.getTime() - suhoorPrecaution * 60000);
   // Ishraaq: Sunrise + 20 min (end of Sunrise Makruh window)
   const ishraaq = new Date(sunrise.getTime() + 20 * 60000);
   // Zawaal: Astronomical solar transit
@@ -1028,4 +1085,307 @@ export function computeFullPrayerSchedule(
     calculationMethod: methodName,
     maghribIhtiyatMin: maghribIhtiyat,
   };
+}
+
+export interface FastingWindowLocation {
+  latitude: number;
+  longitude: number;
+  timeZone?: string;
+  city?: string;
+  locationName?: string;
+}
+
+export interface FastingWindowSettings {
+  method?: CalculationMethodName;
+  madhab?: MadhabType;
+  maghribIhtiyatMin?: number;
+  precautionMinutes?: number;
+  offsets?: PrayerMinuteOffsets;
+  is24h?: boolean;
+  /** Optional explicit Home Fajr & Maghrib (Date or "HH:MM" / "hh:mm AM|PM") */
+  fajr?: Date | string;
+  maghrib?: Date | string;
+  tomorrowFajr?: Date | string;
+  /** Skip checking Aladhan monthly cache when running deterministic offline math */
+  preferOfflineCalculation?: boolean;
+  now?: Date;
+}
+
+export interface FastingWindowsResult {
+  suhoorEnds: Date;
+  suhoorEndsFormatted: string;
+  fajr: Date;
+  fajrFormatted: string;
+  iftar: Date;
+  iftarFormatted: string;
+  tomorrowSuhoorEnds: Date;
+  tomorrowSuhoorEndsFormatted: string;
+  precautionMinutes: number;
+  maghribIhtiyatMinutes: number;
+  fastingDurationMs: number;
+  fastingDurationFormatted: string;
+  nextEvent: 'suhoor' | 'iftar';
+  nextEventEpochMs: number;
+  nextEventFormatted: string;
+}
+
+const METHOD_TO_ALADHAN_ID: Record<string, number> = {
+  Karachi: 1,
+  NorthAmerica: 2,
+  MuslimWorldLeague: 3,
+  UmmAlQura: 4,
+  Egyptian: 5,
+  Tehran: 7,
+  Kuwait: 9,
+  Qatar: 10,
+  Singapore: 11,
+  Turkey: 13,
+  Dubai: 16,
+};
+
+function parseFlexibleTimeOnDate(input: Date | string | undefined, baseDate: Date): Date | null {
+  if (!input) return null;
+  if (input instanceof Date) {
+    if (isNaN(input.getTime())) return null;
+    const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), input.getHours(), input.getMinutes(), 0, 0);
+    // Round to nearest minute cleanly if seconds >= 30
+    if (input.getSeconds() >= 30) {
+      d.setMinutes(d.getMinutes() + 1);
+    }
+    return d;
+  }
+  if (typeof input === 'string') {
+    const cleaned = input.replace(/\s*\(.*?\)\s*/g, '').trim();
+    const match = cleaned.match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+    if (!match) return null;
+    let h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    const period = match[3]?.toUpperCase();
+    if (period === 'PM' && h !== 12) h += 12;
+    if (period === 'AM' && h === 12) h = 0;
+    if (!Number.isFinite(h) || !Number.isFinite(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), h, m, 0, 0);
+  }
+  return null;
+}
+
+function roundDateToMinute(d: Date): Date {
+  return new Date(Math.round(d.getTime() / 60000) * 60000);
+}
+
+function readCachedAladhanPairForDate(
+  targetDate: Date,
+  latitude: number,
+  longitude: number,
+  methodName: CalculationMethodName,
+  madhab: MadhabType,
+  offsets: PrayerMinuteOffsets
+): { fajr: Date; maghrib: Date } | null {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem('aladhan-monthly-data');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.data)) return null;
+    const expectedSchool = madhab === 'hanafi' ? 1 : 0;
+    const expectedMethod = METHOD_TO_ALADHAN_ID[methodName];
+    if (parsed.school !== undefined && parsed.school !== expectedSchool) return null;
+    if (expectedMethod && parsed.method !== undefined && parsed.method !== expectedMethod) return null;
+    if (Math.abs(Number(parsed.latitude) - latitude) >= 0.1 || Math.abs(Number(parsed.longitude) - longitude) >= 0.1) {
+      return null;
+    }
+    const dayNum = targetDate.getDate();
+    const monthNum = targetDate.getMonth() + 1;
+    const yearNum = targetDate.getFullYear();
+    const dayEntry = parsed.data.find((entry: { date?: { gregorian?: { day?: string; month?: { number?: number }; year?: string } } }) => {
+      const g = entry?.date?.gregorian;
+      return g && Number(g.day) === dayNum && Number(g.month?.number) === monthNum && Number(g.year) === yearNum;
+    });
+    if (!dayEntry?.timings?.Fajr || !dayEntry?.timings?.Maghrib) return null;
+    const adjusted = applyOffsetsToTimings(dayEntry.timings, offsets);
+    const fajr = parseFlexibleTimeOnDate(adjusted.Fajr, targetDate);
+    const maghrib = parseFlexibleTimeOnDate(adjusted.Maghrib, targetDate);
+    if (!fajr || !maghrib) return null;
+    return { fajr, maghrib };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Single source of truth for Suhoor Ends & Iftar windows across Home, Ramadan Mode,
+ * Prayer Stats, Notifications, and Native Android Widgets.
+ *
+ * Rules:
+ * - Suhoor Ends = Home Fajr - precautionMinutes (default 10m, 0-15m range)
+ * - Iftar = Home Maghrib (already includes active calculation method + Maghrib Ihtiyat;
+ *   never uses raw sunset earlier than Maghrib Adhan).
+ */
+export function getFastingWindows(
+  date: Date = new Date(),
+  location: FastingWindowLocation,
+  settings?: FastingWindowSettings
+): FastingWindowsResult {
+  const baseDate = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 12, 0, 0, 0);
+  const tomorrowDate = new Date(baseDate);
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+
+  const is24h = Boolean(settings?.is24h);
+  const precautionMinutes = typeof settings?.precautionMinutes === 'number'
+    ? Math.max(0, Math.min(15, Math.round(settings.precautionMinutes)))
+    : getSuhoorPrecautionMin();
+  const maghribIhtiyatMinutes = typeof settings?.maghribIhtiyatMin === 'number'
+    ? Math.max(0, Math.round(settings.maghribIhtiyatMin))
+    : getMaghribIhtiyatMin();
+  const methodName = settings?.method || getCalculationMethod();
+  const activeMadhab = settings?.madhab || getMadhab();
+  const offsets = settings?.offsets || getPrayerMinuteOffsets();
+
+  let fajrDate = parseFlexibleTimeOnDate(settings?.fajr, baseDate);
+  let maghribDate = parseFlexibleTimeOnDate(settings?.maghrib, baseDate);
+  let tomorrowFajrDate = parseFlexibleTimeOnDate(settings?.tomorrowFajr, tomorrowDate);
+
+  const canUseCache =
+    !settings?.preferOfflineCalculation &&
+    settings?.method === undefined &&
+    settings?.madhab === undefined &&
+    settings?.maghribIhtiyatMin === undefined &&
+    settings?.offsets === undefined;
+
+  if ((!fajrDate || !maghribDate) && canUseCache) {
+    const cachedToday = readCachedAladhanPairForDate(
+      baseDate,
+      location.latitude,
+      location.longitude,
+      methodName,
+      activeMadhab,
+      offsets
+    );
+    if (cachedToday) {
+      fajrDate = fajrDate || cachedToday.fajr;
+      maghribDate = maghribDate || cachedToday.maghrib;
+    }
+  }
+
+  if (!fajrDate || !maghribDate) {
+    const schedule = computeFullPrayerSchedule(baseDate, location.latitude, location.longitude, {
+      method: methodName,
+      madhab: activeMadhab,
+      maghribIhtiyatMin: maghribIhtiyatMinutes,
+      suhoorPrecautionMin: precautionMinutes,
+      is24h,
+      offsets,
+    });
+    const fardFajr = schedule.fardPrayers.find((p) => p.id === 'fajr')?.startTime;
+    const fardMaghrib = schedule.fardPrayers.find((p) => p.id === 'maghrib')?.startTime;
+    fajrDate = fajrDate || (fardFajr ? roundDateToMinute(fardFajr) : new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 5, 30, 0, 0));
+    maghribDate = maghribDate || (fardMaghrib ? roundDateToMinute(fardMaghrib) : new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate(), 18, 0, 0, 0));
+  } else {
+    fajrDate = roundDateToMinute(fajrDate);
+    maghribDate = roundDateToMinute(maghribDate);
+  }
+
+  if (!tomorrowFajrDate && canUseCache) {
+    const cachedTomorrow = readCachedAladhanPairForDate(
+      tomorrowDate,
+      location.latitude,
+      location.longitude,
+      methodName,
+      activeMadhab,
+      offsets
+    );
+    if (cachedTomorrow) {
+      tomorrowFajrDate = cachedTomorrow.fajr;
+    }
+  }
+
+  if (!tomorrowFajrDate) {
+    const tomorrowSchedule = computeFullPrayerSchedule(tomorrowDate, location.latitude, location.longitude, {
+      method: methodName,
+      madhab: activeMadhab,
+      maghribIhtiyatMin: maghribIhtiyatMinutes,
+      suhoorPrecautionMin: precautionMinutes,
+      is24h,
+      offsets,
+    });
+    const tFajr = tomorrowSchedule.fardPrayers.find((p) => p.id === 'fajr')?.startTime;
+    tomorrowFajrDate = tFajr
+      ? roundDateToMinute(tFajr)
+      : new Date(fajrDate.getTime() + 24 * 60 * 60 * 1000);
+  } else {
+    tomorrowFajrDate = roundDateToMinute(tomorrowFajrDate);
+  }
+
+  const suhoorEnds = new Date(fajrDate.getTime() - precautionMinutes * 60000);
+  const iftar = maghribDate;
+  const tomorrowSuhoorEnds = new Date(tomorrowFajrDate.getTime() - precautionMinutes * 60000);
+
+  const suhoorEndsFormatted = formatScheduleTime(suhoorEnds, is24h, false);
+  const fajrFormatted = formatScheduleTime(fajrDate, is24h, false);
+  const iftarFormatted = formatScheduleTime(iftar, is24h, false);
+  const tomorrowSuhoorEndsFormatted = formatScheduleTime(tomorrowSuhoorEnds, is24h, false);
+
+  const fastingDurationMs = Math.max(0, iftar.getTime() - suhoorEnds.getTime());
+  const durHrs = Math.floor(fastingDurationMs / 3_600_000);
+  const durMins = Math.floor((fastingDurationMs % 3_600_000) / 60_000);
+  const fastingDurationFormatted = `${durHrs}h ${durMins}m`;
+
+  const nowMs = (settings?.now || new Date()).getTime();
+  let nextEvent: 'suhoor' | 'iftar';
+  let nextEventEpochMs: number;
+  let nextEventFormatted: string;
+
+  if (nowMs < suhoorEnds.getTime()) {
+    nextEvent = 'suhoor';
+    nextEventEpochMs = suhoorEnds.getTime();
+    nextEventFormatted = suhoorEndsFormatted;
+  } else if (nowMs < iftar.getTime()) {
+    nextEvent = 'iftar';
+    nextEventEpochMs = iftar.getTime();
+    nextEventFormatted = iftarFormatted;
+  } else {
+    nextEvent = 'suhoor';
+    nextEventEpochMs = tomorrowSuhoorEnds.getTime();
+    nextEventFormatted = tomorrowSuhoorEndsFormatted;
+  }
+
+  return {
+    suhoorEnds,
+    suhoorEndsFormatted,
+    fajr: fajrDate,
+    fajrFormatted,
+    iftar,
+    iftarFormatted,
+    tomorrowSuhoorEnds,
+    tomorrowSuhoorEndsFormatted,
+    precautionMinutes,
+    maghribIhtiyatMinutes,
+    fastingDurationMs,
+    fastingDurationFormatted,
+    nextEvent,
+    nextEventEpochMs,
+    nextEventFormatted,
+  };
+}
+
+/**
+ * Localized formula badge text shown alongside Suhoor & Iftar times.
+ */
+export function formatFastingFormulaText(
+  precautionMinutes: number = getSuhoorPrecautionMin(),
+  lang: 'en' | 'ur' = 'en',
+): string {
+  const safeMin = Math.max(0, Math.min(15, Math.round(precautionMinutes)));
+  if (lang === 'ur') {
+    if (safeMin === 0) {
+      return 'سحری = وقتِ فجر • افطار = وقتِ مغرب';
+    }
+    return `سحری = فجر سے ${safeMin} منٹ احتیاط قبل • افطار = مغرب (مع احتیاط)`;
+  }
+  if (safeMin === 0) {
+    return 'Suhoor = Fajr • Iftar = Maghrib';
+  }
+  return `Suhoor = Fajr − ${safeMin}m precaution • Iftar = Maghrib (with Ihtiyat)`;
 }

@@ -50,6 +50,7 @@ import {
   type HeatmapDayCell,
 } from "@/lib/worship-log";
 import { formatTimetableTime } from "@/lib/prayer-utils";
+import { getFastingWindows, getSuhoorPrecautionMin, formatFastingFormulaText } from "@/lib/prayer-times";
 import { useSettings } from "@/contexts/SettingsContext";
 import { useLanguage } from "@/contexts/LanguageContext-new";
 import { getWorshipJournalStrings } from "@/lib/worship-journal-i18n";
@@ -93,14 +94,22 @@ export default function PrayerStats() {
   const [daySchedule, setDaySchedule] = useState<any>(null);
   const [isOfflineTimes, setIsOfflineTimes] = useState(false);
   const [selectedFastCategory, setSelectedFastCategory] = useState<FastCategory>("sunnah");
+  const [suhoorPrecaution, setSuhoorPrecaution] = useState<number>(() => getSuhoorPrecautionMin());
   const [hijriOffset, setHijriOffset] = useState<number>(() => getStoredHijriOffset());
 
   useEffect(() => {
-    const syncOffset = () => setHijriOffset(getStoredHijriOffset());
+    const syncOffset = () => {
+      setHijriOffset(getStoredHijriOffset());
+      setSuhoorPrecaution(getSuhoorPrecautionMin());
+    };
     window.addEventListener("hijri-date-offset-changed", syncOffset);
+    window.addEventListener("suhoor-precaution-changed", syncOffset);
+    window.addEventListener("prayer-offsets-changed", syncOffset);
     window.addEventListener("storage", syncOffset);
     return () => {
       window.removeEventListener("hijri-date-offset-changed", syncOffset);
+      window.removeEventListener("suhoor-precaution-changed", syncOffset);
+      window.removeEventListener("prayer-offsets-changed", syncOffset);
       window.removeEventListener("storage", syncOffset);
     };
   }, []);
@@ -301,20 +310,41 @@ export default function PrayerStats() {
     return "";
   }, [unifiedHijri, daySchedule]);
 
-  // Times mapping for the 5 prayers + Suhoor/Iftaar
+  // Times mapping for the 5 prayers + single-source Suhoor/Iftaar
   const prayerTimesMap = useMemo(() => {
     const timings = daySchedule?.timings;
-    if (!timings) return null;
+    if (!timings) {
+      const fallback = getFastingWindows(selectedDate, { latitude: lat, longitude: lon }, { precautionMinutes: suhoorPrecaution, is24h });
+      return {
+        fajr: fallback.fajrFormatted,
+        dhuhr: "...",
+        asr: "...",
+        maghrib: fallback.iftarFormatted,
+        isha: "...",
+        suhoor: fallback.suhoorEndsFormatted,
+        iftaar: fallback.iftarFormatted,
+      };
+    }
+    const fw = getFastingWindows(
+      selectedDate,
+      { latitude: lat, longitude: lon },
+      {
+        fajr: timings.Fajr,
+        maghrib: timings.Maghrib,
+        precautionMinutes: suhoorPrecaution,
+        is24h,
+      }
+    );
     return {
       fajr: formatTimetableTime(timings.Fajr, is24h),
       dhuhr: formatTimetableTime(timings.Dhuhr, is24h),
       asr: formatTimetableTime(timings.Asr, is24h),
-      maghrib: formatTimetableTime(timings.Maghrib, is24h),
+      maghrib: fw.iftarFormatted,
       isha: formatTimetableTime(timings.Isha, is24h),
-      suhoor: formatTimetableTime(timings.Imsak || timings.Fajr, is24h),
-      iftaar: formatTimetableTime(timings.Maghrib, is24h),
+      suhoor: fw.suhoorEndsFormatted,
+      iftaar: fw.iftarFormatted,
     };
-  }, [daySchedule, is24h]);
+  }, [daySchedule, is24h, selectedDate, lat, lon, suhoorPrecaution]);
 
   return (
     <PageTransition>
@@ -879,23 +909,28 @@ export default function PrayerStats() {
             </div>
 
             {/* Suhoor & Iftaar Times Bar */}
-            <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-center">
-              <div>
-                <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
-                  {wj.suhoor}
-                </span>
-                <span dir="ltr" className="text-xs font-mono font-bold text-[var(--accent-text)] tabular-nums">
-                  {prayerTimesMap?.suhoor || "..."}
-                </span>
+            <div className="p-2.5 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] space-y-1.5">
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div>
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
+                    {wj.suhoor}
+                  </span>
+                  <span dir="ltr" className="text-xs font-mono font-bold text-[var(--accent-text)] tabular-nums whitespace-nowrap">
+                    {prayerTimesMap?.suhoor || "..."}
+                  </span>
+                </div>
+                <div className="border-l border-[var(--border)] pl-2 rtl:border-l-0 rtl:border-r rtl:pr-2">
+                  <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
+                    {wj.iftaar}
+                  </span>
+                  <span dir="ltr" className="text-xs font-mono font-bold text-[var(--accent-text)] tabular-nums whitespace-nowrap">
+                    {prayerTimesMap?.iftaar || "..."}
+                  </span>
+                </div>
               </div>
-              <div className="border-l border-[var(--border)] pl-2 rtl:border-l-0 rtl:border-r rtl:pr-2">
-                <span className="text-[10px] uppercase font-bold text-[var(--text-secondary)] block">
-                  {wj.iftaar}
-                </span>
-                <span dir="ltr" className="text-xs font-mono font-bold text-[var(--accent-text)] tabular-nums">
-                  {prayerTimesMap?.iftaar || "..."}
-                </span>
-              </div>
+              <p className="text-[10px] text-center text-[var(--text-secondary)] leading-snug">
+                {formatFastingFormulaText(suhoorPrecaution, language === "ur" ? "ur" : "en")}
+              </p>
             </div>
 
             {/* Fast Category Selector Pills */}
@@ -947,6 +982,18 @@ export default function PrayerStats() {
                   <span>{wj.markFasted}</span>
                 </>
               )}
+            </Button>
+
+            {/* Direct Entry to Ramadan Mode */}
+            <Button
+              type="button"
+              variant="outline"
+              data-testid="open-ramadan-mode-btn"
+              onClick={() => navigate("/ramadan")}
+              className="w-full h-10 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] hover:bg-[var(--accent-soft)] text-[var(--accent-text)] font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Moon className="w-3.5 h-3.5 shrink-0" />
+              <span>{language === "ur" ? "رمضان موڈ کھولیں" : "Open Ramadan Mode →"}</span>
             </Button>
           </Card>
         </div>

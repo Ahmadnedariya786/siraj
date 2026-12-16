@@ -48,6 +48,7 @@ export interface DayWorshipLog {
   // Night Worship
   witr: boolean;
   qiyam: number; // rak'ats in steps of 2
+  taraweeh?: boolean;
   // Fasting
   fasted: boolean;
   fastType?: FastCategory;
@@ -161,6 +162,7 @@ export const getDayWorshipLog = (dateKey: string): DayWorshipLog => {
     sunnah,
     witr: Boolean(raw.witr),
     qiyam: typeof raw.qiyam === 'number' ? raw.qiyam : 0,
+    taraweeh: Boolean(raw.taraweeh),
     fasted: Boolean(raw.fasted),
     fastType: raw.fastType || (raw.fasted ? 'sunnah' : undefined),
   };
@@ -345,6 +347,140 @@ export const toggleFastingStatus = (
 
   saveRawWorshipDays(days);
   return updatedLog;
+};
+
+/**
+ * Set Fasting Status explicitly on the shared 'salah-tracker' store
+ */
+export const setFastingStatus = (
+  dateKey: string,
+  fasted: boolean,
+  category: FastCategory = 'ramadan'
+): DayWorshipLog => {
+  const days = getRawWorshipDays();
+  const current = getDayWorshipLog(dateKey);
+
+  const updatedLog: DayWorshipLog = {
+    ...current,
+    fasted,
+    fastType: fasted ? (current.fastType || category) : undefined,
+  };
+
+  days[dateKey] = {
+    ...days[dateKey],
+    ...updatedLog,
+  };
+
+  saveRawWorshipDays(days);
+  return updatedLog;
+};
+
+/**
+ * Toggle Taraweeh status on the shared 'salah-tracker' store
+ */
+export const toggleTaraweehStatus = (dateKey: string): DayWorshipLog => {
+  const days = getRawWorshipDays();
+  const current = getDayWorshipLog(dateKey);
+  const updatedLog: DayWorshipLog = {
+    ...current,
+    taraweeh: !current.taraweeh,
+  };
+
+  days[dateKey] = {
+    ...days[dateKey],
+    ...updatedLog,
+  };
+
+  saveRawWorshipDays(days);
+  return updatedLog;
+};
+
+/**
+ * Set Taraweeh status explicitly on the shared 'salah-tracker' store
+ */
+export const setTaraweehStatus = (dateKey: string, completed: boolean): DayWorshipLog => {
+  const days = getRawWorshipDays();
+  const current = getDayWorshipLog(dateKey);
+  const updatedLog: DayWorshipLog = {
+    ...current,
+    taraweeh: completed,
+  };
+
+  days[dateKey] = {
+    ...days[dateKey],
+    ...updatedLog,
+  };
+
+  saveRawWorshipDays(days);
+  return updatedLog;
+};
+
+/**
+ * List all date keys (YYYY-MM-DD) marked as fasted in 'salah-tracker'
+ */
+export const getLoggedFastingDateKeys = (onlyRamadan: boolean = false): string[] => {
+  const days = getRawWorshipDays();
+  return Object.keys(days)
+    .filter(
+      (k) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(k) &&
+        Boolean(days[k]?.fasted) &&
+        (!onlyRamadan || days[k]?.fastType === 'ramadan' || !days[k]?.fastType)
+    )
+    .sort();
+};
+
+/**
+ * List all date keys (YYYY-MM-DD) with Taraweeh logged in 'salah-tracker'
+ */
+export const getLoggedTaraweehDateKeys = (): string[] => {
+  const days = getRawWorshipDays();
+  return Object.keys(days)
+    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k) && Boolean(days[k]?.taraweeh))
+    .sort();
+};
+
+/**
+ * Migrate any legacy 'ramadan-data' toDateString() fasting / tarawih records into YYYY-MM-DD 'salah-tracker' entries.
+ */
+export const migrateLegacyRamadanRecordsToWorshipLog = (
+  legacyFastingDates: string[] = [],
+  legacyTarawihDates: string[] = []
+): void => {
+  if (!legacyFastingDates.length && !legacyTarawihDates.length) return;
+  const days = getRawWorshipDays();
+  let mutated = false;
+
+  const parseToKey = (rawStr: string): string | null => {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) return rawStr;
+    const parsed = new Date(rawStr);
+    if (isNaN(parsed.getTime())) return null;
+    return formatDateKey(parsed);
+  };
+
+  for (const rawF of legacyFastingDates) {
+    const key = parseToKey(rawF);
+    if (!key) continue;
+    const cur = days[key] || {};
+    if (!cur.fasted) {
+      days[key] = { ...getDayWorshipLog(key), ...cur, fasted: true, fastType: cur.fastType || 'ramadan' };
+      mutated = true;
+    }
+  }
+
+  for (const rawT of legacyTarawihDates) {
+    const key = parseToKey(rawT);
+    if (!key) continue;
+    const cur = days[key] || {};
+    if (!cur.taraweeh) {
+      days[key] = { ...getDayWorshipLog(key), ...cur, taraweeh: true };
+      mutated = true;
+    }
+  }
+
+  if (mutated) {
+    saveRawWorshipDays(days);
+  }
 };
 
 /**
