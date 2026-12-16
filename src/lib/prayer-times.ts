@@ -314,6 +314,10 @@ export function setDhuhrZawaalSafetyMin(minutes: number): void {
  */
 export function applyRegionalPreset(preset: RegionalPrayerPreset): void {
   try {
+    // Mark migration flag first so synchronous event listeners (e.g. madhab-changed)
+    // cannot re-enter autoApplyRegionalPresetIfFirstMigration in a stack-overflow loop.
+    localStorage.setItem(REGIONAL_PRESET_APPLIED_FLAG, 'true');
+
     // 1. Calculation method
     const localMethod = prayerMethods.getAllMethods().find(m =>
       m.calculationMethod.toLowerCase() === preset.method.toLowerCase() ||

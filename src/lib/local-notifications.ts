@@ -327,6 +327,9 @@ export class LocalNotificationManager {
             const nativeStatus = await nativeAdhan.getStatus();
             if (nativeStatus.count > 0 && nativeStatus.enabled) {
               recordAlarmArmed(nativeStatus.count, 'armed');
+              void import('@/lib/jumuah-reminders')
+                .then(({ syncJumuahReminders }) => syncJumuahReminders('native-cached-sig'))
+                .catch(() => {});
               return;
             }
           } else {
@@ -540,6 +543,9 @@ export class LocalNotificationManager {
           if (Object.keys(syncTimings).length > 0) {
             this.syncWithServiceWorker(syncTimings);
           }
+          void import('@/lib/jumuah-reminders')
+            .then(({ syncJumuahReminders }) => syncJumuahReminders('api-reschedule'))
+            .catch(() => {});
         } else {
           // Web / browser platform: sync timings cleanly with in-tab & SW timers without Capacitor plugin calls
           if (notifications.length > 0) {
@@ -791,8 +797,11 @@ export class LocalNotificationManager {
         .filter((n) => {
           if (
             n.id === 1099 ||
+            n.id === 5101 ||
+            n.id === 5201 ||
             n.channelId === 'siraj_reminders_v3' ||
-            n.extra?.type === 'sajdah_reminder'
+            n.extra?.type === 'sajdah_reminder' ||
+            n.extra?.type === 'jumuah_reminder'
           ) {
             return false;
           }
@@ -936,11 +945,17 @@ export class LocalNotificationManager {
     if (!enabled) {
       await this.clearPrayerNotifications();
       localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
+      void import('@/lib/jumuah-reminders')
+        .then(({ syncJumuahReminders }) => syncJumuahReminders('master-disabled'))
+        .catch(() => {});
       return;
     }
 
     await this.ensureExactAlarmPermission();
     await this.schedulePrayerNotificationsFromAPI();
+    void import('@/lib/jumuah-reminders')
+      .then(({ syncJumuahReminders }) => syncJumuahReminders('master-enabled'))
+      .catch(() => {});
   }
 
   /**

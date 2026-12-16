@@ -562,6 +562,14 @@ export class NotificationManager {
     if (!this.preferences.fridayKahfReminders) {
       return;
     }
+    // Unified Jumu'ah Sunnah scheduler (Kahf morning + 80x Durood After-Asr) supersedes legacy interval alert when enabled
+    try {
+      if (localStorage.getItem('siraj_jumuah_reminders_enabled_v1') !== 'false') {
+        return;
+      }
+    } catch {
+      // Storage unavailable
+    }
 
     const today = new Date();
 

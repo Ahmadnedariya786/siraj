@@ -938,6 +938,9 @@ function AppShell() {
             await import('@/lib/sajdah-reminder')
               .then(({ initSajdahReminderLifecycle }) => initSajdahReminderLifecycle())
               .catch((err) => console.debug('Sajdah reminder init skipped:', err));
+            await import('@/lib/jumuah-reminders')
+              .then(({ initJumuahReminders }) => initJumuahReminders())
+              .catch((err) => console.debug('Jumuah reminder init skipped:', err));
           },
         },
         {

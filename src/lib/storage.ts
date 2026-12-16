@@ -196,7 +196,8 @@ export const setTasbeehTotal = (total: number): void => {
 };
 
 export const getTasbeehHistory = (): TasbeehEntry[] => {
-  return storage.get(STORAGE_KEYS.TASBEEH_HISTORY, []);
+  const raw = storage.get<unknown>(STORAGE_KEYS.TASBEEH_HISTORY, []);
+  return Array.isArray(raw) ? (raw as TasbeehEntry[]) : [];
 };
 
 export const addTasbeehEntry = (label: string): void => {

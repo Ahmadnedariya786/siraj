@@ -4,6 +4,12 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useModalScrollLock } from '@/hooks/useModalScrollLock';
 import { HijriBasisControl } from '@/components/HijriBasisControl';
 import { JumuahPreviewSimulatorCard } from '@/components/JumuahPreviewSimulatorCard';
+import { getJumuahSunnahCopy } from '@/lib/jumuah-sunnah';
+import {
+  areJumuahRemindersEnabled,
+  setJumuahRemindersEnabled,
+  JUMUAH_REMINDERS_CHANGED_EVENT,
+} from '@/lib/jumuah-reminders';
 import { getAppearanceUIStrings } from '@/lib/quran-guide-i18n';
 import {
   ArrowLeft,
@@ -858,6 +864,24 @@ const SettingsSubPage: React.FC = () => {
     };
   });
 
+  const [jumuahRemindersEnabled, setJumuahRemindersEnabledState] = useState(() =>
+    areJumuahRemindersEnabled()
+  );
+
+  useEffect(() => {
+    const syncPref = () => setJumuahRemindersEnabledState(areJumuahRemindersEnabled());
+    window.addEventListener(JUMUAH_REMINDERS_CHANGED_EVENT, syncPref);
+    return () => window.removeEventListener(JUMUAH_REMINDERS_CHANGED_EVENT, syncPref);
+  }, []);
+
+  const handleJumuahRemindersToggle = async (enabled: boolean) => {
+    setJumuahRemindersEnabledState(enabled);
+    await setJumuahRemindersEnabled(enabled);
+    setNotificationPrefs((prev) => ({ ...prev, fridayKahfReminders: enabled }));
+    notificationManager.updatePreferences({ fridayKahfReminders: enabled });
+    toast({ title: `Notification ${enabled ? 'enabled' : 'disabled'}` });
+  };
+
   const handleFardAlertToggle = async (prayerName: 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha', enabled: boolean) => {
     setFardAlerts((prev) => ({ ...prev, [prayerName]: enabled }));
     const keyMap: Record<string, 'fajrEnabled' | 'dhuhrEnabled' | 'asrEnabled' | 'maghribEnabled' | 'ishaEnabled'> = {
@@ -1672,6 +1696,10 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
     const updated = { ...notificationPrefs, [key]: checked };
     setNotificationPrefs(updated);
     notificationManager.updatePreferences({ [key]: checked });
+    if (key === 'fridayKahfReminders') {
+      setJumuahRemindersEnabledState(checked);
+      void setJumuahRemindersEnabled(checked);
+    }
     toast({ title: `Notification ${checked ? 'enabled' : 'disabled'}` });
   };
 
@@ -2530,6 +2558,49 @@ function getNextUpcomingPrayerInfo(): { name: string; time: string } {
                 ))}
               </div>
             </Card>
+
+            {/* JUMU'AH SUNNAH REMINDERS CARD */}
+            {(() => {
+              const masterOn = localNotifications.arePrayerNotificationsEnabled();
+              const jumuahCopy = getJumuahSunnahCopy(language);
+              return (
+                <Card className="p-4 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                        style={{ background: 'var(--accent-soft)', color: 'var(--accent-text)' }}
+                      >
+                        <Sparkles className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <Label
+                          className="text-sm font-bold"
+                          style={{ fontFamily: language === 'ur' ? 'var(--font-urdu)' : undefined }}
+                        >
+                          {jumuahCopy.reminderToggleTitle}
+                        </Label>
+                        <p
+                          className="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug"
+                          style={{ fontFamily: language === 'ur' ? 'var(--font-urdu)' : undefined }}
+                        >
+                          {jumuahCopy.reminderToggleDesc}
+                        </p>
+                      </div>
+                    </div>
+                    <Switch
+                      data-testid="settings-jumuah-reminders-switch"
+                      className="shrink-0"
+                      disabled={!masterOn}
+                      checked={masterOn && jumuahRemindersEnabled}
+                      onCheckedChange={(c) => {
+                        void handleJumuahRemindersToggle(c);
+                      }}
+                    />
+                  </div>
+                </Card>
+              );
+            })()}
 
             {/* SMART SALAH ALERTS & AUTO-DND CARD */}
             <Card className="p-4 space-y-4 rounded-2xl" style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>

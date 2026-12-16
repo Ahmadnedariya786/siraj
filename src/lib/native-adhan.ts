@@ -31,6 +31,33 @@ export interface AlarmKernelDiagnostics {
   nativeTraceLog: string[];
 }
 
+export interface JumuahReminderSyncPayload {
+  enabled: boolean;
+  fridayDate: string;
+  kahfDone: boolean;
+  duroodDone: boolean;
+  kahfThisMs: number;
+  kahfNextMs: number;
+  duroodThisMs: number;
+  duroodNextMs: number;
+  thisFridayYmd: string;
+  nextFridayYmd: string;
+  kahfTitle: string;
+  kahfBody: string;
+  duroodTitle: string;
+  duroodBody: string;
+  subtext: string;
+}
+
+export interface JumuahReminderStatus {
+  enabled: boolean;
+  fridayDate: string;
+  kahfDone: boolean;
+  duroodDone: boolean;
+  kahfArmedMs: number;
+  duroodArmedMs: number;
+}
+
 interface NativeAdhanPlugin {
   schedule(options: { alarms: NativeAdhanAlarm[]; enabled?: boolean }): Promise<{ scheduled: number; enabled: boolean }>;
   clear(): Promise<{ status: string }>;
@@ -45,6 +72,8 @@ interface NativeAdhanPlugin {
   clearTraceLog(): Promise<{ cleared: boolean }>;
   canScheduleExactAlarms(): Promise<{ canSchedule: boolean }>;
   requestExactAlarmPermission(): Promise<{ opened: boolean; alreadyGranted?: boolean }>;
+  syncJumuahReminders(options: JumuahReminderSyncPayload): Promise<JumuahReminderStatus>;
+  getJumuahReminderStatus(): Promise<JumuahReminderStatus>;
 }
 
 const NativeAdhanPlugin = Capacitor.registerPlugin<NativeAdhanPlugin>('NativeAdhanPlugin');
@@ -228,6 +257,25 @@ class NativeAdhanBridge {
       await NativeAdhanPlugin.clearTraceLog();
     } catch (error) {
       console.warn('Failed to clear native trace log:', error);
+    }
+  }
+
+  async syncJumuahReminders(payload: JumuahReminderSyncPayload): Promise<JumuahReminderStatus | null> {
+    if (!this.isNative()) return null;
+    try {
+      return await NativeAdhanPlugin.syncJumuahReminders(payload);
+    } catch (error) {
+      console.warn('Failed to sync native Jumuah reminders:', error);
+      return null;
+    }
+  }
+
+  async getJumuahReminderStatus(): Promise<JumuahReminderStatus | null> {
+    if (!this.isNative()) return null;
+    try {
+      return await NativeAdhanPlugin.getJumuahReminderStatus();
+    } catch {
+      return null;
     }
   }
 }

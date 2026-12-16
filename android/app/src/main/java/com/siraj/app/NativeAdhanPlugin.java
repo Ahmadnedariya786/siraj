@@ -183,4 +183,69 @@ public class NativeAdhanPlugin extends Plugin {
         result.put("alreadyGranted", true);
         call.resolve(result);
     }
+
+    @PluginMethod
+    public void syncJumuahReminders(PluginCall call) {
+        Context context = getContext();
+        boolean enabled = call.getBoolean("enabled", true);
+        String fridayDate = call.getString("fridayDate", "");
+        boolean kahfDone = call.getBoolean("kahfDone", false);
+        boolean duroodDone = call.getBoolean("duroodDone", false);
+
+        Double kahfThisDouble = call.getDouble("kahfThisMs", 0.0);
+        Double kahfNextDouble = call.getDouble("kahfNextMs", 0.0);
+        Double duroodThisDouble = call.getDouble("duroodThisMs", 0.0);
+        Double duroodNextDouble = call.getDouble("duroodNextMs", 0.0);
+
+        long kahfThisMs = kahfThisDouble != null ? kahfThisDouble.longValue() : 0L;
+        long kahfNextMs = kahfNextDouble != null ? kahfNextDouble.longValue() : 0L;
+        long duroodThisMs = duroodThisDouble != null ? duroodThisDouble.longValue() : 0L;
+        long duroodNextMs = duroodNextDouble != null ? duroodNextDouble.longValue() : 0L;
+
+        String thisFridayYmd = call.getString("thisFridayYmd", "");
+        String nextFridayYmd = call.getString("nextFridayYmd", "");
+        String kahfTitle = call.getString("kahfTitle", "");
+        String kahfBody = call.getString("kahfBody", "");
+        String duroodTitle = call.getString("duroodTitle", "");
+        String duroodBody = call.getString("duroodBody", "");
+        String subtext = call.getString("subtext", "");
+
+        JumuahReminderScheduler.syncFromBridge(
+                context,
+                enabled,
+                fridayDate,
+                kahfDone,
+                duroodDone,
+                kahfThisMs,
+                kahfNextMs,
+                duroodThisMs,
+                duroodNextMs,
+                thisFridayYmd,
+                nextFridayYmd,
+                kahfTitle,
+                kahfBody,
+                duroodTitle,
+                duroodBody,
+                subtext
+        );
+
+        try {
+            JSONObject snap = JumuahReminderScheduler.getDiagnosticsSnapshot(context);
+            call.resolve(JSObject.fromJSONObject(snap));
+        } catch (JSONException e) {
+            JSObject fallback = new JSObject();
+            fallback.put("synced", true);
+            call.resolve(fallback);
+        }
+    }
+
+    @PluginMethod
+    public void getJumuahReminderStatus(PluginCall call) {
+        try {
+            JSONObject snap = JumuahReminderScheduler.getDiagnosticsSnapshot(getContext());
+            call.resolve(JSObject.fromJSONObject(snap));
+        } catch (JSONException e) {
+            call.resolve(new JSObject());
+        }
+    }
 }
