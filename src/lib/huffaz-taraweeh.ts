@@ -412,6 +412,7 @@ export interface PaceCalculation {
   isRamadan: boolean;
   ramadanDay: number;
   ramadanStartLabel: string;
+  ramadanStartLabelUr: string;
 }
 
 export function computeHuffazPace(
@@ -451,6 +452,7 @@ export function computeHuffazPace(
     isRamadan: summary.isRamadan,
     ramadanDay: summary.ramadanDay,
     ramadanStartLabel: summary.ramadanStartShortMonthYear,
+    ramadanStartLabelUr: summary.ramadanStartMonthYearUr,
   };
 }
 

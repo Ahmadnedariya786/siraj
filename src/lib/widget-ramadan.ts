@@ -12,6 +12,29 @@ export interface EidCountdownCard {
   gregorianIso: string;
 }
 
+export const URDU_GREGORIAN_MONTHS = [
+  'جنوری',
+  'فروری',
+  'مارچ',
+  'اپریل',
+  'مئی',
+  'جون',
+  'جولائی',
+  'اگست',
+  'ستمبر',
+  'اکتوبر',
+  'نومبر',
+  'دسمبر',
+] as const;
+
+export function formatUrduMonthYear(date: Date): string {
+  return `${URDU_GREGORIAN_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+export function formatUrduDateLabel(date: Date): string {
+  return `${date.getDate()} ${URDU_GREGORIAN_MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
 export interface RamadanWidgetSummary {
   isRamadan: boolean;
   ramadanDay: number; // 1..30 when in Ramadan, else 0
@@ -19,6 +42,7 @@ export interface RamadanWidgetSummary {
   ramadanGregorianYear: number;
   ramadanStartMonthYear: string; // e.g. "February 2027"
   ramadanStartShortMonthYear: string; // e.g. "Feb 2027"
+  ramadanStartMonthYearUr: string; // e.g. "فروری 2027"
   ramadanStartDateIso: string; // YYYY-MM-DD of 1 Ramadan
   daysUntilRamadan: number;
   ramadanProgress: number; // 0..1 year progress or day/30 during Ramadan
@@ -124,6 +148,7 @@ export function computeRamadanWidgetSummary(
     month: 'short',
     year: 'numeric',
   });
+  const ramadanStartMonthYearUr = formatUrduMonthYear(startRefDate);
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const ramadanStartDateIso =
     nextRamadanStart?.gregorianIso ||
@@ -200,6 +225,7 @@ export function computeRamadanWidgetSummary(
     ramadanGregorianYear,
     ramadanStartMonthYear,
     ramadanStartShortMonthYear,
+    ramadanStartMonthYearUr,
     ramadanStartDateIso,
     daysUntilRamadan: daysRemaining,
     ramadanProgress,

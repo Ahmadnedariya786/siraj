@@ -40,6 +40,7 @@ import { convertGregorianToHijri, getStoredHijriOffset } from "@/lib/hijri-date"
 import {
   computeRamadanWidgetSummary,
   daysUntilRamadan as getCanonicalDaysUntilRamadan,
+  formatUrduDateLabel,
 } from "@/lib/widget-ramadan";
 import {
   getFastingWindows,
@@ -392,7 +393,10 @@ export default function RamadanMode() {
   }, [syncRamadanSummary.ramadanStartDateIso]);
 
   const ramadanStartDateLabel = useMemo(() => {
-    return ramadanStartDate.toLocaleDateString(contentLang === "ur" ? "ur-PK" : "en-US", {
+    if (contentLang === "ur") {
+      return formatUrduDateLabel(ramadanStartDate);
+    }
+    return ramadanStartDate.toLocaleDateString("en-US", {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -810,10 +814,10 @@ export default function RamadanMode() {
                   ) : (
                     <span>
                       <bdi dir="ltr">{effectiveDaysUntilRamadan}</bdi> دن باقی
-                      {syncRamadanSummary.ramadanStartShortMonthYear ? (
+                      {syncRamadanSummary.ramadanStartMonthYearUr ? (
                         <>
                           {" · "}
-                          <bdi dir="ltr">{syncRamadanSummary.ramadanStartShortMonthYear}</bdi>
+                          <span>{syncRamadanSummary.ramadanStartMonthYearUr}</span>
                         </>
                       ) : null}
                     </span>
@@ -858,7 +862,9 @@ export default function RamadanMode() {
                   <p className="text-xs text-[var(--text-secondary)]">
                     {strings.startsInBanner(
                       effectiveDaysUntilRamadan,
-                      syncRamadanSummary.ramadanStartMonthYear
+                      isRtl
+                        ? syncRamadanSummary.ramadanStartMonthYearUr
+                        : syncRamadanSummary.ramadanStartMonthYear
                     )}
                   </p>
                   {effectiveHijriDate && (
@@ -1141,7 +1147,7 @@ export default function RamadanMode() {
               </span>
             </div>
 
-            <Progress value={fastingPercentage} className="h-3" />
+            <Progress value={fastingPercentage} className="h-3" data-testid="ramadan-fasting-progress" />
 
             <div className="grid grid-cols-10 gap-1" data-testid="ramadan-fasting-grid">
               {ramadanDayEntries.map((entry) => {
@@ -1151,7 +1157,7 @@ export default function RamadanMode() {
                     key={entry.dayNum}
                     data-day={entry.dayNum}
                     data-today={isTodayCell ? "true" : "false"}
-                    className="aspect-square rounded flex items-center justify-center text-xs font-medium tabular-nums"
+                    className="aspect-square rounded flex items-center justify-center text-center text-xs font-medium p-0"
                     style={
                       entry.isFasted
                         ? { background: "var(--success)", color: "#ffffff" }
@@ -1168,7 +1174,9 @@ export default function RamadanMode() {
                             }
                     }
                   >
-                    {entry.dayNum}
+                    <span dir="ltr" className="inline-block font-sans tabular-nums leading-none text-center">
+                      {entry.dayNum}
+                    </span>
                   </div>
                 );
               })}
@@ -1270,7 +1278,7 @@ export default function RamadanMode() {
               </span>
             </div>
 
-            <Progress value={tarawihPercentage} className="h-3" />
+            <Progress value={tarawihPercentage} className="h-3" data-testid="ramadan-tarawih-progress" />
 
             <div className="grid grid-cols-10 gap-1" data-testid="ramadan-tarawih-grid">
               {ramadanDayEntries.map((entry) => {
@@ -1280,7 +1288,7 @@ export default function RamadanMode() {
                     key={entry.dayNum}
                     data-day={entry.dayNum}
                     data-today={isTonightCell ? "true" : "false"}
-                    className="aspect-square rounded flex items-center justify-center text-xs font-medium tabular-nums"
+                    className="aspect-square rounded flex items-center justify-center text-center text-xs font-medium p-0"
                     style={
                       entry.isTarawih
                         ? { background: "var(--accent)", color: "var(--on-accent)" }
@@ -1297,7 +1305,9 @@ export default function RamadanMode() {
                             }
                     }
                   >
-                    {entry.dayNum}
+                    <span dir="ltr" className="inline-block font-sans tabular-nums leading-none text-center">
+                      {entry.dayNum}
+                    </span>
                   </div>
                 );
               })}
@@ -1542,10 +1552,18 @@ export default function RamadanMode() {
                   className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}
                 >
                   {isRtl ? (
-                    <>
-                      <bdi dir="ltr">{quranPagesRead} / 604</bdi>{" "}
-                      {quranPagesRead === 1 ? "صفحہ تلاوت" : "صفحات تلاوت"}
-                    </>
+                    <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <bdi
+                        dir="ltr"
+                        className="inline-block font-sans tabular-nums whitespace-nowrap shrink-0"
+                        style={{ direction: "ltr", unicodeBidi: "isolate" }}
+                      >
+                        {`${quranPagesRead} / 604`}
+                      </bdi>
+                      <span className="whitespace-nowrap">
+                        {quranPagesRead === 1 ? "صفحہ تلاوت" : "صفحات تلاوت"}
+                      </span>
+                    </span>
                   ) : (
                     strings.pagesReadCount(quranPagesRead)
                   )}
@@ -1575,9 +1593,15 @@ export default function RamadanMode() {
                   variant="default"
                   data-testid="ramadan-quran-add-goal"
                   onClick={() => updateQuranProgress(data.dailyQuranGoal)}
-                  className="tabular-nums"
+                  className="inline-flex items-center justify-center"
                 >
-                  +{data.dailyQuranGoal}
+                  <span
+                    dir="ltr"
+                    className="inline-block font-sans tabular-nums leading-none"
+                    style={{ direction: "ltr", unicodeBidi: "isolate" }}
+                  >
+                    {`+${data.dailyQuranGoal}`}
+                  </span>
                 </Button>
               </div>
             </div>
@@ -1732,7 +1756,7 @@ export default function RamadanMode() {
                     key={entry.dayNum}
                     data-day={entry.dayNum}
                     data-today={isTodayCell ? "true" : "false"}
-                    className="aspect-square rounded-full flex items-center justify-center text-xs tabular-nums"
+                    className="aspect-square rounded-full flex items-center justify-center text-center text-xs p-0"
                     style={
                       entry.isFasted
                         ? { background: "var(--success)", color: "#ffffff", fontWeight: 700 }
@@ -1754,7 +1778,9 @@ export default function RamadanMode() {
                               }
                     }
                   >
-                    {entry.dayNum}
+                    <span dir="ltr" className="inline-block font-sans tabular-nums leading-none text-center">
+                      {entry.dayNum}
+                    </span>
                   </div>
                 );
               })}

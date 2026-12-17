@@ -162,23 +162,29 @@
 }
 
 /* 2. Numeric, Time, Fraction, Ratio, Compass & Unit Isolation */
-.ltr-num,
-.isolate-ltr,
-[dir="ltr"],
-[dir="rtl"] .ltr-num,
-[dir="rtl"] .isolate-ltr,
-[dir="rtl"] [data-ltr="true"],
-[dir="rtl"] .font-mono,
-[dir="rtl"] .tabular-nums,
-[dir="rtl"] .prayer-time,
-[dir="rtl"] .waqt-time,
-[dir="rtl"] .compass-degree,
-[dir="rtl"] .ratio-counter,
-[dir="rtl"] .stat-fraction {
-    direction: ltr !important;
-    unicode-bidi: isolate !important;
-    display: inline-block;
-    text-align: left;
+:where(
+    .ltr-num,
+    .isolate-ltr,
+    [dir="rtl"] .ltr-num,
+    [dir="rtl"] .isolate-ltr,
+    [dir="rtl"] [data-ltr="true"],
+    [dir="rtl"] .prayer-time,
+    [dir="rtl"] .waqt-time,
+    [dir="rtl"] .compass-degree,
+    [dir="rtl"] .ratio-counter,
+    [dir="rtl"] .stat-fraction
+) {
+    direction: ltr;
+    unicode-bidi: isolate;
+}
+
+/* Keep explicit [dir="ltr"] and tabular-nums/font-mono isolated without overriding flex/inline-flex or text-center */
+:where(
+    [dir="ltr"],
+    [dir="rtl"] .font-mono,
+    [dir="rtl"] .tabular-nums
+) {
+    unicode-bidi: isolate;
 }
 
 /* Ensure flex containers containing LTR numbers or compass degrees stay in LTR order */

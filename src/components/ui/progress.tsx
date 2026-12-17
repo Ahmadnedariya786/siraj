@@ -6,18 +6,32 @@ import { cn } from "@/lib/utils";
 const Progress = React.forwardRef<
   React.ElementRef<typeof ProgressPrimitive.Root>,
   React.ComponentPropsWithoutRef<typeof ProgressPrimitive.Root>
->(({ className, value, ...props }, ref) => (
-  <ProgressPrimitive.Root
-    ref={ref}
-    className={cn("relative h-4 w-full overflow-hidden rounded-full bg-secondary", className)}
-    {...props}
-  >
-    <ProgressPrimitive.Indicator
-      className="h-full w-full flex-1 bg-primary transition-all"
-      style={{ transform: `translateX(-${100 - (value || 0)}%)` }}
-    />
-  </ProgressPrimitive.Root>
-));
+>(({ className, value, style, ...props }, ref) => {
+  const clampedValue = Math.max(0, Math.min(100, Number(value) || 0));
+  return (
+    <ProgressPrimitive.Root
+      ref={ref}
+      className={cn(
+        "relative flex items-stretch justify-start h-4 w-full overflow-hidden rounded-full border",
+        className
+      )}
+      style={{
+        backgroundColor: "var(--surface-2)",
+        borderColor: "var(--border)",
+        ...style,
+      }}
+      {...props}
+    >
+      <ProgressPrimitive.Indicator
+        className="h-full rounded-full transition-[width] duration-300"
+        style={{
+          width: `${clampedValue}%`,
+          backgroundColor: "var(--accent)",
+        }}
+      />
+    </ProgressPrimitive.Root>
+  );
+});
 Progress.displayName = ProgressPrimitive.Root.displayName;
 
 export { Progress };

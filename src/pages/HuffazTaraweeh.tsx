@@ -546,8 +546,8 @@ export default function HuffazTaraweeh() {
 
               <span
                 data-testid="huffaz-total-daur"
-                className={`text-xs font-bold px-3 py-1 rounded-full border shrink-0 tabular-nums whitespace-nowrap ${
-                  isRtl ? "leading-[1.9]" : "leading-normal"
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border shrink-0 text-xs font-bold whitespace-nowrap ${
+                  isRtl ? "leading-[1.8]" : "leading-normal"
                 }`}
                 style={{
                   background: "var(--surface-2)",
@@ -556,9 +556,16 @@ export default function HuffazTaraweeh() {
                 }}
               >
                 {isRtl ? (
-                  <span>
-                    <bdi dir="ltr">{totalDaurRounds}</bdi> مرتبہ دور
-                  </span>
+                  <>
+                    <span
+                      dir="ltr"
+                      className="inline-block font-sans tabular-nums leading-none"
+                      style={{ direction: "ltr", unicodeBidi: "isolate" }}
+                    >
+                      {totalDaurRounds}
+                    </span>
+                    <span>مرتبہ دور</span>
+                  </>
                 ) : (
                   strings.totalDaurLabel(totalDaurRounds)
                 )}
@@ -643,7 +650,7 @@ export default function HuffazTaraweeh() {
                       className="relative rounded-xl border px-2 py-2.5 flex flex-col items-center justify-center gap-1 min-h-[76px] min-w-0 transition-transform active:scale-95 text-center"
                       style={cellStyle}
                     >
-                      <span className="text-xs font-bold tabular-nums leading-none">
+                      <span className="text-xs font-bold font-sans tabular-nums leading-none">
                         <bdi dir="ltr">{juz.number}</bdi>
                       </span>
                       <span
@@ -710,8 +717,8 @@ export default function HuffazTaraweeh() {
               </div>
               <span
                 data-testid="huffaz-revision-streak"
-                className={`text-[11px] font-bold px-3 py-1 rounded-full border shrink-0 flex items-center gap-1 tabular-nums whitespace-nowrap ${
-                  isRtl ? "leading-[1.9]" : "leading-normal"
+                className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full border shrink-0 text-[11px] font-bold whitespace-nowrap ${
+                  isRtl ? "leading-[1.8]" : "leading-normal"
                 }`}
                 style={{
                   background: "var(--accent-soft)",
@@ -721,9 +728,16 @@ export default function HuffazTaraweeh() {
               >
                 <Flame className="w-3 h-3 shrink-0" />
                 {isRtl ? (
-                  <span>
-                    <bdi dir="ltr">{revisionStreak}</bdi> دن تسلسل
-                  </span>
+                  <>
+                    <span
+                      dir="ltr"
+                      className="inline-block font-sans tabular-nums leading-none"
+                      style={{ direction: "ltr", unicodeBidi: "isolate" }}
+                    >
+                      {revisionStreak}
+                    </span>
+                    <span>دن تسلسل</span>
+                  </>
                 ) : (
                   <span>{strings.streakBadge(revisionStreak)}</span>
                 )}
@@ -769,7 +783,7 @@ export default function HuffazTaraweeh() {
                   paceInfo.juzPerDay,
                   paceInfo.daysLeftToRamadan,
                   paceInfo.isRamadan,
-                  paceInfo.ramadanStartLabel
+                  isRtl ? paceInfo.ramadanStartLabelUr : paceInfo.ramadanStartLabel
                 )}
               </p>
               <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[2.0] py-0.5" : "leading-snug"}`}>
@@ -1278,7 +1292,7 @@ export default function HuffazTaraweeh() {
                     data-testid={`huffaz-night-cell-${n}`}
                     data-done={isDone ? "true" : "false"}
                     onClick={() => handleSelectNight(n)}
-                    className="min-h-[38px] rounded-lg flex items-center justify-center text-xs font-bold tabular-nums transition-transform active:scale-95"
+                    className="min-h-[38px] rounded-lg flex items-center justify-center text-center text-xs font-bold p-0 transition-transform active:scale-95"
                     style={
                       isDone
                         ? {
@@ -1305,7 +1319,9 @@ export default function HuffazTaraweeh() {
                               }
                     }
                   >
-                    <bdi dir="ltr">{n}</bdi>
+                    <span dir="ltr" className="inline-block font-sans tabular-nums leading-none text-center">
+                      {n}
+                    </span>
                   </button>
                 );
               })}
@@ -1394,7 +1410,7 @@ export default function HuffazTaraweeh() {
                   size="sm"
                   data-testid="huffaz-save-night-stop"
                   onClick={handleSaveNightStop}
-                  className="flex-1 min-w-[120px] min-h-[42px] h-auto py-2 px-3 text-xs font-bold whitespace-normal leading-normal"
+                  className="flex-1 min-w-[120px] min-h-[48px] h-auto py-2.5 px-3 text-xs font-bold whitespace-normal leading-[1.8]"
                 >
                   {strings.saveStopBtn}
                 </Button>
@@ -1404,7 +1420,7 @@ export default function HuffazTaraweeh() {
                   variant={isActiveNightDone ? "outline" : "default"}
                   data-testid="huffaz-toggle-night-done"
                   onClick={() => handleToggleNightDone(activeNightNum)}
-                  className="flex-1 min-w-[120px] min-h-[42px] h-auto py-2 px-3 text-xs font-bold whitespace-normal leading-normal"
+                  className="flex-1 min-w-[120px] min-h-[48px] h-auto py-2.5 px-3 text-xs font-bold whitespace-normal leading-[1.8]"
                 >
                   <Star className="w-3.5 h-3.5 me-1 shrink-0" />
                   {isActiveNightDone ? strings.nightSyncedDone : strings.markNightDoneBtn}
