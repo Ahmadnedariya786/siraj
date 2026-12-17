@@ -251,7 +251,7 @@ const UR_STRINGS: RamadanModeStrings = {
   syncedWithJournal: 'عبادات اور روزہ جرنل سے مربوط',
   todayFastedBtn: 'آج کا روزہ رکھا ✓',
   markTodayFastedBtn: 'آج کا روزہ درج کریں',
-  toastFastMarked: 'آج کا روزہ محفوظ ہو گیا! رمضان مبارک!',
+  toastFastMarked: 'آج کا روزہ درج ہو گیا! رمضان مبارک!',
   toastFastUnmarked: 'آج کا روزہ ہٹا دیا گیا',
   dailyDua: 'آج کی دعا',
   dailyHadith: 'آج کی حدیث',

@@ -238,19 +238,24 @@ const NextEventCountdownCard = memo(function NextEventCountdownCard({
         borderColor: "var(--border)",
       }}
     >
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center justify-between gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div
             className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
             style={{ background: "var(--surface)", color: "var(--accent-text)" }}
           >
             <Clock className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold truncate" style={{ color: "var(--accent-text)" }}>
+          <div className="min-w-0 flex-1">
+            <p
+              className={`text-sm font-semibold whitespace-normal break-words ${
+                isRtl ? "leading-[1.9] py-0.5" : "leading-snug"
+              }`}
+              style={{ color: "var(--accent-text)" }}
+            >
               {event.name}
             </p>
-            <p className="text-xs text-[var(--text-secondary)]">
+            <p className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
               {strings.inCountdown(event.countdown)}
             </p>
           </div>
@@ -701,53 +706,46 @@ export default function RamadanMode() {
     <LayoutManager>
       <div
         dir={isRtl ? "rtl" : "ltr"}
-        className={`min-h-screen bg-transparent relative z-10 ${isRtl ? "font-urdu" : ""}`}
+        className={`min-h-screen w-full min-w-0 overflow-x-clip bg-transparent relative z-10 ${isRtl ? "font-urdu" : ""}`}
         style={{ fontFamily: isRtl ? "var(--font-urdu), serif" : undefined }}
         data-testid="ramadan-page-root"
       >
         <AppBar title={strings.pageTitle} />
 
-        <div className="max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-8 space-y-4">
-          {/* ── Single-Row Responsive Header (320px–480px safe, zero overlap) ── */}
-          <div
-            data-testid="ramadan-header-row"
-            className="flex items-center justify-between gap-2 min-w-0"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => goBackOrFallback(navigate, "/dashboard")}
-              className="w-8 h-8 rounded-full shrink-0 border border-[var(--border)] bg-[var(--surface)]"
-              aria-label={isRtl ? "واپس" : "Back"}
+        <div className="max-w-lg mx-auto w-full min-w-0 px-3 sm:px-4 pt-3 pb-8 space-y-4">
+          {/* ── Clean 2-Row Responsive Header (320px–480px safe, zero overflow/clipping) ── */}
+          <header className="space-y-2 min-w-0">
+            {/* Row 1: Back | Title + Subtitle (no truncate) | English / اردو Toggle */}
+            <div
+              data-testid="ramadan-header-row"
+              className="flex items-center justify-between gap-2 min-w-0"
             >
-              <ArrowLeft className={`w-4 h-4 ${isRtl ? "rotate-180" : ""}`} />
-            </Button>
-
-            <div className="flex-1 min-w-0">
-              <h1
-                className="text-sm sm:text-base font-bold font-arabic leading-tight truncate text-[var(--text-primary)]"
-                dir="rtl"
-                style={{ textAlign: isRtl ? "right" : "left" }}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => goBackOrFallback(navigate, "/dashboard")}
+                className="w-8 h-8 rounded-full shrink-0 border border-[var(--border)] bg-[var(--surface)]"
+                aria-label={isRtl ? "واپس" : "Back"}
               >
-                رمضان مبارك
-              </h1>
-              <p className="text-[11px] text-[var(--text-secondary)] leading-tight truncate">
-                {strings.mubarakSubtitle}
-              </p>
-            </div>
+                <ArrowLeft className={`w-4 h-4 ${isRtl ? "rotate-180" : ""}`} />
+              </Button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                data-testid="ramadan-header-counter"
-                className="text-[10px] font-bold px-2 py-1 rounded-full whitespace-nowrap shrink-0 tabular-nums border"
-                style={{
-                  background: "var(--accent-soft)",
-                  borderColor: "var(--border)",
-                  color: "var(--accent-text)",
-                }}
-              >
-                {headerStatusPill}
-              </span>
+              <div className="flex-1 min-w-0">
+                <h1
+                  className="text-sm sm:text-base font-bold font-arabic leading-[1.7] py-0.5 whitespace-normal break-words text-[var(--text-primary)]"
+                  dir="rtl"
+                  style={{ textAlign: isRtl ? "right" : "left" }}
+                >
+                  رمضان مبارك
+                </h1>
+                <p
+                  className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${
+                    isRtl ? "leading-[1.9] py-0.5" : "leading-tight"
+                  }`}
+                >
+                  {strings.mubarakSubtitle}
+                </p>
+              </div>
 
               {/* Segmented English | اردو Toggle */}
               <div
@@ -763,7 +761,7 @@ export default function RamadanMode() {
                   aria-checked={contentLang === "en"}
                   data-testid="ramadan-lang-en"
                   onClick={() => setContentLang("en")}
-                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors"
+                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors leading-normal"
                   style={{
                     background: contentLang === "en" ? "var(--accent)" : "transparent",
                     color: contentLang === "en" ? "var(--on-accent)" : "var(--text-secondary)",
@@ -778,7 +776,7 @@ export default function RamadanMode() {
                   aria-checked={contentLang === "ur"}
                   data-testid="ramadan-lang-ur"
                   onClick={() => setContentLang("ur")}
-                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors font-urdu"
+                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors font-urdu leading-normal"
                   style={{
                     background: contentLang === "ur" ? "var(--accent)" : "transparent",
                     color: contentLang === "ur" ? "var(--on-accent)" : "var(--text-secondary)",
@@ -789,7 +787,43 @@ export default function RamadanMode() {
                 </button>
               </div>
             </div>
-          </div>
+
+            {/* Row 2: Full-width wrapping metadata pill row */}
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span
+                data-testid="ramadan-header-counter"
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border tabular-nums whitespace-normal break-words max-w-full ${
+                  isRtl ? "leading-[1.9]" : "leading-normal"
+                }`}
+                style={{
+                  background: "var(--accent-soft)",
+                  borderColor: "var(--border)",
+                  color: "var(--accent-text)",
+                }}
+              >
+                {isRtl ? (
+                  effectiveIsRamadan ? (
+                    <span>
+                      دن <bdi dir="ltr">{activeRamadanDay || 1}</bdi> · رمضان{" "}
+                      <bdi dir="ltr">{nextRamadanHijriYear}</bdi>
+                    </span>
+                  ) : (
+                    <span>
+                      <bdi dir="ltr">{effectiveDaysUntilRamadan}</bdi> دن باقی
+                      {syncRamadanSummary.ramadanStartShortMonthYear ? (
+                        <>
+                          {" · "}
+                          <bdi dir="ltr">{syncRamadanSummary.ramadanStartShortMonthYear}</bdi>
+                        </>
+                      ) : null}
+                    </span>
+                  )
+                ) : (
+                  headerStatusPill
+                )}
+              </span>
+            </div>
+          </header>
 
           {/* ── Ramadan Status Card (Theme Harmonized) ── */}
           <Card
@@ -870,40 +904,49 @@ export default function RamadanMode() {
           )}
 
           {/* Location Info */}
-          <Card className="p-3 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center gap-2 text-xs sm:text-sm text-[var(--text-secondary)]">
-              <MapPin className="w-4 h-4 shrink-0 text-[var(--accent)]" />
-              <span className="truncate">
-                {strings.locationPrefix}: {location.locationName || "Ahmedabad, India"}
+          <Card className="p-3 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex items-start gap-2 text-xs sm:text-sm text-[var(--text-secondary)] min-w-0">
+              <MapPin className="w-4 h-4 shrink-0 text-[var(--accent)] mt-0.5" />
+              <span
+                className={`min-w-0 flex-1 whitespace-normal break-words ${
+                  isRtl ? "leading-[2.0] py-0.5" : "leading-snug"
+                }`}
+              >
+                {strings.locationPrefix}:{" "}
+                <bdi dir="ltr">{location.locationName || "Ahmedabad, India"}</bdi>
               </span>
             </div>
           </Card>
 
           {/* ── Suhoor Ends & Iftar Time Cards (Single-source getFastingWindows + 1-line times) ── */}
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+          <div className="space-y-3 min-w-0">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3 min-w-0">
               <Card
-                className="p-3.5 sm:p-4 border"
+                className="p-2.5 sm:p-4 border min-w-0"
                 style={{
                   background: "var(--surface)",
                   borderColor: "var(--border)",
                 }}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                   <div
-                    className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0"
+                    className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0"
                     style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
                   >
                     <Moon className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] truncate">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`text-[11px] sm:text-xs text-[var(--text-secondary)] whitespace-normal break-words ${
+                        isRtl ? "leading-[1.9] py-0.5" : "leading-tight"
+                      }`}
+                    >
                       {strings.suhoorEnds}
                     </p>
                     <p
                       dir="ltr"
                       data-testid="ramadan-suhoor-time"
-                      className="text-base sm:text-xl font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]"
+                      className="text-[15px] sm:text-xl font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]"
                       style={{ direction: "ltr", unicodeBidi: "isolate" }}
                     >
                       {fastingWindows.suhoorEndsFormatted}
@@ -913,27 +956,31 @@ export default function RamadanMode() {
               </Card>
 
               <Card
-                className="p-3.5 sm:p-4 border"
+                className="p-2.5 sm:p-4 border min-w-0"
                 style={{
                   background: "var(--surface)",
                   borderColor: "var(--border)",
                 }}
               >
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                   <div
-                    className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0"
+                    className="w-8 h-8 sm:w-11 sm:h-11 rounded-full flex items-center justify-center shrink-0"
                     style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
                   >
                     <Sun className="w-4 h-4 sm:w-5 sm:h-5" />
                   </div>
-                  <div className="min-w-0">
-                    <p className="text-[11px] sm:text-xs text-[var(--text-secondary)] truncate">
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`text-[11px] sm:text-xs text-[var(--text-secondary)] whitespace-normal break-words ${
+                        isRtl ? "leading-[1.9] py-0.5" : "leading-tight"
+                      }`}
+                    >
                       {strings.iftarTime}
                     </p>
                     <p
                       dir="ltr"
                       data-testid="ramadan-iftar-time"
-                      className="text-base sm:text-xl font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]"
+                      className="text-[15px] sm:text-xl font-bold tabular-nums whitespace-nowrap text-[var(--text-primary)]"
                       style={{ direction: "ltr", unicodeBidi: "isolate" }}
                     >
                       {fastingWindows.iftarFormatted}
@@ -944,9 +991,11 @@ export default function RamadanMode() {
             </div>
 
             {/* Formula Chip + Quick 10m / 0m Precaution Toggle */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)]">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] min-w-0">
               <p
-                className="text-[11px] text-center sm:text-start text-[var(--text-secondary)] leading-snug"
+                className={`text-[11px] text-center sm:text-start text-[var(--text-secondary)] whitespace-normal break-words min-w-0 w-full sm:w-auto sm:flex-1 ${
+                  isRtl ? "leading-[2.0] py-0.5" : "leading-relaxed"
+                }`}
                 data-testid="suhoor-iftar-caption"
               >
                 {formulaText}
@@ -966,7 +1015,7 @@ export default function RamadanMode() {
                       type="button"
                       data-testid={`precaution-pill-${val}`}
                       onClick={() => handleQuickPrecaution(val)}
-                      className="px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-colors whitespace-nowrap"
+                      className="px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer transition-colors whitespace-nowrap leading-normal"
                       style={{
                         background: isActive ? "var(--accent)" : "transparent",
                         color: isActive ? "var(--on-accent)" : "var(--text-secondary)",
@@ -980,15 +1029,17 @@ export default function RamadanMode() {
             </div>
 
             {/* Fasting Duration */}
-            <Card className="p-3 bg-[var(--surface)] border border-[var(--border)]">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[var(--text-secondary)]" />
-                  <span className="text-xs sm:text-sm font-medium">{strings.fastingDuration}</span>
+            <Card className="p-3 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Clock className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                  <span className={`text-xs sm:text-sm font-medium whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
+                    {strings.fastingDuration}
+                  </span>
                 </div>
                 <span
                   dir="ltr"
-                  className="text-xs sm:text-sm font-bold tabular-nums text-[var(--accent-text)]"
+                  className="text-xs sm:text-sm font-bold tabular-nums text-[var(--accent-text)] shrink-0"
                 >
                   {fastingWindows.fastingDurationFormatted}
                 </span>
@@ -996,15 +1047,15 @@ export default function RamadanMode() {
             </Card>
 
             {/* Hijri Date */}
-            <Card className="p-3 bg-[var(--surface)] border border-[var(--border)]" data-testid="ramadan-hijri-row">
-              <div className="flex items-center justify-between gap-2 flex-nowrap">
-                <div className="flex items-center gap-1.5 shrink-0">
+            <Card className="p-3 bg-[var(--surface)] border border-[var(--border)] min-w-0" data-testid="ramadan-hijri-row">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Calendar className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
-                  <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+                  <span className={`text-xs sm:text-sm font-medium whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                     {strings.hijriDate}
                   </span>
                 </div>
-                <span className="text-xs sm:text-sm text-[var(--text-secondary)] whitespace-nowrap shrink-0">
+                <span className={`text-xs sm:text-sm text-[var(--text-secondary)] whitespace-normal break-words min-w-0 ${isRtl ? "leading-[1.9]" : ""}`}>
                   {effectiveHijriDate}
                 </span>
               </div>
@@ -1066,19 +1117,27 @@ export default function RamadanMode() {
           </div>
 
           {/* ── Fasting Progress Tracker (Synced with Worship & Fasting Journal) ── */}
-          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <Flame className="w-5 h-5 text-[var(--accent)] shrink-0" />
-                <div className="min-w-0">
-                  <span className="font-medium block truncate">{strings.fastingProgress}</span>
-                  <span className="text-[10px] text-[var(--text-secondary)] block truncate">
+                <div className="min-w-0 flex-1">
+                  <span className={`font-medium block whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
+                    {strings.fastingProgress}
+                  </span>
+                  <span className={`text-[10px] text-[var(--text-secondary)] block whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                     {strings.syncedWithJournal}
                   </span>
                 </div>
               </div>
               <span className="text-xs sm:text-sm text-[var(--text-secondary)] shrink-0 tabular-nums">
-                {strings.daysRatio(fastedCount)}
+                {isRtl ? (
+                  <>
+                    <bdi dir="ltr">{fastedCount}/30</bdi> دن
+                  </>
+                ) : (
+                  strings.daysRatio(fastedCount)
+                )}
               </span>
             </div>
 
@@ -1116,7 +1175,7 @@ export default function RamadanMode() {
             </div>
 
             <Button
-              className="w-full"
+              className="w-full min-h-[42px] h-auto py-2 whitespace-normal leading-normal"
               data-testid="ramadan-mark-fasted-btn"
               variant={todayFasted ? "outline" : "default"}
               onClick={toggleTodayFast}
@@ -1192,14 +1251,22 @@ export default function RamadanMode() {
           )}
 
           {/* ── Tarawih Prayers Tracker (Synced with Worship Log) ── */}
-          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <Star className="w-5 h-5 text-[var(--accent)] shrink-0" />
-                <span className="font-medium truncate">{strings.tarawihPrayers}</span>
+                <span className={`font-medium whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
+                  {strings.tarawihPrayers}
+                </span>
               </div>
               <span className="text-xs sm:text-sm text-[var(--text-secondary)] shrink-0 tabular-nums">
-                {strings.nightsRatio(tarawihCount)}
+                {isRtl ? (
+                  <>
+                    <bdi dir="ltr">{tarawihCount}/30</bdi> راتیں
+                  </>
+                ) : (
+                  strings.nightsRatio(tarawihCount)
+                )}
               </span>
             </div>
 
@@ -1237,7 +1304,7 @@ export default function RamadanMode() {
             </div>
 
             <Button
-              className="w-full"
+              className="w-full min-h-[42px] h-auto py-2 whitespace-normal leading-normal"
               data-testid="ramadan-mark-tarawih-btn"
               variant={tonightTarawih ? "outline" : "default"}
               onClick={toggleTarawih}
@@ -1257,11 +1324,13 @@ export default function RamadanMode() {
           </Card>
 
           {/* ── Water Reminders Settings ── */}
-          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <Droplet className="w-5 h-5 text-[var(--accent)] shrink-0" />
-                <span className="font-medium truncate">{strings.waterReminders}</span>
+                <span className={`font-medium whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
+                  {strings.waterReminders}
+                </span>
               </div>
               <Switch
                 checked={data.waterRemindersEnabled}
@@ -1270,42 +1339,44 @@ export default function RamadanMode() {
               />
             </div>
 
-            <div className="text-xs sm:text-sm text-[var(--text-secondary)] space-y-2">
+            <div className={`text-xs sm:text-sm text-[var(--text-secondary)] space-y-2 ${isRtl ? "leading-[2.05]" : ""}`}>
               <p>
                 <strong>{strings.afterIftarHeading}</strong>
               </p>
-              <ul className="ms-3 space-y-1 text-xs">
+              <ul className={`ms-3 space-y-1.5 text-xs ${isRtl ? "leading-[2.0]" : ""}`}>
                 {strings.waterAfterList.map((line, i) => (
-                  <li key={i}>{line}</li>
+                  <li key={i} className="break-words">{line}</li>
                 ))}
               </ul>
 
               <p className="mt-2">
                 <strong>{strings.beforeSuhoorHeading}</strong>
               </p>
-              <ul className="ms-3 space-y-1 text-xs">
-                <li>{strings.waterBeforeNote}</li>
+              <ul className={`ms-3 space-y-1.5 text-xs ${isRtl ? "leading-[2.0]" : ""}`}>
+                <li className="break-words">{strings.waterBeforeNote}</li>
               </ul>
 
-              <p className="mt-2 text-xs text-[var(--text-secondary)]">{strings.waterHelpText}</p>
+              <p className={`mt-2 text-xs text-[var(--text-secondary)] break-words ${isRtl ? "leading-[2.0]" : ""}`}>
+                {strings.waterHelpText}
+              </p>
             </div>
           </Card>
 
           {/* ── Multi-Currency Charity & Good Deeds ── */}
-          <div className="space-y-3">
+          <div className="space-y-3 min-w-0">
             {/* Full-width or clean Charity Card with Shared Picker, Per-Currency Totals & Custom Input */}
             <Card
-              className="p-4 border space-y-3"
+              className="p-3.5 sm:p-4 border space-y-3 min-w-0"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border)",
               }}
               data-testid="ramadan-charity-card"
             >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <Heart className="w-5 h-5 text-[var(--accent)] shrink-0" />
-                  <span className="font-medium text-[var(--accent-text)] truncate">
+                  <span className={`font-medium text-[var(--accent-text)] whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
                     {strings.charity}
                   </span>
                 </div>
@@ -1322,7 +1393,7 @@ export default function RamadanMode() {
                 </button>
               </div>
 
-              <div className="text-center space-y-1">
+              <div className="text-center space-y-1 min-w-0">
                 <p
                   dir="ltr"
                   data-testid="charity-total-display"
@@ -1331,13 +1402,13 @@ export default function RamadanMode() {
                 >
                   {formatCurrencyAmount(activeCurrencyTotal, activeCurrency)}
                 </p>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                   {strings.totalGivenInCurrency(activeCurrency)}
                 </p>
               </div>
 
               {/* Currency-aware Quick Adjustment Chips */}
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5 sm:gap-2 min-w-0">
                 <Button
                   type="button"
                   variant="outline"
@@ -1345,7 +1416,7 @@ export default function RamadanMode() {
                   data-testid="charity-chip-dec"
                   onClick={() => addCharity(-quickChips.decrement)}
                   disabled={activeCurrencyTotal < quickChips.decrement}
-                  className="tabular-nums text-xs"
+                  className="min-w-0 min-h-[38px] h-auto px-1.5 sm:px-3 py-1.5 tabular-nums text-xs leading-normal"
                 >
                   <span dir="ltr">-{activeCurrencyConfig.symbol}{quickChips.decrement}</span>
                 </Button>
@@ -1355,7 +1426,7 @@ export default function RamadanMode() {
                   size="sm"
                   data-testid="charity-chip-add-small"
                   onClick={() => addCharity(quickChips.addSmall)}
-                  className="tabular-nums text-xs"
+                  className="min-w-0 min-h-[38px] h-auto px-1.5 sm:px-3 py-1.5 tabular-nums text-xs leading-normal"
                 >
                   <span dir="ltr">+{activeCurrencyConfig.symbol}{quickChips.addSmall}</span>
                 </Button>
@@ -1365,14 +1436,14 @@ export default function RamadanMode() {
                   size="sm"
                   data-testid="charity-chip-add-large"
                   onClick={() => addCharity(quickChips.addLarge)}
-                  className="tabular-nums text-xs"
+                  className="min-w-0 min-h-[38px] h-auto px-1.5 sm:px-3 py-1.5 tabular-nums text-xs leading-normal"
                 >
                   <span dir="ltr">+{activeCurrencyConfig.symbol}{quickChips.addLarge}</span>
                 </Button>
               </div>
 
-              {/* Custom Amount Form */}
-              <form onSubmit={handleCustomCharitySubmit} className="flex items-center gap-2">
+              {/* Custom Amount Form (Nastaliq-safe 44px min-height) */}
+              <form onSubmit={handleCustomCharitySubmit} className="flex items-stretch gap-2 min-w-0 w-full">
                 <input
                   type="number"
                   min="1"
@@ -1382,14 +1453,16 @@ export default function RamadanMode() {
                   value={customCharityInput}
                   onChange={(e) => setCustomCharityInput(e.target.value)}
                   placeholder={strings.customAmountPlaceholder}
-                  className="flex-1 min-w-0 h-9 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] tabular-nums"
+                  className={`flex-1 min-w-0 min-h-[44px] py-2 px-3 rounded-xl bg-[var(--surface-2)] border border-[var(--border)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:border-[var(--accent)] tabular-nums ${
+                    isRtl ? "leading-[1.9]" : "leading-normal"
+                  }`}
                 />
                 <Button
                   type="submit"
                   size="sm"
                   data-testid="charity-custom-submit"
                   disabled={!customCharityInput || Number(customCharityInput) <= 0}
-                  className="h-9 px-4 shrink-0 text-xs font-bold"
+                  className="min-h-[44px] h-auto py-2 px-3 sm:px-4 shrink-0 text-xs font-bold leading-normal whitespace-nowrap"
                 >
                   {strings.addCustomBtn}
                 </Button>
@@ -1397,21 +1470,21 @@ export default function RamadanMode() {
             </Card>
 
             {/* Good Deeds Card (Theme Harmonized) */}
-            <Card className="p-4 bg-[var(--surface)] border border-[var(--border)] flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <Card className="p-4 bg-[var(--surface)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-2.5 min-w-0">
+              <div className="flex items-center gap-3 min-w-0 flex-1">
                 <div
                   className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
                   style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
                 >
                   <Trophy className="w-5 h-5" />
                 </div>
-                <div className="min-w-0">
-                  <p className="font-medium text-sm text-[var(--text-primary)] truncate">
+                <div className="min-w-0 flex-1">
+                  <p className={`font-medium text-sm text-[var(--text-primary)] whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
                     {strings.goodDeeds}
                   </p>
-                  <p className="text-xs text-[var(--text-secondary)]">
+                  <p className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                     <span className="font-bold tabular-nums text-[var(--accent-text)]">
-                      {data.goodDeeds}
+                      <bdi dir="ltr">{data.goodDeeds}</bdi>
                     </span>{" "}
                     · {strings.thisRamadan}
                   </p>
@@ -1422,7 +1495,7 @@ export default function RamadanMode() {
                 size="sm"
                 data-testid="add-good-deed-btn"
                 onClick={addGoodDeed}
-                className="shrink-0 text-xs"
+                className="shrink-0 min-h-[36px] h-auto py-1.5 px-3 text-xs leading-normal"
               >
                 {strings.addDeedBtn}
               </Button>
@@ -1430,33 +1503,41 @@ export default function RamadanMode() {
           </div>
 
           {/* ── Quran Reading Card (Synced with Global Quran Progress) ── */}
-          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
+          <Card className="p-4 space-y-4 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
                 <BookOpen className="w-5 h-5 text-[var(--accent)] shrink-0" />
-                <div className="min-w-0">
-                  <span className="font-medium block truncate">{strings.quranReading}</span>
-                  <span className="text-[10px] text-[var(--text-secondary)] block truncate">
+                <div className="min-w-0 flex-1">
+                  <span className={`font-medium block whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : ""}`}>
+                    {strings.quranReading}
+                  </span>
+                  <span className={`text-[10px] text-[var(--text-secondary)] block whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                     {strings.syncedWithQuranProgress}
                   </span>
                 </div>
               </div>
               <span className="text-xs sm:text-sm text-[var(--text-secondary)] shrink-0 tabular-nums">
-                {strings.juzProgress(juzCompleted)}
+                {isRtl ? (
+                  <>
+                    پارہ <bdi dir="ltr">{juzCompleted}/30</bdi>
+                  </>
+                ) : (
+                  strings.juzProgress(juzCompleted)
+                )}
               </span>
             </div>
 
             <Progress value={quranPercentage} className="h-3" />
 
-            <div className="flex items-center justify-between gap-3">
-              <div className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-3 min-w-0">
+              <div className="min-w-0 flex-1">
                 <p
                   data-testid="ramadan-quran-pages"
                   className="text-3xl font-bold tabular-nums text-[var(--accent-text)]"
                 >
-                  {quranPagesRead}
+                  <bdi dir="ltr">{quranPagesRead}</bdi>
                 </p>
-                <p className="text-xs text-[var(--text-secondary)]">
+                <p className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                   {strings.pagesReadCount(quranPagesRead)}
                 </p>
               </div>
@@ -1491,7 +1572,11 @@ export default function RamadanMode() {
               </div>
             </div>
 
-            <p className="text-xs text-[var(--text-secondary)] text-center">
+            <p
+              className={`text-xs text-[var(--text-secondary)] text-center whitespace-normal break-words min-w-0 ${
+                isRtl ? "leading-[2.05] py-0.5" : "leading-relaxed"
+              }`}
+            >
               {strings.dailyGoalDesc(data.dailyQuranGoal, Math.round(604 / 30))}
             </p>
           </Card>
@@ -1501,30 +1586,30 @@ export default function RamadanMode() {
             type="button"
             data-testid="ramadan-huffaz-entry-card"
             onClick={() => navigate("/huffaz-taraweeh")}
-            className="w-full p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-left rtl:text-right transition-colors hover:border-[var(--accent)] active:scale-[0.99]"
+            className="w-full min-w-0 p-3.5 rounded-2xl border flex items-center justify-between gap-2.5 text-left rtl:text-right transition-colors hover:border-[var(--accent)] active:scale-[0.99]"
             style={{
               background: "var(--surface)",
               borderColor: "var(--border)",
             }}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div
                 className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
                 style={{ background: "var(--accent-soft)", color: "var(--accent-text)" }}
               >
                 <BookOpen className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <p className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
+              <div className="min-w-0 flex-1">
+                <p className={`text-xs sm:text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : "leading-snug"}`}>
                   {strings.huffazCardTitle}
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.95]" : "leading-snug"}`}>
                   {strings.huffazCardSub}
                 </p>
               </div>
             </div>
             <span
-              className="text-[11px] font-bold px-2.5 py-1 rounded-full shrink-0 whitespace-nowrap"
+              className="text-[11px] font-bold px-2.5 py-1.5 rounded-full shrink-0 whitespace-nowrap leading-normal"
               style={{
                 background: "var(--accent-soft)",
                 color: "var(--accent-text)",
@@ -1608,9 +1693,14 @@ export default function RamadanMode() {
               )}
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center">
+            <div className="grid grid-cols-7 gap-1 text-center min-w-0">
               {strings.weekdayShort.map((day, i) => (
-                <div key={i} className="text-[11px] text-[var(--text-secondary)] font-medium py-1">
+                <div
+                  key={i}
+                  className={`text-[9.5px] sm:text-[11px] text-[var(--text-secondary)] font-medium py-1 min-w-0 whitespace-normal break-words ${
+                    isRtl ? "leading-[1.95]" : "leading-tight"
+                  }`}
+                >
                   {day}
                 </div>
               ))}

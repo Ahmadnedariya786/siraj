@@ -107,6 +107,19 @@ export default function HuffazTaraweeh() {
   const [nightAyahInput, setNightAyahInput] = useState<string>(() => String(getNightDefaults(activeNightNum, state).ayah));
 
   const surahSummaries = useMemo(() => getAllSurahSummaries(), []);
+  const formatSurahOption = useCallback(
+    (s: { number: number; englishName: string; name: string }) =>
+      isRtl ? `${s.number} — ${s.name}` : `${s.number}. ${s.englishName}`,
+    [isRtl]
+  );
+  const formatSurahDisplayName = useCallback(
+    (surahNum: number) => {
+      const info = getSurahInfo(surahNum);
+      if (!info) return `Surah ${surahNum}`;
+      return isRtl ? info.name : info.englishName;
+    },
+    [isRtl]
+  );
 
   const persistState = useCallback(
     (updater: (prev: HuffazTaraweehState) => HuffazTaraweehState) => {
@@ -387,52 +400,45 @@ export default function HuffazTaraweeh() {
       <div
         dir={isRtl ? "rtl" : "ltr"}
         data-testid="huffaz-page-root"
-        className={`min-h-screen bg-transparent relative z-10 ${isRtl ? "font-urdu" : ""}`}
+        className={`min-h-screen w-full min-w-0 overflow-x-clip bg-transparent relative z-10 ${isRtl ? "font-urdu" : ""}`}
         style={{ fontFamily: isRtl ? "var(--font-urdu), serif" : undefined }}
       >
         <AppBar title={strings.pageTitle} />
 
-        <div className="max-w-lg mx-auto px-3 sm:px-4 pt-3 pb-10 space-y-4">
-          {/* ── Single-Row Responsive Header (320px–480px safe, zero overlap) ── */}
-          <div
-            data-testid="huffaz-header-row"
-            className="flex items-center justify-between gap-2 min-w-0"
-          >
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => goBackOrFallback(navigate, "/services")}
-              className="w-8 h-8 rounded-full shrink-0 border border-[var(--border)] bg-[var(--surface)]"
-              aria-label={isRtl ? "واپس" : "Back"}
+        <div className="max-w-lg mx-auto w-full min-w-0 px-3 sm:px-4 pt-3 pb-10 space-y-4">
+          {/* ── Clean 2-Row Responsive Header (320px–480px safe, zero overflow/clipping) ── */}
+          <header className="space-y-2 min-w-0">
+            {/* Row 1: Back | Arabic + Localized Title (no truncate) | English / اردو Toggle */}
+            <div
+              data-testid="huffaz-header-row"
+              className="flex items-center justify-between gap-2 min-w-0"
             >
-              <ArrowLeft className={`w-4 h-4 ${isRtl ? "rotate-180" : ""}`} />
-            </Button>
-
-            <div className="flex-1 min-w-0">
-              <h1
-                className="text-sm sm:text-base font-bold font-arabic leading-tight truncate text-[var(--text-primary)]"
-                dir="rtl"
-                style={{ textAlign: isRtl ? "right" : "left" }}
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => goBackOrFallback(navigate, "/services")}
+                className="w-8 h-8 rounded-full shrink-0 border border-[var(--border)] bg-[var(--surface)]"
+                aria-label={isRtl ? "واپس" : "Back"}
               >
-                {strings.headerArabicTitle}
-              </h1>
-              <p className="text-[11px] text-[var(--text-secondary)] leading-tight truncate">
-                {strings.headerTitle}
-              </p>
-            </div>
+                <ArrowLeft className={`w-4 h-4 ${isRtl ? "rotate-180" : ""}`} />
+              </Button>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span
-                data-testid="huffaz-header-pill"
-                className="text-[10px] font-bold px-2 py-1 rounded-full whitespace-nowrap shrink-0 tabular-nums border"
-                style={{
-                  background: "var(--accent-soft)",
-                  borderColor: "var(--border)",
-                  color: "var(--accent-text)",
-                }}
-              >
-                <bdi dir="ltr">{strings.headerStatusReady(readyCount, totalDaurRounds)}</bdi>
-              </span>
+              <div className="flex-1 min-w-0">
+                <h1
+                  className="text-sm sm:text-base font-bold font-arabic leading-[1.7] py-0.5 whitespace-normal break-words text-[var(--text-primary)]"
+                  dir="rtl"
+                  style={{ textAlign: isRtl ? "right" : "left" }}
+                >
+                  {strings.headerArabicTitle}
+                </h1>
+                <p
+                  className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${
+                    isRtl ? "leading-[1.9] py-0.5" : "leading-tight"
+                  }`}
+                >
+                  {strings.headerTitle}
+                </p>
+              </div>
 
               <div
                 className="inline-flex items-center gap-0.5 p-0.5 rounded-full border border-[var(--border)] select-none shrink-0"
@@ -447,7 +453,7 @@ export default function HuffazTaraweeh() {
                   aria-checked={contentLang === "en"}
                   data-testid="huffaz-lang-en"
                   onClick={() => setContentLang("en")}
-                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors"
+                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors leading-normal"
                   style={{
                     background: contentLang === "en" ? "var(--accent)" : "transparent",
                     color: contentLang === "en" ? "var(--on-accent)" : "var(--text-secondary)",
@@ -462,7 +468,7 @@ export default function HuffazTaraweeh() {
                   aria-checked={contentLang === "ur"}
                   data-testid="huffaz-lang-ur"
                   onClick={() => setContentLang("ur")}
-                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors font-urdu"
+                  className="px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold cursor-pointer transition-colors font-urdu leading-normal"
                   style={{
                     background: contentLang === "ur" ? "var(--accent)" : "transparent",
                     color: contentLang === "ur" ? "var(--on-accent)" : "var(--text-secondary)",
@@ -472,45 +478,97 @@ export default function HuffazTaraweeh() {
                 </button>
               </div>
             </div>
-          </div>
+
+            {/* Row 2: Full-width wrapping BiDi-isolated metadata pill */}
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span
+                data-testid="huffaz-header-pill"
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full tabular-nums border whitespace-normal break-words max-w-full ${
+                  isRtl ? "leading-[1.9]" : "leading-normal"
+                }`}
+                style={{
+                  background: "var(--accent-soft)",
+                  borderColor: "var(--border)",
+                  color: "var(--accent-text)",
+                }}
+              >
+                {isRtl ? (
+                  <span className="inline-flex flex-wrap items-center gap-1.5" dir="rtl">
+                    <span>
+                      <bdi dir="ltr">{readyCount}/30</bdi> تیار
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span>
+                      <bdi dir="ltr">{totalDaurRounds}</bdi> دور
+                    </span>
+                  </span>
+                ) : (
+                  <span dir="ltr">
+                    <bdi dir="ltr">{readyCount}/30</bdi> Ready ·{" "}
+                    <bdi dir="ltr">{totalDaurRounds}</bdi> Daur
+                  </span>
+                )}
+              </span>
+            </div>
+          </header>
 
           {/* ══════════════════════════════════════════════════════════════════ */}
           {/* SECTION 1: 30-JUZ MASTERY MATRIX (Mushaf-Safe + Global-Quran Sync) */}
           {/* ══════════════════════════════════════════════════════════════════ */}
-          <Card className="p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
+          <Card className="p-3.5 sm:p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
                   <Layers className="w-4 h-4 text-[var(--accent)] shrink-0" />
                   <h2
-                    className="text-sm font-bold text-[var(--text-primary)] truncate"
+                    className={`text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${
+                      isRtl ? "leading-[1.9] py-0.5" : "leading-snug"
+                    }`}
                     data-testid="huffaz-summary-ready"
                   >
-                    {strings.summaryReadyLabel(readyCount)}
+                    {isRtl ? (
+                      <span>
+                        <bdi dir="ltr">{readyCount}/30</bdi> پارے تیار
+                      </span>
+                    ) : (
+                      strings.summaryReadyLabel(readyCount)
+                    )}
                   </h2>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                <p
+                  className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words mt-0.5 ${
+                    isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                  }`}
+                >
                   {strings.headerSubtitle}
                 </p>
               </div>
 
               <span
                 data-testid="huffaz-total-daur"
-                className="text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 tabular-nums whitespace-nowrap"
+                className={`text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 tabular-nums whitespace-nowrap ${
+                  isRtl ? "leading-[1.9]" : "leading-normal"
+                }`}
                 style={{
                   background: "var(--surface-2)",
                   borderColor: "var(--border)",
                   color: "var(--accent-text)",
                 }}
               >
-                {strings.totalDaurLabel(totalDaurRounds)}
+                {isRtl ? (
+                  <span>
+                    <bdi dir="ltr">{totalDaurRounds}</bdi> مرتبہ دور
+                  </span>
+                ) : (
+                  strings.totalDaurLabel(totalDaurRounds)
+                )}
               </span>
             </div>
 
             <Progress value={progressPercentage} className="h-2.5" />
 
             {/* Filter Chips */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
               {(
                 [
                   { id: "all" as JuzFilterMode, label: strings.allFilter },
@@ -525,7 +583,7 @@ export default function HuffazTaraweeh() {
                     type="button"
                     data-testid={`huffaz-filter-${f.id}`}
                     onClick={() => setJuzFilter(f.id)}
-                    className="px-3 py-1 rounded-full text-xs font-semibold border transition-colors"
+                    className="px-3 min-h-[34px] py-1.5 rounded-full text-xs font-semibold border transition-colors leading-normal whitespace-nowrap"
                     style={{
                       background: active ? "var(--accent)" : "var(--surface-2)",
                       color: active ? "var(--on-accent)" : "var(--text-secondary)",
@@ -538,13 +596,13 @@ export default function HuffazTaraweeh() {
               })}
             </div>
 
-            {/* 5-Column Responsive Matrix (Zero overflow at 360px) */}
+            {/* 3-Column Mobile (<420px) / 5-Column Wider Responsive Matrix (Zero clipping) */}
             {filteredJuzList.length === 0 ? (
-              <p className="text-xs text-center text-[var(--text-secondary)] py-4 border border-dashed border-[var(--border)] rounded-xl">
+              <p className={`text-xs text-center text-[var(--text-secondary)] py-4 border border-dashed border-[var(--border)] rounded-xl ${isRtl ? "leading-[2.0]" : ""}`}>
                 {strings.emptyFilterMsg}
               </p>
             ) : (
-              <div className="grid grid-cols-5 gap-1.5" data-testid="huffaz-juz-grid">
+              <div className="grid grid-cols-3 min-[420px]:grid-cols-5 gap-2 min-w-0" data-testid="huffaz-juz-grid">
                 {filteredJuzList.map((juz) => {
                   const m = state.juzMastery[juz.number];
                   const status: JuzMasteryStatus = m?.status || "not_started";
@@ -582,21 +640,21 @@ export default function HuffazTaraweeh() {
                       type="button"
                       data-testid={`huffaz-juz-cell-${juz.number}`}
                       onClick={() => setSelectedJuzNum(juz.number)}
-                      className="relative rounded-xl border p-1.5 flex flex-col items-center justify-center gap-0.5 min-h-[54px] transition-transform active:scale-95 text-center"
+                      className="relative rounded-xl border px-2 py-2.5 flex flex-col items-center justify-center gap-1 min-h-[76px] min-w-0 transition-transform active:scale-95 text-center"
                       style={cellStyle}
                     >
                       <span className="text-xs font-bold tabular-nums leading-none">
                         <bdi dir="ltr">{juz.number}</bdi>
                       </span>
                       <span
-                        className="text-[9px] truncate max-w-full leading-tight opacity-85"
+                        className="text-[11px] font-arabic whitespace-normal break-words leading-relaxed max-w-full py-0.5 opacity-90"
                         dir="rtl"
                       >
                         {juz.nameArabic}
                       </span>
                       {rounds > 0 && (
                         <span
-                          className="text-[8.5px] font-bold tabular-nums px-1 rounded leading-tight"
+                          className="text-[9px] font-bold tabular-nums px-1.5 py-0.5 rounded leading-tight"
                           style={{
                             background: status === "ready" ? "rgba(0,0,0,0.22)" : "var(--surface)",
                             color: status === "ready" ? "var(--on-accent)" : "var(--accent-text)",
@@ -609,7 +667,7 @@ export default function HuffazTaraweeh() {
                         <span
                           data-testid={`huffaz-juz-suggested-${juz.number}`}
                           title={strings.suggestedReadyBadge}
-                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black border"
+                          className="absolute top-1 end-1 w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black border"
                           style={{
                             background: "var(--accent)",
                             color: "var(--on-accent)",
@@ -629,22 +687,32 @@ export default function HuffazTaraweeh() {
           {/* ══════════════════════════════════════════════════════════════════ */}
           {/* SECTION 2: DAUR & SABAQ / SABQI / MANZIL PACE PLANNER              */}
           {/* ══════════════════════════════════════════════════════════════════ */}
-          <Card className="p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)]">
-            <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
+          <Card className="p-3.5 sm:p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)] min-w-0">
+            <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
                   <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                  <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">
+                  <h2
+                    className={`text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${
+                      isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                    }`}
+                  >
                     {strings.paceSectionTitle}
                   </h2>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                <p
+                  className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words mt-0.5 ${
+                    isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                  }`}
+                >
                   {strings.paceSectionSub}
                 </p>
               </div>
               <span
                 data-testid="huffaz-revision-streak"
-                className="text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 flex items-center gap-1 tabular-nums whitespace-nowrap"
+                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 flex items-center gap-1 tabular-nums whitespace-nowrap ${
+                  isRtl ? "leading-[1.9]" : "leading-normal"
+                }`}
                 style={{
                   background: "var(--accent-soft)",
                   borderColor: "var(--border)",
@@ -652,12 +720,18 @@ export default function HuffazTaraweeh() {
                 }}
               >
                 <Flame className="w-3 h-3 shrink-0" />
-                <span>{strings.streakBadge(revisionStreak)}</span>
+                {isRtl ? (
+                  <span>
+                    <bdi dir="ltr">{revisionStreak}</bdi> دن تسلسل
+                  </span>
+                ) : (
+                  <span>{strings.streakBadge(revisionStreak)}</span>
+                )}
               </span>
             </div>
 
             {/* Pace Presets */}
-            <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap gap-1.5 min-w-0">
               {(["1", "1.25", "2", "3", "auto_ramadan"] as PacePreset[]).map((preset) => {
                 const active = state.pacePreset === preset;
                 return (
@@ -666,7 +740,9 @@ export default function HuffazTaraweeh() {
                     type="button"
                     data-testid={`huffaz-pace-${preset}`}
                     onClick={() => persistState((prev) => ({ ...prev, pacePreset: preset }))}
-                    className="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors"
+                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border transition-colors whitespace-normal break-words leading-normal ${
+                      isRtl ? "leading-[1.9]" : ""
+                    }`}
                     style={{
                       background: active ? "var(--accent)" : "var(--surface-2)",
                       color: active ? "var(--on-accent)" : "var(--text-secondary)",
@@ -681,14 +757,14 @@ export default function HuffazTaraweeh() {
 
             {/* Live Pace Summary Chip */}
             <div
-              className="p-2.5 rounded-xl border text-xs space-y-0.5"
+              className="p-2.5 rounded-xl border text-xs space-y-1 min-w-0"
               style={{
                 background: "var(--surface-2)",
                 borderColor: "var(--border)",
               }}
               data-testid="huffaz-pace-summary"
             >
-              <p className="font-semibold text-[var(--accent-text)]">
+              <p className={`font-semibold text-[var(--accent-text)] whitespace-normal break-words ${isRtl ? "leading-[2.0] py-0.5" : "leading-snug"}`}>
                 {strings.autoPaceSummary(
                   paceInfo.juzPerDay,
                   paceInfo.daysLeftToRamadan,
@@ -696,7 +772,7 @@ export default function HuffazTaraweeh() {
                   paceInfo.ramadanStartLabel
                 )}
               </p>
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[2.0] py-0.5" : "leading-snug"}`}>
                 {strings.paceEstimateLine(
                   paceInfo.juzPerDay,
                   paceInfo.estimatedDaysToComplete,
@@ -706,8 +782,8 @@ export default function HuffazTaraweeh() {
             </div>
 
             {/* Daily Sabaq / Sabqi / Manzil Checklist */}
-            <div className="space-y-2">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            <div className="space-y-2 min-w-0">
+              <p className={`text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                 {strings.dailyChecklistTitle}
               </p>
               {(
@@ -725,17 +801,25 @@ export default function HuffazTaraweeh() {
                     type="button"
                     data-testid={`huffaz-check-${item.key}`}
                     onClick={() => toggleDailyTask(item.key)}
-                    className="w-full p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left rtl:text-right transition-colors active:scale-[0.99]"
+                    className="w-full min-w-0 p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left rtl:text-right transition-colors active:scale-[0.99]"
                     style={{
                       background: checked ? "var(--accent-soft)" : "var(--surface-2)",
                       borderColor: checked ? "var(--accent)" : "var(--border)",
                     }}
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold text-[var(--text-primary)] truncate">
+                      <p
+                        className={`text-xs font-bold text-[var(--text-primary)] whitespace-normal break-words ${
+                          isRtl ? "leading-[2.0] py-0.5" : "leading-snug"
+                        }`}
+                      >
                         {item.title}
                       </p>
-                      <p className="text-[11px] text-[var(--text-secondary)] truncate">
+                      <p
+                        className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${
+                          isRtl ? "leading-[2.05] py-0.5" : "leading-snug"
+                        }`}
+                      >
                         {item.desc}
                       </p>
                     </div>
@@ -758,33 +842,42 @@ export default function HuffazTaraweeh() {
           {/* ══════════════════════════════════════════════════════════════════ */}
           {/* SECTION 3: MUTASHABIHAT & WEAK-SPOT LOG                           */}
           {/* ══════════════════════════════════════════════════════════════════ */}
-          <Card className="p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)]">
+          <Card className="p-3.5 sm:p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)] min-w-0">
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Repeat className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">
+                <h2
+                  className={`text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${
+                    isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                  }`}
+                >
                   {strings.mutashabihatTitle}
                 </h2>
               </div>
-              <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+              <p
+                className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words mt-0.5 ${
+                  isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                }`}
+              >
                 {strings.mutashabihatSub}
               </p>
             </div>
 
             <form
               onSubmit={handleAddMutashabih}
-              className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-2.5"
+              className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-2.5 min-w-0"
             >
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+              {/* Compact 2-Column Numeric Pair (Juz + Ayah) */}
+              <div className="grid grid-cols-2 gap-2 min-w-0">
+                <div className="min-w-0">
+                  <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
                     {strings.juzSelectLabel}
                   </label>
                   <select
                     data-testid="mut-juz-select"
                     value={mutJuz}
                     onChange={(e) => setMutJuz(Number(e.target.value) || 1)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
+                    className="w-full min-w-0 min-h-[40px] py-1.5 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
                   >
                     {CANONICAL_JUZ_META.map((j) => (
                       <option key={j.number} value={j.number}>
@@ -794,79 +887,85 @@ export default function HuffazTaraweeh() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-                    {strings.primarySurahLabel}
-                  </label>
-                  <select
-                    data-testid="mut-primary-surah"
-                    value={mutPrimarySurah}
-                    onChange={(e) => setMutPrimarySurah(Number(e.target.value) || 1)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
-                  >
-                    {surahSummaries.map((s) => (
-                      <option key={s.number} value={s.number}>
-                        {s.number}. {s.englishName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+                <div className="min-w-0">
+                  <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
                     {strings.primaryAyahLabel}
                   </label>
                   <input
                     data-testid="mut-primary-ayah"
                     type="number"
+                    dir="ltr"
+                    style={{ fontFamily: "var(--font-sans, sans-serif)" }}
                     min={1}
                     max={getSurahInfo(mutPrimarySurah)?.numberOfAyahs || 286}
                     value={mutPrimaryAyah}
                     onChange={(e) => setMutPrimaryAyah(e.target.value)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums"
+                    className="w-full min-w-0 min-h-[44px] py-2 leading-normal px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="col-span-2">
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-                    {strings.similarSurahLabel}
-                  </label>
-                  <select
-                    data-testid="mut-pair-surah"
-                    value={mutPairSurah}
-                    onChange={(e) => setMutPairSurah(e.target.value)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
-                  >
-                    <option value="">{strings.similarSurahNone}</option>
-                    {surahSummaries.map((s) => (
-                      <option key={s.number} value={String(s.number)}>
-                        {s.number}. {s.englishName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-                    {strings.similarAyahLabel}
-                  </label>
-                  <input
-                    data-testid="mut-pair-ayah"
-                    type="number"
-                    min={1}
-                    max={mutPairSurah ? getSurahInfo(Number(mutPairSurah))?.numberOfAyahs || 286 : 286}
-                    disabled={!mutPairSurah}
-                    value={mutPairAyah}
-                    onChange={(e) => setMutPairAyah(e.target.value)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums disabled:opacity-50"
-                  />
-                </div>
+              {/* Full-Width Primary Surah Select (localized deterministic script) */}
+              <div className="w-full min-w-0">
+                <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
+                  {strings.primarySurahLabel}
+                </label>
+                <select
+                  data-testid="mut-primary-surah"
+                  dir={isRtl ? "rtl" : "ltr"}
+                  value={mutPrimarySurah}
+                  onChange={(e) => setMutPrimarySurah(Number(e.target.value) || 1)}
+                  className="w-full min-w-0 min-h-[42px] py-2 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] leading-normal"
+                >
+                  {surahSummaries.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      {formatSurahOption(s)}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div>
-                <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+              {/* Full-Width Similar Surah Select (localized deterministic script) */}
+              <div className="w-full min-w-0">
+                <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
+                  {strings.similarSurahLabel}
+                </label>
+                <select
+                  data-testid="mut-pair-surah"
+                  dir={isRtl ? "rtl" : "ltr"}
+                  value={mutPairSurah}
+                  onChange={(e) => setMutPairSurah(e.target.value)}
+                  className="w-full min-w-0 min-h-[42px] py-2 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] leading-normal"
+                >
+                  <option value="">{strings.similarSurahNone}</option>
+                  {surahSummaries.map((s) => (
+                    <option key={s.number} value={String(s.number)}>
+                      {formatSurahOption(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="w-full min-w-0">
+                <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
+                  {strings.similarAyahLabel}
+                </label>
+                <input
+                  data-testid="mut-pair-ayah"
+                  type="number"
+                  dir="ltr"
+                  style={{ fontFamily: "var(--font-sans, sans-serif)" }}
+                  min={1}
+                  max={mutPairSurah ? getSurahInfo(Number(mutPairSurah))?.numberOfAyahs || 286 : 286}
+                  disabled={!mutPairSurah}
+                  value={mutPairAyah}
+                  onChange={(e) => setMutPairAyah(e.target.value)}
+                  className="w-full min-w-0 min-h-[44px] py-2 leading-normal px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums disabled:opacity-50"
+                />
+              </div>
+
+              <div className="w-full min-w-0">
+                <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
                   {strings.noteLabel}
                 </label>
                 <input
@@ -875,7 +974,9 @@ export default function HuffazTaraweeh() {
                   value={mutNote}
                   onChange={(e) => setMutNote(e.target.value)}
                   placeholder={strings.notePlaceholder}
-                  className="w-full h-9 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]"
+                  className={`w-full min-w-0 min-h-[42px] py-2 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] ${
+                    isRtl ? "leading-[1.9]" : "leading-normal"
+                  }`}
                 />
               </div>
 
@@ -883,20 +984,20 @@ export default function HuffazTaraweeh() {
                 type="submit"
                 size="sm"
                 data-testid="huffaz-add-mutashabih"
-                className="w-full h-9 text-xs font-bold"
+                className="w-full min-h-[42px] h-auto py-2 text-xs font-bold whitespace-normal leading-normal"
               >
-                <Plus className="w-3.5 h-3.5 me-1" />
+                <Plus className="w-3.5 h-3.5 me-1 shrink-0" />
                 {strings.addMutashabihBtn}
               </Button>
             </form>
 
-            {/* Filter Strip */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+            {/* Filter Strip (wraps cleanly, zero left-edge clipping of پختہ ✓) */}
+            <div className="flex items-center gap-1.5 flex-wrap min-w-0">
               <select
                 data-testid="mut-filter-juz"
                 value={mutFilterJuz}
                 onChange={(e) => setMutFilterJuz(e.target.value)}
-                className="h-8 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[11px] font-semibold text-[var(--text-primary)]"
+                className="min-h-[36px] py-1.5 px-2.5 max-w-full min-w-0 rounded-lg border border-[var(--border)] bg-[var(--surface-2)] text-[11px] font-semibold text-[var(--text-primary)] leading-normal"
               >
                 <option value="all">{strings.filterAllJuz}</option>
                 {CANONICAL_JUZ_META.map((j) => (
@@ -918,8 +1019,9 @@ export default function HuffazTaraweeh() {
                   <button
                     key={f.id}
                     type="button"
+                    data-testid={`mut-filter-status-${f.id}`}
                     onClick={() => setMutFilterStatus(f.id)}
-                    className="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors"
+                    className="px-3 min-h-[34px] py-1.5 rounded-full text-[11px] font-semibold border transition-colors leading-normal whitespace-nowrap"
                     style={{
                       background: active ? "var(--accent)" : "var(--surface-2)",
                       color: active ? "var(--on-accent)" : "var(--text-secondary)",
@@ -934,46 +1036,57 @@ export default function HuffazTaraweeh() {
 
             {/* Mutashabihat Entries */}
             {filteredMutashabihat.length === 0 ? (
-              <p className="text-xs text-center text-[var(--text-secondary)] py-4 border border-dashed border-[var(--border)] rounded-xl">
+              <p className={`text-xs text-center text-[var(--text-secondary)] py-4 border border-dashed border-[var(--border)] rounded-xl ${isRtl ? "leading-[2.0]" : ""}`}>
                 {strings.mutashabihatEmpty}
               </p>
             ) : (
-              <div className="space-y-2" data-testid="huffaz-mutashabihat-list">
+              <div className="space-y-2 min-w-0" data-testid="huffaz-mutashabihat-list">
                 {filteredMutashabihat.map((item) => {
-                  const pSurahName =
-                    getSurahInfo(item.primarySurah)?.englishName || `Surah ${item.primarySurah}`;
+                  const pSurahName = formatSurahDisplayName(item.primarySurah);
                   const pairSurahName = item.pairSurah
-                    ? getSurahInfo(item.pairSurah)?.englishName || `Surah ${item.pairSurah}`
+                    ? formatSurahDisplayName(item.pairSurah)
                     : "";
                   return (
                     <div
                       key={item.id}
                       data-testid={`mut-item-${item.primarySurah}-${item.primaryAyah}`}
-                      className="p-3 rounded-xl border space-y-2"
+                      className="p-3 rounded-xl border space-y-2 min-w-0"
                       style={{
                         background: item.mastered ? "var(--accent-soft)" : "var(--surface-2)",
                         borderColor: item.mastered ? "var(--accent)" : "var(--border)",
                       }}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start justify-between gap-2 min-w-0">
                         <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5 flex-wrap text-xs font-bold text-[var(--text-primary)]">
+                          <div className={`flex items-center gap-1.5 flex-wrap text-xs font-bold text-[var(--text-primary)] ${isRtl ? "leading-[1.9]" : ""}`}>
                             <span
                               className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--surface)] border border-[var(--border)] text-[var(--accent-text)]"
                             >
-                              {strings.juzLabel(item.juz)}
+                              {isRtl ? (
+                                <>
+                                  پارہ <bdi dir="ltr">{item.juz}</bdi>
+                                </>
+                              ) : (
+                                strings.juzLabel(item.juz)
+                              )}
                             </span>
-                            <bdi dir="ltr">
-                              {pSurahName} {item.primarySurah}:{item.primaryAyah}
-                            </bdi>
-                            {item.pairSurah && (
-                              <bdi dir="ltr" className="text-[var(--accent-text)]">
-                                ↔ {pairSurahName} {item.pairSurah}:{item.pairAyah}
+                            <span>
+                              {pSurahName}{" "}
+                              <bdi dir="ltr">
+                                {item.primarySurah}:{item.primaryAyah}
                               </bdi>
+                            </span>
+                            {item.pairSurah && (
+                              <span className="text-[var(--accent-text)]">
+                                ↔ {pairSurahName}{" "}
+                                <bdi dir="ltr">
+                                  {item.pairSurah}:{item.pairAyah}
+                                </bdi>
+                              </span>
                             )}
                           </div>
                           {item.note && (
-                            <p className="text-[11px] text-[var(--text-secondary)] leading-snug">
+                            <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : "leading-snug"}`}>
                               {item.note}
                             </p>
                           )}
@@ -993,7 +1106,7 @@ export default function HuffazTaraweeh() {
                         </button>
                       </div>
 
-                      <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                         <Button
                           type="button"
                           variant="outline"
@@ -1001,9 +1114,9 @@ export default function HuffazTaraweeh() {
                           onClick={() =>
                             navigate(`/quran/${item.primarySurah}?ayah=${item.primaryAyah}`)
                           }
-                          className="h-7 px-2.5 text-[11px]"
+                          className="min-h-[32px] h-auto py-1 px-2.5 text-[11px] leading-normal"
                         >
-                          <BookOpen className="w-3 h-3 me-1" />
+                          <BookOpen className="w-3 h-3 me-1 shrink-0" />
                           {strings.openPrimaryBtn}
                         </Button>
                         {item.pairSurah && item.pairAyah && (
@@ -1014,9 +1127,9 @@ export default function HuffazTaraweeh() {
                             onClick={() =>
                               navigate(`/quran/${item.pairSurah}?ayah=${item.pairAyah}`)
                             }
-                            className="h-7 px-2.5 text-[11px]"
+                            className="min-h-[32px] h-auto py-1 px-2.5 text-[11px] leading-normal"
                           >
-                            <BookOpen className="w-3 h-3 me-1" />
+                            <BookOpen className="w-3 h-3 me-1 shrink-0" />
                             {strings.openSimilarBtn}
                           </Button>
                         )}
@@ -1032,9 +1145,9 @@ export default function HuffazTaraweeh() {
                               ),
                             }))
                           }
-                          className="h-7 px-2.5 text-[11px] ms-auto"
+                          className="min-h-[32px] h-auto py-1 px-2.5 text-[11px] ms-auto leading-normal"
                         >
-                          <Check className="w-3 h-3 me-1" />
+                          <Check className="w-3 h-3 me-1 shrink-0" />
                           {item.mastered ? strings.masteredPill : strings.markMasteredBtn}
                         </Button>
                       </div>
@@ -1048,25 +1161,33 @@ export default function HuffazTaraweeh() {
           {/* ══════════════════════════════════════════════════════════════════ */}
           {/* SECTION 4: TARAWEEH NIGHT STOPPING-POINT LOG (Worship Log Synced)  */}
           {/* ══════════════════════════════════════════════════════════════════ */}
-          <Card className="p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)]">
+          <Card className="p-3.5 sm:p-4 space-y-3.5 bg-[var(--surface)] border border-[var(--border)] min-w-0">
             <div className="flex items-start justify-between gap-2 min-w-0">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 min-w-0">
                   <Moon className="w-4 h-4 text-[var(--accent)] shrink-0" />
-                  <h2 className="text-sm font-bold text-[var(--text-primary)] truncate">
+                  <h2
+                    className={`text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${
+                      isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                    }`}
+                  >
                     {strings.nightsTitle}
                   </h2>
                 </div>
-                <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
+                <p
+                  className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words mt-0.5 ${
+                    isRtl ? "leading-[1.95] py-0.5" : "leading-snug"
+                  }`}
+                >
                   {strings.nightsSub}
                 </p>
               </div>
             </div>
 
-            {/* 20 / 8 Rak'at Toggle + Short-Surah Split 29-30 */}
-            <div className="flex items-center justify-between gap-2 flex-wrap">
+            {/* 20 / 8 Rak'at Toggle + Short-Surah Split 29-30 (clean wrapping rows) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
               <div
-                className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)]"
+                className="inline-flex items-center gap-1 p-1 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] max-w-full"
                 role="radiogroup"
               >
                 {([20, 8] as const).map((fmt) => {
@@ -1077,7 +1198,7 @@ export default function HuffazTaraweeh() {
                       type="button"
                       data-testid={`huffaz-format-${fmt}`}
                       onClick={() => persistState((prev) => ({ ...prev, taraweehFormat: fmt }))}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold transition-colors"
+                      className="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors leading-normal whitespace-nowrap"
                       style={{
                         background: active ? "var(--accent)" : "transparent",
                         color: active ? "var(--on-accent)" : "var(--text-secondary)",
@@ -1089,8 +1210,12 @@ export default function HuffazTaraweeh() {
                 })}
               </div>
 
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              <div className="flex items-center justify-between gap-2 min-w-0 max-w-full">
+                <span
+                  className={`text-[11px] font-medium text-[var(--text-secondary)] whitespace-normal break-words min-w-0 ${
+                    isRtl ? "leading-[1.9] py-0.5" : "leading-snug"
+                  }`}
+                >
                   {strings.shortSurahSplitLabel}
                 </span>
                 <Switch
@@ -1103,7 +1228,7 @@ export default function HuffazTaraweeh() {
               </div>
             </div>
 
-            <p className="text-[11px] text-[var(--text-secondary)] leading-relaxed">
+            <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[2.0] py-0.5" : "leading-relaxed"}`}>
               {strings.rakatGuidance(state.taraweehFormat, state.shortSurahSplit29_30)}
             </p>
 
@@ -1111,18 +1236,17 @@ export default function HuffazTaraweeh() {
             {latestSavedNight && (
               <div
                 data-testid="huffaz-night-resume-banner"
-                className="p-3 rounded-xl border flex items-center justify-between gap-2.5"
+                className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 min-w-0"
                 style={{
                   background: "var(--accent-soft)",
                   borderColor: "var(--accent)",
                 }}
               >
-                <p className="text-xs font-bold text-[var(--accent-text)] leading-snug min-w-0 flex-1">
+                <p className={`text-xs font-bold text-[var(--accent-text)] whitespace-normal break-words min-w-0 flex-1 ${isRtl ? "leading-[1.95]" : "leading-snug"}`}>
                   {strings.lastNightResumeLabel(
                     latestSavedNight.night,
                     latestSavedNight.juz,
-                    getSurahInfo(latestSavedNight.surah)?.englishName ||
-                      `Surah ${latestSavedNight.surah}`,
+                    formatSurahDisplayName(latestSavedNight.surah),
                     latestSavedNight.ayah
                   )}
                 </p>
@@ -1133,15 +1257,15 @@ export default function HuffazTaraweeh() {
                   onClick={() =>
                     navigate(`/quran/${latestSavedNight.surah}?ayah=${latestSavedNight.ayah}`)
                   }
-                  className="shrink-0 h-8 px-2.5 text-[11px] font-bold"
+                  className="shrink-0 min-h-[34px] h-auto py-1.5 px-2.5 text-[11px] font-bold leading-normal"
                 >
                   {strings.openResumeMushafBtn}
                 </Button>
               </div>
             )}
 
-            {/* Compact 30-Night Grid (10 columns x 3 rows) */}
-            <div className="grid grid-cols-10 gap-1" data-testid="huffaz-nights-grid">
+            {/* 6-Column x 5-Row Night Grid (Zero cramping on 320px–360px) */}
+            <div className="grid grid-cols-6 gap-1.5 min-w-0" data-testid="huffaz-nights-grid">
               {Array.from({ length: 30 }).map((_, idx) => {
                 const n = idx + 1;
                 const isDone = Boolean(syncedNightsDone[n]);
@@ -1154,7 +1278,7 @@ export default function HuffazTaraweeh() {
                     data-testid={`huffaz-night-cell-${n}`}
                     data-done={isDone ? "true" : "false"}
                     onClick={() => handleSelectNight(n)}
-                    className="aspect-square rounded flex items-center justify-center text-xs font-bold tabular-nums transition-transform active:scale-95"
+                    className="min-h-[38px] rounded-lg flex items-center justify-center text-xs font-bold tabular-nums transition-transform active:scale-95"
                     style={
                       isDone
                         ? {
@@ -1181,20 +1305,20 @@ export default function HuffazTaraweeh() {
                               }
                     }
                   >
-                    {n}
+                    <bdi dir="ltr">{n}</bdi>
                   </button>
                 );
               })}
             </div>
 
             {/* Active Night Editor Card */}
-            <div className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[var(--text-primary)]">
+            <div className="p-3 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+                <span className={`text-xs font-bold text-[var(--text-primary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
                   {strings.nightLabel(activeNightNum)} · {strings.stoppedAtLabel}
                 </span>
                 <span
-                  className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                  className="text-[10px] font-bold px-2.5 py-0.5 rounded-full leading-normal shrink-0"
                   style={{
                     background: isActiveNightDone ? "var(--accent)" : "var(--surface)",
                     color: isActiveNightDone ? "var(--on-accent)" : "var(--text-secondary)",
@@ -1205,16 +1329,17 @@ export default function HuffazTaraweeh() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+              {/* Paired numeric inputs (Juz + Ayah) */}
+              <div className="grid grid-cols-2 gap-2 min-w-0">
+                <div className="min-w-0">
+                  <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
                     {strings.juzSelectLabel}
                   </label>
                   <select
                     data-testid="night-stop-juz"
                     value={nightJuzInput}
                     onChange={(e) => setNightJuzInput(Number(e.target.value) || 1)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
+                    className="w-full min-w-0 min-h-[40px] py-1.5 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
                   >
                     {CANONICAL_JUZ_META.map((j) => (
                       <option key={j.number} value={j.number}>
@@ -1224,48 +1349,52 @@ export default function HuffazTaraweeh() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
-                    {strings.primarySurahLabel}
-                  </label>
-                  <select
-                    data-testid="night-stop-surah"
-                    value={nightSurahInput}
-                    onChange={(e) => setNightSurahInput(Number(e.target.value) || 1)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)]"
-                  >
-                    {surahSummaries.map((s) => (
-                      <option key={s.number} value={s.number}>
-                        {s.number}. {s.englishName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[10px] font-semibold text-[var(--text-secondary)] mb-1">
+                <div className="min-w-0">
+                  <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
                     {strings.primaryAyahLabel}
                   </label>
                   <input
                     data-testid="night-stop-ayah"
                     type="number"
+                    dir="ltr"
+                    style={{ fontFamily: "var(--font-sans, sans-serif)" }}
                     min={1}
                     max={getSurahInfo(nightSurahInput)?.numberOfAyahs || 286}
                     value={nightAyahInput}
                     onChange={(e) => setNightAyahInput(e.target.value)}
-                    className="w-full h-9 px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums"
+                    className="w-full min-w-0 min-h-[44px] py-2 leading-normal px-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] tabular-nums"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
+              {/* Full-Width Primary Surah Select (localized deterministic script) */}
+              <div className="w-full min-w-0">
+                <label className={`block text-[10px] font-semibold text-[var(--text-secondary)] mb-1 ${isRtl ? "leading-[1.8]" : ""}`}>
+                  {strings.primarySurahLabel}
+                </label>
+                <select
+                  data-testid="night-stop-surah"
+                  dir={isRtl ? "rtl" : "ltr"}
+                  value={nightSurahInput}
+                  onChange={(e) => setNightSurahInput(Number(e.target.value) || 1)}
+                  className="w-full min-w-0 min-h-[42px] py-2 px-2.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] text-xs text-[var(--text-primary)] leading-normal"
+                >
+                  {surahSummaries.map((s) => (
+                    <option key={s.number} value={s.number}>
+                      {formatSurahOption(s)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-stretch gap-2 min-w-0">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   data-testid="huffaz-save-night-stop"
                   onClick={handleSaveNightStop}
-                  className="flex-1 h-9 text-xs font-bold"
+                  className="flex-1 min-w-[120px] min-h-[42px] h-auto py-2 px-3 text-xs font-bold whitespace-normal leading-normal"
                 >
                   {strings.saveStopBtn}
                 </Button>
@@ -1275,9 +1404,9 @@ export default function HuffazTaraweeh() {
                   variant={isActiveNightDone ? "outline" : "default"}
                   data-testid="huffaz-toggle-night-done"
                   onClick={() => handleToggleNightDone(activeNightNum)}
-                  className="flex-1 h-9 text-xs font-bold"
+                  className="flex-1 min-w-[120px] min-h-[42px] h-auto py-2 px-3 text-xs font-bold whitespace-normal leading-normal"
                 >
-                  <Star className="w-3.5 h-3.5 me-1" />
+                  <Star className="w-3.5 h-3.5 me-1 shrink-0" />
                   {isActiveNightDone ? strings.nightSyncedDone : strings.markNightDoneBtn}
                 </Button>
               </div>
@@ -1320,13 +1449,13 @@ export default function HuffazTaraweeh() {
                         {selectedJuzMeta.nameArabic}
                       </span>
                     </div>
-                    <p className="text-xs font-semibold text-[var(--text-primary)] mt-1">
+                    <p className={`text-xs font-semibold text-[var(--text-primary)] mt-1 ${isRtl ? "leading-[1.9]" : ""}`}>
                       {strings.sheetRangeLabel(
-                        `${selectedJuzMeta.startSurahName} (${selectedJuzMeta.startSurahNumber}:${selectedJuzMeta.startAyah})`,
-                        `${selectedJuzMeta.endSurahName} (${selectedJuzMeta.endSurahNumber}:${selectedJuzMeta.endAyah})`
+                        `${formatSurahDisplayName(selectedJuzMeta.startSurahNumber)} (${selectedJuzMeta.startSurahNumber}:${selectedJuzMeta.startAyah})`,
+                        `${formatSurahDisplayName(selectedJuzMeta.endSurahNumber)} (${selectedJuzMeta.endSurahNumber}:${selectedJuzMeta.endAyah})`
                       )}
                     </p>
-                    <p className="text-[11px] text-[var(--text-secondary)]">
+                    <p className={`text-[11px] text-[var(--text-secondary)] ${isRtl ? "leading-[1.9]" : ""}`}>
                       {strings.sheetPagesLabel(selectedJuzMeta.startPage, selectedJuzMeta.endPage)}
                     </p>
                   </div>
@@ -1448,9 +1577,9 @@ export default function HuffazTaraweeh() {
                         selectedJuzMeta.startAyah
                       )
                     }
-                    className="w-full h-10 text-xs font-bold"
+                    className="w-full min-h-[42px] h-auto py-2 text-xs font-bold whitespace-normal leading-normal"
                   >
-                    <BookOpen className="w-4 h-4 me-1.5" />
+                    <BookOpen className="w-4 h-4 me-1.5 shrink-0" />
                     {strings.openInMushafBtn}
                   </Button>
 
@@ -1466,9 +1595,9 @@ export default function HuffazTaraweeh() {
                           selectedJuzMeta.startAyah
                         )
                       }
-                      className="h-9 text-xs font-semibold"
+                      className="min-h-[38px] h-auto py-2 text-xs font-semibold whitespace-normal leading-normal"
                     >
-                      <Headphones className="w-3.5 h-3.5 me-1.5" />
+                      <Headphones className="w-3.5 h-3.5 me-1.5 shrink-0" />
                       {strings.listenJuzStartBtn}
                     </Button>
 
@@ -1482,9 +1611,9 @@ export default function HuffazTaraweeh() {
                           selectedJuzMeta.startAyah
                         )
                       }
-                      className="h-9 text-xs font-semibold"
+                      className="min-h-[38px] h-auto py-2 text-xs font-semibold whitespace-normal leading-normal"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 me-1.5" />
+                      <RotateCcw className="w-3.5 h-3.5 me-1.5 shrink-0" />
                       {strings.practiceHifzLoopBtn}
                     </Button>
                   </div>
