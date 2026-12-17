@@ -846,6 +846,8 @@ function AppShell() {
               const prefEnabled = localNotifications.arePrayerNotificationsEnabled();
               const anyFardEnabled = localNotifications.hasAnyFardPrayerAlertEnabled();
               if (!prefEnabled || !anyFardEnabled) {
+                // Layer A/B: Never leave stale/zombie Fajr or other OS alarms armed when disabled
+                await localNotifications.clearPrayerNotifications(true).catch(() => {});
                 recordAlarmArmed(0, 'user-disabled');
                 return;
               }

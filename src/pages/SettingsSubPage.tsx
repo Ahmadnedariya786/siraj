@@ -894,6 +894,7 @@ const SettingsSubPage: React.FC = () => {
     const cfg = adhanService.getAdhanConfig();
     cfg[keyMap[prayerName]] = enabled;
     adhanService.saveAdhanConfig(cfg);
+    window.dispatchEvent(new CustomEvent('adhan-config-changed'));
     toast({ title: `${prayerName} notification ${enabled ? 'enabled' : 'disabled'}` });
     try {
       await localNotifications.schedulePrayerNotificationsFromAPI();

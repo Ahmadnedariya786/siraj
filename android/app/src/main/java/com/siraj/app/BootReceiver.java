@@ -51,6 +51,7 @@ public class BootReceiver extends BroadcastReceiver {
                 }
 
                 PrayerAlarmReceiver.ensurePrayerChannel(context);
+                NativeAdhanScheduler.runOneTimeZombieSweepIfNeeded(context);
                 int count = NativeAdhanScheduler.rescheduleAlarms(context);
                 JumuahReminderScheduler.applyScheduleFromPrefs(context);
                 NativeAdhanScheduler.logTrace(context, "RECOVERY[" + action + "] rearmed=" + count);

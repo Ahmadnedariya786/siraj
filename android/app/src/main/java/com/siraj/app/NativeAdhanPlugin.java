@@ -14,7 +14,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Capacitor bridge for native prayer alarm scheduling, kernel diagnostics, and playback controls.
@@ -29,10 +31,15 @@ public class NativeAdhanPlugin extends Plugin {
         Context context = getContext();
         JSArray alarms = call.getArray("alarms");
         boolean enabled = call.getBoolean("enabled", true);
+        JSObject prayerAlertsObj = call.getObject("prayerAlerts");
 
         if (alarms == null) {
             call.reject("Missing 'alarms' array");
             return;
+        }
+
+        if (prayerAlertsObj != null) {
+            NativeAdhanScheduler.setPrayerAlerts(context, enabled, extractPrayerAlertMap(prayerAlertsObj));
         }
 
         List<NativeAdhanScheduler.ScheduledAdhan> parsedList = new ArrayList<>();
@@ -51,6 +58,9 @@ public class NativeAdhanPlugin extends Plugin {
                 }
 
                 String prayerName = alarmObject.optString("prayerName", "Prayer");
+                if (prayerAlertsObj != null && !NativeAdhanScheduler.isPrayerAlertEnabled(context, prayerName)) {
+                    continue;
+                }
                 String prayerTime = alarmObject.optString("prayerTime", "");
                 String adhanUrl = alarmObject.optString("adhanUrl", "/audio/adhan-makkah.mp3");
                 boolean overrideSilent = alarmObject.optBoolean("overrideSilent", false);
@@ -78,11 +88,63 @@ public class NativeAdhanPlugin extends Plugin {
 
     @PluginMethod
     public void clear(PluginCall call) {
-        NativeAdhanScheduler.clearAll(getContext());
+        Context context = getContext();
+        JSObject prayerAlertsObj = call.getObject("prayerAlerts");
+        Boolean disableMaster = call.getBoolean("disableMaster");
+        if (prayerAlertsObj != null) {
+            boolean master = disableMaster != null ? !disableMaster : NativeAdhanScheduler.isEnabled(context);
+            NativeAdhanScheduler.setPrayerAlerts(context, master, extractPrayerAlertMap(prayerAlertsObj));
+        } else if (Boolean.TRUE.equals(disableMaster)) {
+            NativeAdhanScheduler.setEnabled(context, false);
+        }
+        NativeAdhanScheduler.clearAll(context);
 
         JSObject result = new JSObject();
         result.put("status", "cleared");
+        result.put("count", NativeAdhanScheduler.getScheduledCount(context));
         call.resolve(result);
+    }
+
+    @PluginMethod
+    public void setPrayerAlerts(PluginCall call) {
+        Context context = getContext();
+        boolean masterEnabled = call.getBoolean("masterEnabled", NativeAdhanScheduler.isEnabled(context));
+        JSObject alertsObj = call.getObject("alerts");
+        if (alertsObj == null) {
+            alertsObj = call.getObject("prayerAlerts");
+        }
+        Map<String, Boolean> map = alertsObj != null ? extractPrayerAlertMap(alertsObj) : extractPrayerAlertMap(call.getData());
+        NativeAdhanScheduler.setPrayerAlerts(context, masterEnabled, map);
+        if (!masterEnabled) {
+            NativeAdhanScheduler.clearAll(context);
+        }
+
+        JSObject result = new JSObject();
+        result.put("synced", true);
+        result.put("masterEnabled", masterEnabled);
+        result.put("count", NativeAdhanScheduler.getScheduledCount(context));
+        result.put("prayerAlerts", mapToJSObject(NativeAdhanScheduler.getPrayerAlertsMap(context)));
+        call.resolve(result);
+    }
+
+    private static Map<String, Boolean> extractPrayerAlertMap(JSONObject obj) {
+        Map<String, Boolean> map = new HashMap<>();
+        if (obj == null) return map;
+        String[] keys = {"fajr", "dhuhr", "asr", "maghrib", "isha"};
+        for (String key : keys) {
+            if (obj.has(key) && !obj.isNull(key)) {
+                map.put(key, obj.optBoolean(key, true));
+            }
+        }
+        return map;
+    }
+
+    private static JSObject mapToJSObject(Map<String, Boolean> map) {
+        JSObject out = new JSObject();
+        for (Map.Entry<String, Boolean> entry : map.entrySet()) {
+            out.put(entry.getKey(), entry.getValue());
+        }
+        return out;
     }
 
     @PluginMethod
@@ -101,6 +163,7 @@ public class NativeAdhanPlugin extends Plugin {
         JSObject result = new JSObject();
         result.put("enabled", NativeAdhanScheduler.isEnabled(getContext()));
         result.put("count", NativeAdhanScheduler.getScheduledCount(getContext()));
+        result.put("prayerAlerts", mapToJSObject(NativeAdhanScheduler.getPrayerAlertsMap(getContext())));
         call.resolve(result);
     }
 

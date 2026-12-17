@@ -19,10 +19,13 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -56,6 +59,9 @@ public final class NativeAdhanScheduler {
     private static final String KEY_LAST_TEST_TRIGGER = "last_test_trigger_ms";
     private static final String KEY_LAST_TEST_PRAYER = "last_test_prayer";
     private static final String KEY_LAST_SCHEDULE_METHOD = "last_schedule_method";
+    private static final String KEY_PRAYER_ALERT_PREFIX = "prayer_alert_";
+    private static final String KEY_ZOMBIE_SWEEP_V310_DONE = "zombie_cleanup_v310_done";
+    private static final String[] FARD_PRAYER_KEYS = {"fajr", "dhuhr", "asr", "maghrib", "isha"};
     private static final int MAX_TRACE_ENTRIES = 25;
 
     private static final Object SCHEDULE_LOCK = new Object();
@@ -113,8 +119,156 @@ public final class NativeAdhanScheduler {
     public static void setEnabled(Context context, boolean enabled) {
         if (context == null) return;
         synchronized (SCHEDULE_LOCK) {
-            getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).apply();
+            getPrefs(context).edit().putBoolean(KEY_ENABLED, enabled).commit();
             if (!enabled) {
+                clearAll(context);
+            }
+        }
+    }
+
+    public static String normalizePrayerAlertKey(String prayerName) {
+        if (prayerName == null) return "";
+        String lower = prayerName.trim().toLowerCase(Locale.ROOT);
+        if (lower.isEmpty()) return "";
+        if (lower.startsWith("fajr")) return "fajr";
+        if (lower.startsWith("dhuhr") || lower.startsWith("zuhr")
+                || lower.startsWith("jumu") || lower.startsWith("juma")) return "dhuhr";
+        if (lower.startsWith("asr")) return "asr";
+        if (lower.startsWith("maghrib")) return "maghrib";
+        if (lower.startsWith("isha")) return "isha";
+        return "";
+    }
+
+    private static int getPrayerSlotIndex(String canonicalKey) {
+        if ("fajr".equals(canonicalKey)) return 1;
+        if ("dhuhr".equals(canonicalKey)) return 2;
+        if ("asr".equals(canonicalKey)) return 3;
+        if ("maghrib".equals(canonicalKey)) return 4;
+        if ("isha".equals(canonicalKey)) return 5;
+        return -1;
+    }
+
+    public static boolean isPrayerAlertEnabled(Context context, String prayerName) {
+        if (context == null) return true;
+        synchronized (SCHEDULE_LOCK) {
+            SharedPreferences prefs = getPrefs(context);
+            if (!prefs.getBoolean(KEY_ENABLED, true)) {
+                return false;
+            }
+            String canonical = normalizePrayerAlertKey(prayerName);
+            if (canonical.isEmpty()) {
+                return true;
+            }
+            return prefs.getBoolean(KEY_PRAYER_ALERT_PREFIX + canonical, true);
+        }
+    }
+
+    public static Map<String, Boolean> getPrayerAlertsMap(Context context) {
+        Map<String, Boolean> map = new HashMap<>();
+        if (context == null) {
+            for (String key : FARD_PRAYER_KEYS) {
+                map.put(key, true);
+            }
+            return map;
+        }
+        synchronized (SCHEDULE_LOCK) {
+            SharedPreferences prefs = getPrefs(context);
+            boolean masterEnabled = prefs.getBoolean(KEY_ENABLED, true);
+            for (String key : FARD_PRAYER_KEYS) {
+                map.put(key, masterEnabled && prefs.getBoolean(KEY_PRAYER_ALERT_PREFIX + key, true));
+            }
+        }
+        return map;
+    }
+
+    public static void setPrayerAlerts(Context context, boolean masterEnabled, Map<String, Boolean> alerts) {
+        if (context == null) return;
+        synchronized (SCHEDULE_LOCK) {
+            SharedPreferences prefs = getPrefs(context);
+            SharedPreferences.Editor editor = prefs.edit();
+            editor.putBoolean(KEY_ENABLED, masterEnabled);
+            if (alerts != null) {
+                for (String key : FARD_PRAYER_KEYS) {
+                    if (alerts.containsKey(key)) {
+                        editor.putBoolean(KEY_PRAYER_ALERT_PREFIX + key, Boolean.TRUE.equals(alerts.get(key)));
+                    }
+                }
+            } else if (!masterEnabled) {
+                for (String key : FARD_PRAYER_KEYS) {
+                    editor.putBoolean(KEY_PRAYER_ALERT_PREFIX + key, false);
+                }
+            }
+            editor.putBoolean(KEY_ZOMBIE_SWEEP_V310_DONE, true);
+            editor.commit();
+
+            if (!masterEnabled) {
+                clearAll(context);
+                logTrace(context, "[alerts-sync] master=false; purged all alarms");
+                return;
+            }
+
+            for (String key : FARD_PRAYER_KEYS) {
+                if (!prefs.getBoolean(KEY_PRAYER_ALERT_PREFIX + key, true)) {
+                    purgeDisabledPrayerAlarms(context, key);
+                }
+            }
+        }
+    }
+
+    public static int purgeDisabledPrayerAlarms(Context context, String prayerName) {
+        if (context == null) return 0;
+        synchronized (SCHEDULE_LOCK) {
+            AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            String canonical = normalizePrayerAlertKey(prayerName);
+            int removed = 0;
+
+            if (canonical.isEmpty()) {
+                if (!isEnabled(context)) {
+                    clearAll(context);
+                }
+                return 0;
+            }
+
+            SharedPreferences prefs = getPrefs(context);
+            Set<String> ids = getStoredIds(context);
+            for (String idStr : ids) {
+                String storedPrayer = prefs.getString(KEY_PREFIX_PRAYER + idStr, "");
+                if (canonical.equals(normalizePrayerAlertKey(storedPrayer))) {
+                    try {
+                        int id = Integer.parseInt(idStr);
+                        removeAlarm(context, id);
+                        removed++;
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+
+            int slotIdx = getPrayerSlotIndex(canonical);
+            if (slotIdx > 0) {
+                removed += purgeRollingSlotsForSlotIndex(context, alarmManager, slotIdx);
+            }
+            return removed;
+        }
+    }
+
+    public static void runOneTimeZombieSweepIfNeeded(Context context) {
+        if (context == null) return;
+        synchronized (SCHEDULE_LOCK) {
+            SharedPreferences prefs = getPrefs(context);
+            boolean sweepDone = prefs.getBoolean(KEY_ZOMBIE_SWEEP_V310_DONE, false);
+            if (!sweepDone) {
+                if (!isEnabled(context)) {
+                    clearAll(context);
+                } else {
+                    for (String key : FARD_PRAYER_KEYS) {
+                        if (!prefs.getBoolean(KEY_PRAYER_ALERT_PREFIX + key, true)) {
+                            purgeDisabledPrayerAlarms(context, key);
+                        }
+                    }
+                }
+                prefs.edit().putBoolean(KEY_ZOMBIE_SWEEP_V310_DONE, true).commit();
+                logTrace(context, "[zombie-sweep-v310] executed (enabled=" + isEnabled(context) + ")");
+            } else if (!isEnabled(context)) {
+                // Defensive re-purge if master is disabled on boot
                 clearAll(context);
             }
         }
@@ -226,6 +380,14 @@ public final class NativeAdhanScheduler {
         if (context == null || alarm == null) return false;
         synchronized (SCHEDULE_LOCK) {
             boolean isTest = isTestAlarmId(alarm.id);
+            if (!isTest && (!isEnabled(context) || !isPrayerAlertEnabled(context, alarm.prayerName))) {
+                Log.d(TAG, "[blocked-schedule-disabled] Refusing disabled alarm: " + alarm.prayerName);
+                logTrace(context, "[blocked-schedule-disabled] " + alarm.prayerName + " (id=" + alarm.id + ")");
+                if (persist) {
+                    removePersistedAlarm(context, alarm.id);
+                }
+                return false;
+            }
             long now = System.currentTimeMillis();
             long minThreshold = isTest ? (now + 1000L) : (now + MIN_FUTURE_GUARD_MS);
 
@@ -383,11 +545,17 @@ public final class NativeAdhanScheduler {
                     alarmManager.cancel(pendingIntent);
                     pendingIntent.cancel();
                 }
+                cancelAllIntentVariants(context, alarmManager, id);
             }
 
+            // Sweep all rolling, fixed-slot, legacy date-encoded & snooze Fard PendingIntents
+            // (never touches JumuahReminderReceiver slots 5101/5201)
+            purgeRollingSlotsForSlotIndex(context, alarmManager, -1);
+            cancelAllIntentVariants(context, alarmManager, 9999);
+
             clearPersistedAlarms(context);
-            getPrefs(context).edit().putString(KEY_LAST_SCHEDULE_METHOD, "none").apply();
-            Log.d(TAG, "Cleared all native adhan alarms");
+            getPrefs(context).edit().putString(KEY_LAST_SCHEDULE_METHOD, "none").commit();
+            Log.d(TAG, "Cleared all native adhan alarms (+ legacy/rolling zombie sweep)");
         }
     }
 
@@ -401,11 +569,82 @@ public final class NativeAdhanScheduler {
                     alarmManager.cancel(pendingIntent);
                     pendingIntent.cancel();
                 }
+                cancelAllIntentVariants(context, alarmManager, alarmId);
             } catch (Throwable t) {
                 Log.w(TAG, "Failed to cancel AlarmManager pending intent for alarm " + alarmId, t);
             }
             removePersistedAlarm(context, alarmId);
         }
+    }
+
+    private static int cancelAllIntentVariants(Context context, AlarmManager alarmManager, int requestCode) {
+        int canceled = 0;
+        Class<?>[] receivers = new Class<?>[]{PrayerAlarmReceiver.class, AdhanAlarmReceiver.class};
+        String[] actions = new String[]{
+                PrayerAlarmReceiver.ACTION_TRIGGER,
+                PrayerAlarmReceiver.ACTION_PRAYER_ALARM,
+                null
+        };
+        int noCreateFlags = PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE;
+        for (Class<?> receiver : receivers) {
+            for (String action : actions) {
+                try {
+                    Intent probe = new Intent(context, receiver);
+                    if (action != null) {
+                        probe.setAction(action);
+                    }
+                    PendingIntent existing = PendingIntent.getBroadcast(context, requestCode, probe, noCreateFlags);
+                    if (existing != null) {
+                        if (alarmManager != null) {
+                            alarmManager.cancel(existing);
+                        }
+                        existing.cancel();
+                        canceled++;
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+        return canceled;
+    }
+
+    private static int purgeRollingSlotsForSlotIndex(Context context, AlarmManager alarmManager, int slotIdx) {
+        int canceled = 0;
+        int startIdx = (slotIdx >= 1 && slotIdx <= 5) ? slotIdx : 0;
+        int endIdx = (slotIdx >= 1 && slotIdx <= 5) ? slotIdx : 5;
+
+        // 1. 7-day rolling slots 4000..4705 & fixed daily slots 1000..1005
+        for (int idx = startIdx; idx <= endIdx; idx++) {
+            canceled += cancelAllIntentVariants(context, alarmManager, 1000 + idx);
+            for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
+                canceled += cancelAllIntentVariants(context, alarmManager, 4000 + dayOffset * 100 + idx);
+            }
+            // Also catch historical 0-based Fajr slot if slotIdx == 1 (Fajr)
+            if (slotIdx == 1) {
+                canceled += cancelAllIntentVariants(context, alarmManager, 1000);
+                for (int dayOffset = 0; dayOffset <= 7; dayOffset++) {
+                    canceled += cancelAllIntentVariants(context, alarmManager, 4000 + dayOffset * 100);
+                }
+            }
+        }
+
+        // 2. Date-encoded fallback IDs: (YYYYMMDD % 100000) * 10 + index for [-30..+14] days
+        Calendar cal = Calendar.getInstance();
+        cal.add(Calendar.DAY_OF_YEAR, -30);
+        for (int d = -30; d <= 14; d++) {
+            int y = cal.get(Calendar.YEAR);
+            int m = cal.get(Calendar.MONTH) + 1;
+            int day = cal.get(Calendar.DAY_OF_MONTH);
+            int ymd = y * 10000 + m * 100 + day;
+            int base = (ymd % 100000) * 10;
+            for (int idx = startIdx; idx <= endIdx; idx++) {
+                canceled += cancelAllIntentVariants(context, alarmManager, base + idx);
+            }
+            if (slotIdx == 1) {
+                canceled += cancelAllIntentVariants(context, alarmManager, base);
+            }
+            cal.add(Calendar.DAY_OF_YEAR, 1);
+        }
+        return canceled;
     }
 
     /**
@@ -416,6 +655,7 @@ public final class NativeAdhanScheduler {
         if (context == null) return 0;
         synchronized (SCHEDULE_LOCK) {
             if (!isEnabled(context)) {
+                clearAll(context);
                 return 0;
             }
             Set<String> ids = getStoredIds(context);
@@ -442,6 +682,12 @@ public final class NativeAdhanScheduler {
                 }
 
                 String prayerName = prefs.getString(KEY_PREFIX_PRAYER + id, "Prayer");
+                if (!isTestAlarmId(id) && !isPrayerAlertEnabled(context, prayerName)) {
+                    removeAlarm(context, id);
+                    purgeDisabledPrayerAlarms(context, prayerName);
+                    logTrace(context, "[blocked-reschedule-disabled] " + prayerName + " (id=" + id + ")");
+                    continue;
+                }
                 String prayerTime = prefs.getString(KEY_PREFIX_PTIME + id, null);
                 String adhanUrl = prefs.getString(KEY_PREFIX_AUDIO + id, "/audio/adhan-makkah.mp3");
                 boolean overrideSilent = prefs.getBoolean(KEY_PREFIX_OVERRIDE + id, false);
@@ -557,6 +803,8 @@ public final class NativeAdhanScheduler {
             out.put("deviceModel", Build.MODEL != null ? Build.MODEL : "Unknown");
             out.put("androidApi", Build.VERSION.SDK_INT);
             out.put("scheduledCount", getScheduledCount(context));
+            out.put("enabled", isEnabled(context));
+            out.put("prayerAlerts", new JSONObject(getPrayerAlertsMap(context)));
             out.put("nativeTraceLog", traceArray);
         } catch (Throwable t) {
             Log.w(TAG, "Error building alarm kernel diagnostics", t);

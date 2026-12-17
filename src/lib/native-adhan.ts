@@ -14,6 +14,14 @@ export interface NativeAdhanAlarm {
   playAdhanAudio?: boolean;
 }
 
+export interface FardPrayerAlertMap {
+  fajr: boolean;
+  dhuhr: boolean;
+  asr: boolean;
+  maghrib: boolean;
+  isha: boolean;
+}
+
 export interface AlarmKernelDiagnostics {
   osNextAlarmClock: string;
   osNextAlarmEpochMs: number;
@@ -28,6 +36,8 @@ export interface AlarmKernelDiagnostics {
   deviceModel: string;
   androidApi: number;
   scheduledCount: number;
+  enabled?: boolean;
+  prayerAlerts?: FardPrayerAlertMap;
   nativeTraceLog: string[];
 }
 
@@ -59,10 +69,21 @@ export interface JumuahReminderStatus {
 }
 
 interface NativeAdhanPlugin {
-  schedule(options: { alarms: NativeAdhanAlarm[]; enabled?: boolean }): Promise<{ scheduled: number; enabled: boolean }>;
-  clear(): Promise<{ status: string }>;
+  schedule(options: {
+    alarms: NativeAdhanAlarm[];
+    enabled?: boolean;
+    prayerAlerts?: FardPrayerAlertMap;
+  }): Promise<{ scheduled: number; enabled: boolean }>;
+  clear(options?: {
+    disableMaster?: boolean;
+    prayerAlerts?: FardPrayerAlertMap;
+  }): Promise<{ status: string; count?: number }>;
   setEnabled(options: { enabled: boolean }): Promise<{ enabled: boolean; count: number }>;
-  getStatus(): Promise<{ enabled: boolean; count: number }>;
+  setPrayerAlerts(options: {
+    masterEnabled: boolean;
+    alerts?: FardPrayerAlertMap;
+  }): Promise<{ synced: boolean; masterEnabled: boolean; count: number; prayerAlerts: FardPrayerAlertMap }>;
+  getStatus(): Promise<{ enabled: boolean; count: number; prayerAlerts?: FardPrayerAlertMap }>;
   scheduleTest60sAlarm(options: {
     prayerName: string;
     prayerTime?: string;
@@ -157,11 +178,15 @@ class NativeAdhanBridge {
     return false;
   }
 
-  async schedule(alarms: NativeAdhanAlarm[], enabled: boolean): Promise<number> {
+  async schedule(
+    alarms: NativeAdhanAlarm[],
+    enabled: boolean,
+    prayerAlerts?: FardPrayerAlertMap
+  ): Promise<number> {
     if (!this.isNative()) return 0;
 
     try {
-      const result = await NativeAdhanPlugin.schedule({ alarms, enabled });
+      const result = await NativeAdhanPlugin.schedule({ alarms, enabled, prayerAlerts });
       const count = result.scheduled ?? 0;
       if (count > 0) {
         recordAlarmArmed(count);
@@ -173,11 +198,14 @@ class NativeAdhanBridge {
     }
   }
 
-  async clear(): Promise<void> {
+  async clear(options?: {
+    disableMaster?: boolean;
+    prayerAlerts?: FardPrayerAlertMap;
+  }): Promise<void> {
     if (!this.isNative()) return;
 
     try {
-      await NativeAdhanPlugin.clear();
+      await NativeAdhanPlugin.clear(options);
     } catch (error) {
       console.warn('Failed to clear native adhan alarms:', error);
     }
@@ -193,7 +221,17 @@ class NativeAdhanBridge {
     }
   }
 
-  async getStatus(): Promise<{ enabled: boolean; count: number }> {
+  async setPrayerAlerts(masterEnabled: boolean, alerts: FardPrayerAlertMap): Promise<void> {
+    if (!this.isNative()) return;
+
+    try {
+      await NativeAdhanPlugin.setPrayerAlerts({ masterEnabled, alerts });
+    } catch (error) {
+      console.warn('Failed to sync native per-prayer alerts:', error);
+    }
+  }
+
+  async getStatus(): Promise<{ enabled: boolean; count: number; prayerAlerts?: FardPrayerAlertMap }> {
     if (!this.isNative()) {
       return { enabled: true, count: 0 };
     }

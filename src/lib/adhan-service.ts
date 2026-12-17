@@ -36,6 +36,22 @@ export interface PrayerTime {
   hasPlayed: boolean;
 }
 
+export const DEFAULT_ADHAN_CONFIG: AdhanConfig = {
+  enabled: false,
+  volume: 80,
+  fajrEnabled: true,
+  dhuhrEnabled: true,
+  asrEnabled: true,
+  maghribEnabled: true,
+  ishaEnabled: true,
+  jummahEnabled: true,
+  selectedMuezzin: 'mishari-rashid',
+  playNotificationSound: true,
+  vibrationEnabled: true,
+  overrideSilentMode: false,
+  playAtMaxVolume: false,
+};
+
 export class AdhanService {
   private static instance: AdhanService;
   private audio: HTMLAudioElement | null = null;
@@ -195,28 +211,16 @@ export class AdhanService {
     try {
       const stored = localStorage.getItem('adhan-config');
       if (stored) {
-        return JSON.parse(stored);
+        const parsed = JSON.parse(stored);
+        if (parsed && typeof parsed === 'object') {
+          return { ...DEFAULT_ADHAN_CONFIG, ...parsed };
+        }
       }
     } catch (error) {
       console.error('Failed to load Adhan config:', error);
     }
 
-    // Default configuration
-    return {
-      enabled: false,
-      volume: 80,
-      fajrEnabled: true,
-      dhuhrEnabled: true,
-      asrEnabled: true,
-      maghribEnabled: true,
-      ishaEnabled: true,
-      jummahEnabled: true,
-      selectedMuezzin: 'mishari-rashid',
-      playNotificationSound: true,
-      vibrationEnabled: true,
-      overrideSilentMode: false,
-      playAtMaxVolume: false
-    };
+    return { ...DEFAULT_ADHAN_CONFIG };
   }
 
   /**

@@ -9,7 +9,7 @@ import { AladhanAPI, type AladhanPrayerTime } from './aladhan-api';
 import { platformCapabilities } from './platform-capabilities';
 import { recordAlarmArmed } from '@/lib/boot-scheduler';
 import { getAdhanUrlForPrayer, type PrayerName } from './adhan-preferences';
-import { nativeAdhan, type NativeAdhanAlarm } from './native-adhan';
+import { nativeAdhan, type NativeAdhanAlarm, type FardPrayerAlertMap } from './native-adhan';
 import { adhanService, type AdhanConfig } from './adhan-service';
 import { PRAYER_QUOTES } from './prayer-quotes';
 import { getPrayerDisplayName } from './prayer-utils';
@@ -31,6 +31,41 @@ if ('serviceWorker' in navigator && !platformCapabilities.isNativeAndroid) {
 
 import { LOCATION_STORAGE_KEY, readAuthoritativeSavedLocation } from './location-config';
 const PRAYER_NOTIFICATIONS_ENABLED_KEY = 'prayer-notifications-enabled';
+const DAILY_NOTIFICATION_BASE_ID = 1000;
+export type FardPrayerName = 'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha';
+
+export function buildNativePrayerAlertsMap(
+  masterEnabled: boolean,
+  adhanConfig: Pick<AdhanConfig, 'fajrEnabled' | 'dhuhrEnabled' | 'asrEnabled' | 'maghribEnabled' | 'ishaEnabled'>
+): FardPrayerAlertMap {
+  if (!masterEnabled) {
+    return { fajr: false, dhuhr: false, asr: false, maghrib: false, isha: false };
+  }
+  return {
+    fajr: adhanConfig.fajrEnabled !== false,
+    dhuhr: adhanConfig.dhuhrEnabled !== false,
+    asr: adhanConfig.asrEnabled !== false,
+    maghrib: adhanConfig.maghribEnabled !== false,
+    isha: adhanConfig.ishaEnabled !== false,
+  };
+}
+
+export function isFardPrayerAlertEnabledForName(
+  prayerName: string,
+  masterEnabled: boolean,
+  adhanConfig: Pick<AdhanConfig, 'fajrEnabled' | 'dhuhrEnabled' | 'asrEnabled' | 'maghribEnabled' | 'ishaEnabled'>
+): boolean {
+  const map = buildNativePrayerAlertsMap(masterEnabled, adhanConfig);
+  const lower = String(prayerName || '').trim().toLowerCase();
+  if (lower.startsWith('fajr')) return map.fajr;
+  if (lower.startsWith('dhuhr') || lower.startsWith('zuhr') || lower.startsWith('jumu') || lower.startsWith('juma')) {
+    return map.dhuhr;
+  }
+  if (lower.startsWith('asr')) return map.asr;
+  if (lower.startsWith('maghrib')) return map.maghrib;
+  if (lower.startsWith('isha')) return map.isha;
+  return masterEnabled;
+}
 const PRAYER_ALARM_ENABLED_KEY = 'prayer-alarm-enabled';
 const LAST_SCHEDULE_SIGNATURE_KEY = 'last-prayer-notification-signature';
 const SCHEDULE_WINDOW_DAYS = 7; // 7-day rolling schedule for BootReceiver & self-chaining recovery
@@ -257,11 +292,30 @@ export class LocalNotificationManager {
    * Schedule prayer time notifications using Aladhan API + local offsets/method/madhab.
    * Serialized via scheduleMutex so concurrent events never clobber alarms.
    */
+  getNativePrayerAlertsMap(): FardPrayerAlertMap {
+    return buildNativePrayerAlertsMap(
+      this.arePrayerNotificationsEnabled(),
+      adhanService.getAdhanConfig()
+    );
+  }
+
   async schedulePrayerNotificationsFromAPI(): Promise<void> {
     return this.runSerializedSchedule(async () => {
-      if (!this.arePrayerNotificationsEnabled() || !this.hasAnyFardPrayerAlertEnabled()) {
+      const masterEnabled = this.arePrayerNotificationsEnabled();
+      const anyFardEnabled = this.hasAnyFardPrayerAlertEnabled();
+      const prayerAlerts = this.getNativePrayerAlertsMap();
+
+      if (!masterEnabled || !anyFardEnabled) {
+        // Layer A/B: Purge ALL pending + native + rolling/legacy alarms BEFORE returning
+        await this.clearPrayerNotificationsInternal(true, prayerAlerts, true);
+        localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
+        this.syncWithServiceWorker({});
         recordAlarmArmed(0, 'user-disabled');
         return;
+      }
+
+      if (platformCapabilities.isNativeAndroid) {
+        await nativeAdhan.setPrayerAlerts(true, prayerAlerts);
       }
 
       const osAllowed = await this.areOsNotificationsAllowed();
@@ -325,7 +379,16 @@ export class LocalNotificationManager {
         if (previousSignature === signature) {
           if (platformCapabilities.isNativeAndroid) {
             const nativeStatus = await nativeAdhan.getStatus();
-            if (nativeStatus.count > 0 && nativeStatus.enabled) {
+            const nativeAlerts = nativeStatus.prayerAlerts;
+            const alertsSynced = Boolean(
+              nativeAlerts &&
+              nativeAlerts.fajr === prayerAlerts.fajr &&
+              nativeAlerts.dhuhr === prayerAlerts.dhuhr &&
+              nativeAlerts.asr === prayerAlerts.asr &&
+              nativeAlerts.maghrib === prayerAlerts.maghrib &&
+              nativeAlerts.isha === prayerAlerts.isha
+            );
+            if (nativeStatus.count > 0 && nativeStatus.enabled && alertsSynced) {
               recordAlarmArmed(nativeStatus.count, 'armed');
               void import('@/lib/jumuah-reminders')
                 .then(({ syncJumuahReminders }) => syncJumuahReminders('native-cached-sig'))
@@ -524,7 +587,7 @@ export class LocalNotificationManager {
           // authoritative scheduler for all Fard prayers (both OS drawer alerts & Adhan audio).
           if (nativeAlarms.length > 0) {
             try {
-              const scheduledCount = await nativeAdhan.schedule(nativeAlarms, true);
+              const scheduledCount = await nativeAdhan.schedule(nativeAlarms, true, prayerAlerts);
               const effectiveCount = scheduledCount > 0 ? scheduledCount : nativeAlarms.length;
               recordAlarmArmed(effectiveCount, osAllowed ? 'armed' : 'os-notifications-off');
               localStorage.setItem(LAST_SCHEDULE_SIGNATURE_KEY, signature);
@@ -535,7 +598,10 @@ export class LocalNotificationManager {
               }
             }
           } else {
-            await nativeAdhan.clear();
+            await nativeAdhan.clear({
+              disableMaster: !this.hasAnyFardPrayerAlertEnabled(),
+              prayerAlerts,
+            });
             recordAlarmArmed(0, !this.hasAnyFardPrayerAlertEnabled() ? 'user-disabled' : (osAllowed ? 'pending' : 'os-notifications-off'));
             localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
           }
@@ -566,7 +632,12 @@ export class LocalNotificationManager {
   }
   async schedulePrayerNotifications(prayerTimes: PrayerTime[]): Promise<void> {
     return this.runSerializedSchedule(async () => {
-      if (!this.arePrayerNotificationsEnabled()) {
+      const prayerAlerts = this.getNativePrayerAlertsMap();
+      if (!this.arePrayerNotificationsEnabled() || !this.hasAnyFardPrayerAlertEnabled()) {
+        await this.clearPrayerNotificationsInternal(true, prayerAlerts, true);
+        localStorage.removeItem(LAST_SCHEDULE_SIGNATURE_KEY);
+        this.syncWithServiceWorker({});
+        recordAlarmArmed(0, 'user-disabled');
         return;
       }
 
@@ -661,12 +732,15 @@ export class LocalNotificationManager {
 
           if (nativeAlarms.length > 0) {
             try {
-              await nativeAdhan.schedule(nativeAlarms, true);
+              await nativeAdhan.schedule(nativeAlarms, true, prayerAlerts);
             } catch (error) {
               console.warn('Failed to schedule native adhan alarms:', error);
             }
           } else {
-            await nativeAdhan.clear();
+            await nativeAdhan.clear({
+              disableMaster: !this.hasAnyFardPrayerAlertEnabled(),
+              prayerAlerts,
+            });
           }
 
           const swTimings: Record<string, { time: string }> = {};
@@ -787,10 +861,20 @@ export class LocalNotificationManager {
    * Clear all prayer notifications (public serialized entry point)
    */
   async clearPrayerNotifications(clearNative: boolean = true): Promise<void> {
-    return this.runSerializedSchedule(() => this.clearPrayerNotificationsInternal(clearNative));
+    return this.runSerializedSchedule(() =>
+      this.clearPrayerNotificationsInternal(
+        clearNative,
+        this.getNativePrayerAlertsMap(),
+        !this.arePrayerNotificationsEnabled() || !this.hasAnyFardPrayerAlertEnabled()
+      )
+    );
   }
 
-  private async clearPrayerNotificationsInternal(clearNative: boolean): Promise<void> {
+  private async clearPrayerNotificationsInternal(
+    clearNative: boolean,
+    prayerAlerts?: FardPrayerAlertMap,
+    disableMaster?: boolean
+  ): Promise<void> {
     try {
       const pending = await LocalNotifications.getPending();
       const prayerNotificationIds = pending.notifications
@@ -828,7 +912,12 @@ export class LocalNotificationManager {
       console.error('Failed to clear prayer notifications:', error);
     } finally {
       if (clearNative && platformCapabilities.isNativeAndroid) {
-        await nativeAdhan.clear();
+        const resolvedAlerts = prayerAlerts ?? this.getNativePrayerAlertsMap();
+        const shouldDisableMaster = disableMaster ?? (!this.arePrayerNotificationsEnabled() || !this.hasAnyFardPrayerAlertEnabled());
+        await nativeAdhan.clear({
+          disableMaster: shouldDisableMaster,
+          prayerAlerts: resolvedAlerts,
+        });
       }
     }
   }
@@ -1108,7 +1197,7 @@ export class LocalNotificationManager {
    * Sync prayer times to Service Worker for persistent background checks
    */
   private syncWithServiceWorker(timings: ServiceWorkerPrayerTimings): void {
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    if ('serviceWorker' in navigator && navigator.serviceWorker?.controller) {
       navigator.serviceWorker.controller.postMessage({
         type: 'UPDATE_PRAYER_TIMES',
         data: { timings }
@@ -1158,7 +1247,7 @@ if (typeof window !== 'undefined' && !window.__noorConnectAdhanPrefsListenerAtta
   window.addEventListener('focus', () => {
     if (platformCapabilities.isNativeAndroid) {
       nativeAdhan.getStatus().then((st) => {
-        if (st.count === 0 && localNotifications.arePrayerNotificationsEnabled()) {
+        if (st.count === 0 && localNotifications.arePrayerNotificationsEnabled() && localNotifications.hasAnyFardPrayerAlertEnabled()) {
           handleReschedule();
         }
       }).catch((err) => {

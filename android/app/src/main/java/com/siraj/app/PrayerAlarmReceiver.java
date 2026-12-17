@@ -240,11 +240,6 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
             return;
         }
 
-        if (!NativeAdhanScheduler.isEnabled(context)) {
-            Log.d(TAG, "Native prayer alarms disabled; skipping trigger");
-            return;
-        }
-
         int alarmId = intent.getIntExtra(EXTRA_ALARM_ID, -1);
         String prayerName = intent.getStringExtra(EXTRA_PRAYER_NAME);
         String prayerTime = intent.getStringExtra("prayerTime");
@@ -258,6 +253,29 @@ public class PrayerAlarmReceiver extends BroadcastReceiver {
                 ? prayerName.trim().toLowerCase(Locale.ROOT)
                 : "unknown";
         boolean isTest = NativeAdhanScheduler.isTestAlarmId(alarmId) || "test".equalsIgnoreCase(prayerKey);
+
+        // Layer C Native Runtime Gate:
+        // Verify authoritative global & per-prayer SharedPreferences BEFORE posting,
+        // BEFORE recording into Notification History, and BEFORE self-rescheduling.
+        if (!isTest) {
+            boolean globalEnabled = NativeAdhanScheduler.isEnabled(context);
+            boolean prayerEnabled = NativeAdhanScheduler.isPrayerAlertEnabled(context, prayerName);
+            if (!globalEnabled || !prayerEnabled) {
+                if (alarmId > -1) {
+                    NativeAdhanScheduler.removeAlarm(context, alarmId);
+                }
+                NativeAdhanScheduler.purgeDisabledPrayerAlarms(context, prayerName);
+                NativeAdhanScheduler.logTrace(
+                        context,
+                        "[blocked-disabled-prayer] " + (prayerName != null ? prayerName : prayerKey)
+                                + " (id=" + alarmId + ", globalEnabled=" + globalEnabled
+                                + ", prayerEnabled=" + prayerEnabled + ")"
+                );
+                Log.d(TAG, "[blocked-disabled-prayer] Suppressing disabled prayer alarm: " + prayerName);
+                return;
+            }
+        }
+
         int notifId = isTest ? 9901 : AdhanPlaybackService.getPrayerNotificationId(prayerName);
 
         acquireWakeLock(context);
