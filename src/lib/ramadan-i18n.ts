@@ -301,7 +301,7 @@ const UR_STRINGS: RamadanModeStrings = {
   quranReading: 'تلاوتِ قرآن',
   juzProgress: (juz) => `پارہ ${juz}/30`,
   pagesReadCount: (count) =>
-    count === 1 ? '1 صفحہ تلاوت (کل 604)' : `${count} صفحات تلاوت (کل 604)`,
+    count === 1 ? `${count} / 604 صفحہ تلاوت` : `${count} / 604 صفحات تلاوت`,
   dailyGoalDesc: (goal, recommended) =>
     `روزانہ ہدف: ${goal} صفحات (مکمل ختم کے لیے روزانہ ${recommended} صفحات)`,
   syncedWithQuranProgress: 'مجموعی قرآن پیش رفت سے مربوط',

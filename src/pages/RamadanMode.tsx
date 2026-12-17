@@ -1537,8 +1537,18 @@ export default function RamadanMode() {
                 >
                   <bdi dir="ltr">{quranPagesRead}</bdi>
                 </p>
-                <p className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}>
-                  {strings.pagesReadCount(quranPagesRead)}
+                <p
+                  data-testid="ramadan-quran-pages-sub"
+                  className={`text-xs text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.9]" : ""}`}
+                >
+                  {isRtl ? (
+                    <>
+                      <bdi dir="ltr">{quranPagesRead} / 604</bdi>{" "}
+                      {quranPagesRead === 1 ? "صفحہ تلاوت" : "صفحات تلاوت"}
+                    </>
+                  ) : (
+                    strings.pagesReadCount(quranPagesRead)
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -1600,7 +1610,10 @@ export default function RamadanMode() {
                 <BookOpen className="w-4 h-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className={`text-xs sm:text-sm font-bold text-[var(--text-primary)] whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : "leading-snug"}`}>
+                <p
+                  data-testid="ramadan-huffaz-card-title"
+                  className={`text-xs sm:text-sm font-bold text-[var(--text-primary)] min-w-0 whitespace-normal break-words ${isRtl ? "leading-[1.9] py-0.5" : "leading-snug"}`}
+                >
                   {strings.huffazCardTitle}
                 </p>
                 <p className={`text-[11px] text-[var(--text-secondary)] whitespace-normal break-words ${isRtl ? "leading-[1.95]" : "leading-snug"}`}>
@@ -1693,11 +1706,11 @@ export default function RamadanMode() {
               )}
             </div>
 
-            <div className="grid grid-cols-7 gap-1 text-center min-w-0">
+            <div data-testid="ramadan-calendar-weekdays" className="grid grid-cols-7 gap-1 text-center min-w-0">
               {strings.weekdayShort.map((day, i) => (
                 <div
                   key={i}
-                  className={`text-[9.5px] sm:text-[11px] text-[var(--text-secondary)] font-medium py-1 min-w-0 whitespace-normal break-words ${
+                  className={`text-[10px] sm:text-xs text-center text-[var(--text-secondary)] font-medium py-1 min-w-0 whitespace-nowrap ${
                     isRtl ? "leading-[1.95]" : "leading-tight"
                   }`}
                 >

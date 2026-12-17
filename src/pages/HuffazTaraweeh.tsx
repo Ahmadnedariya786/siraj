@@ -546,7 +546,7 @@ export default function HuffazTaraweeh() {
 
               <span
                 data-testid="huffaz-total-daur"
-                className={`text-xs font-bold px-2.5 py-1 rounded-full border shrink-0 tabular-nums whitespace-nowrap ${
+                className={`text-xs font-bold px-3 py-1 rounded-full border shrink-0 tabular-nums whitespace-nowrap ${
                   isRtl ? "leading-[1.9]" : "leading-normal"
                 }`}
                 style={{
@@ -710,7 +710,7 @@ export default function HuffazTaraweeh() {
               </div>
               <span
                 data-testid="huffaz-revision-streak"
-                className={`text-[11px] font-bold px-2.5 py-1 rounded-full border shrink-0 flex items-center gap-1 tabular-nums whitespace-nowrap ${
+                className={`text-[11px] font-bold px-3 py-1 rounded-full border shrink-0 flex items-center gap-1 tabular-nums whitespace-nowrap ${
                   isRtl ? "leading-[1.9]" : "leading-normal"
                 }`}
                 style={{
