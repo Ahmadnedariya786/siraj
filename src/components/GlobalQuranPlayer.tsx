@@ -235,7 +235,15 @@ export function GlobalQuranPlayer() {
         const loadAudio = async () => {
             let cachedBlobUrl: string | null = null;
             try {
-                const blob = await downloadManager.getSurah(reciter.id, surahNumber);
+                let timerId: ReturnType<typeof setTimeout> | null = null;
+                const blob = await Promise.race<Blob | null>([
+                    downloadManager.getSurah(reciter.id, surahNumber),
+                    new Promise<null>((resolve) => {
+                        timerId = setTimeout(() => resolve(null), 400);
+                    }),
+                ]).finally(() => {
+                    if (timerId !== null) clearTimeout(timerId);
+                });
                 if (token !== loadTokenRef.current) return;
                 if (blob) {
                     if (activeBlobUrlRef.current) {

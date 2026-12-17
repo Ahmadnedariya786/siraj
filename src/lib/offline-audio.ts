@@ -267,26 +267,44 @@ export async function cacheSurahAudio(
 /**
  * Resolves an audio URL (or ordered mirror list) for seamless playback: returns Blob URL
  * if any candidate URL is cached in CacheStorage, or the primary online stream URL otherwise.
+ * Enforces a strict <= 400ms fail-open timeout so slow CacheStorage on Android WebView never stalls audio.
  */
-export async function resolveAudioPlaybackUrl(onlineUrlOrUrls: string | string[]): Promise<string> {
+export async function resolveAudioPlaybackUrl(
+  onlineUrlOrUrls: string | string[],
+  timeoutMs: number = 400
+): Promise<string> {
   const candidates = Array.isArray(onlineUrlOrUrls) ? onlineUrlOrUrls.filter(Boolean) : [onlineUrlOrUrls].filter(Boolean);
   const fallback = candidates[0] || '';
   if (typeof window === 'undefined' || !('caches' in window) || candidates.length === 0) return fallback;
 
-  try {
-    const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
-    for (const url of candidates) {
-      const match = await cache.match(url);
-      if (match) {
-        const blob = await match.blob();
+  const lookupPromise = (async () => {
+    try {
+      const cache = await caches.open(OFFLINE_AUDIO_CACHE_NAME);
+      const matches = await Promise.all(
+        candidates.map((url) => cache.match(url).catch(() => undefined))
+      );
+      const hit = matches.find(Boolean);
+      if (hit) {
+        const blob = await hit.blob();
         return URL.createObjectURL(blob);
       }
+    } catch {
+      // Fallback directly to online URL
     }
-  } catch {
-    // Fallback directly to online URL
-  }
+    return fallback;
+  })();
 
-  return fallback;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race<string>([
+      lookupPromise,
+      new Promise<string>((resolve) => {
+        timerId = setTimeout(() => resolve(fallback), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timerId !== null) clearTimeout(timerId);
+  }
 }
 
 export interface ReciterStorageMeta {

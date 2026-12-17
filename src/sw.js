@@ -90,6 +90,7 @@ function shouldBypassServiceWorker(request, url) {
   if (url.origin !== self.location.origin && (
     url.hostname === 'everyayah.com' || url.hostname.endsWith('.everyayah.com') ||
     url.hostname.endsWith('.islamic.network') ||
+    url.hostname.endsWith('.quran.foundation') ||
     url.hostname.endsWith('.qurancdn.com') ||
     url.hostname.endsWith('.quranicaudio.com') ||
     url.hostname.endsWith('.mp3quran.net') ||

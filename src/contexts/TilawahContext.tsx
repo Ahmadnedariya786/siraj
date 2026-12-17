@@ -41,6 +41,7 @@ import {
   getHostFromUrl,
   isBenignAudioAbort,
   loadAndPlayWithReliability,
+  prioritizeMirrorUrlsByHealth,
   resetAudioElement,
 } from '@/lib/audio-loader';
 import { getMadhab } from '@/lib/storage';
@@ -437,7 +438,10 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
       }
 
-      const nextUrl = getPrimaryAyahAudioUrl(reciterId, nextSurah, nextAyah);
+      const nextCandidates = prioritizeMirrorUrlsByHealth(
+        getTilawahMirrorUrls(reciterId, nextSurah, nextAyah)
+      );
+      const nextUrl = nextCandidates[0] || getPrimaryAyahAudioUrl(reciterId, nextSurah, nextAyah);
       try {
         if (platformCapabilities.isNativeAndroid) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
@@ -683,7 +687,9 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setCurrentAyah(ayah);
       setIsBarVisible(true);
 
-      const mirrorUrls = getTilawahMirrorUrls(reciterObj.id, surah, ayah);
+      const mirrorUrls = prioritizeMirrorUrlsByHealth(
+        getTilawahMirrorUrls(reciterObj.id, surah, ayah)
+      );
       const primaryUrl = mirrorUrls[0] || getPrimaryAyahAudioUrl(reciterObj.id, surah, ayah);
       const targetTrackKey = `${reciterObj.id}:${surah}:${ayah}`;
       const cacheCandidates = Array.from(
@@ -697,8 +703,8 @@ export const TilawahProvider: React.FC<{ children: React.ReactNode }> = ({ child
       let resolvedUrl = primaryUrl;
       try {
         resolvedUrl = await Promise.race<string>([
-          resolveAudioPlaybackUrl(cacheCandidates),
-          new Promise<string>((resolve) => setTimeout(() => resolve(primaryUrl), 1500)),
+          resolveAudioPlaybackUrl(cacheCandidates, 400),
+          new Promise<string>((resolve) => setTimeout(() => resolve(primaryUrl), 400)),
         ]);
       } catch {
         resolvedUrl = primaryUrl;

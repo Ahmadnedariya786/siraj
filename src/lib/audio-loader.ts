@@ -9,9 +9,87 @@
 import { recordBreadcrumb } from '@/lib/diagnostics-engine';
 import { platformCapabilities } from '@/lib/platform-capabilities';
 
-export const AUDIO_LOAD_TIMEOUT_MS = 8000;
-export const NATIVE_AUDIO_LOAD_TIMEOUT_MS = 15000;
-export const AUDIO_SLOW_NOTICE_MS = 5000;
+export const AUDIO_LOAD_TIMEOUT_MS = 4500;
+export const MIRROR_FALLBACK_TIMEOUT_MS = 5000;
+export const NATIVE_AUDIO_LOAD_TIMEOUT_MS = 4500;
+export const MAX_TOTAL_AUDIO_LOAD_MS = 15000;
+export const AUDIO_SLOW_NOTICE_MS = 3500;
+export const HOST_CIRCUIT_COOLDOWN_MS = 300_000;
+
+/**
+ * Session-scoped host-health circuit breaker: maps degraded host -> cooldown expiry epoch ms.
+ * Any host that times out or errors is demoted to the end of the mirror list for 5 minutes.
+ */
+const degradedHostUntil = new Map<string, number>();
+
+function isTrackableHost(host: string): boolean {
+  return Boolean(
+    host &&
+      host !== 'unknown' &&
+      host !== 'offline-cache' &&
+      host !== 'local' &&
+      host !== 'invalid-url'
+  );
+}
+
+export function markAudioHostDegraded(host: string, nowMs: number = Date.now()): void {
+  if (!isTrackableHost(host)) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  degradedHostUntil.set(host, nowMs + HOST_CIRCUIT_COOLDOWN_MS);
+}
+
+export function markAudioHostHealthy(host: string): void {
+  if (!isTrackableHost(host)) return;
+  degradedHostUntil.delete(host);
+}
+
+export function isAudioHostDegraded(host: string, nowMs: number = Date.now()): boolean {
+  if (!isTrackableHost(host)) return false;
+  const until = degradedHostUntil.get(host);
+  if (until === undefined) return false;
+  if (nowMs >= until) {
+    degradedHostUntil.delete(host);
+    return false;
+  }
+  return true;
+}
+
+export function prioritizeMirrorUrlsByHealth(urls: string[], nowMs: number = Date.now()): string[] {
+  const unique = Array.from(new Set(urls.filter(Boolean)));
+  if (unique.length <= 1) return unique;
+
+  const healthy: string[] = [];
+  const degraded: string[] = [];
+  for (const url of unique) {
+    if (url.startsWith('blob:')) {
+      healthy.push(url);
+      continue;
+    }
+    const host = getHostFromUrl(url);
+    if (isAudioHostDegraded(host, nowMs)) {
+      degraded.push(url);
+    } else {
+      healthy.push(url);
+    }
+  }
+  return [...healthy, ...degraded];
+}
+
+export function getDegradedAudioHostsSnapshot(nowMs: number = Date.now()): Record<string, number> {
+  const snapshot: Record<string, number> = {};
+  for (const [host, until] of degradedHostUntil.entries()) {
+    if (nowMs < until) {
+      snapshot[host] = until - nowMs;
+    } else {
+      degradedHostUntil.delete(host);
+    }
+  }
+  return snapshot;
+}
+
+export function resetAudioHostHealth(): void {
+  degradedHostUntil.clear();
+}
 
 export interface AudioReliabilityStrings {
   errorToast: string;
@@ -145,11 +223,13 @@ interface SingleAttemptOutcome {
 }
 
 /**
- * Loads and starts playback across an ordered list of mirror URLs:
- * - Each attempt enforces an 8s timeout if neither metadata nor playing is reached
- *   (and also guards post-metadata stall so spinner can never hang forever).
- * - Retries the same URL once (`RETRY(1)`), then fails over (`MIRROR_FAILOVER(host)`).
- * - Emits X-Ray breadcrumbs + console.info for handled paths, console.warn only on final failure.
+ * Loads and starts playback across a health-prioritized list of mirror URLs:
+ * - Mirror #1 enforces a fast 4.5s timeout (`4500ms`) when alternates exist, and Mirror #2/#3
+ *   enforce `5000ms` with a strict `<= 15000ms` worst-case total failure cap.
+ * - Immediately aborts on `error` or pre-ready `stalled` and fails over (`MIRROR_FAILOVER(host)`).
+ * - Demotes timed-out / errored hosts in the 5-minute circuit breaker so subsequent loads
+ *   immediately start from a healthy mirror in < 500ms.
+ * - Emits X-Ray breadcrumbs + console.info for handled paths; console.warn ONLY when all mirrors fail.
  */
 export async function loadAndPlayWithReliability(
   opts: LoadAndPlayOptions
@@ -170,10 +250,10 @@ export async function loadAndPlayWithReliability(
 
   const isNative = platformCapabilities.isNativeAndroid;
   const platformLabel: 'android' | 'web' = isNative ? 'android' : 'web';
-  const effectiveTimeoutMs = timeoutMs ?? (isNative ? NATIVE_AUDIO_LOAD_TIMEOUT_MS : AUDIO_LOAD_TIMEOUT_MS);
+  const orderedUrls = prioritizeMirrorUrlsByHealth(urls);
 
   if (!isTokenCurrent()) return { status: 'stale' };
-  if (!urls.length) {
+  if (!orderedUrls.length) {
     emitAudioTilawahDiag('PLAY_FAIL(NO_URLS)', 'warn', {
       code: 'NO_URLS',
       message: 'No audio URLs provided',
@@ -185,11 +265,12 @@ export async function loadAndPlayWithReliability(
     return { status: 'failed', code: 'NO_URLS', lastHost: 'none' };
   }
 
+  const candidateMirrors = orderedUrls.slice(0, 3);
   const totalStartedAt = performance.now();
   let slowTriggered = false;
   let lastCode = 'LOAD_FAILED';
   let lastMessage = 'Audio playback failed';
-  let lastHost = getHostFromUrl(urls[0]);
+  let lastHost = getHostFromUrl(candidateMirrors[0]);
 
   onElapsedSec?.(0);
   onSlowNotice?.(false);
@@ -205,7 +286,12 @@ export async function loadAndPlayWithReliability(
     }
   }, 500);
 
-  const attemptSingleUrl = (url: string, host: string, isSameUrlRetry: boolean): Promise<SingleAttemptOutcome> => {
+  const attemptSingleUrl = (
+    url: string,
+    host: string,
+    isSameUrlRetry: boolean,
+    attemptTimeoutMs: number
+  ): Promise<SingleAttemptOutcome> => {
     return new Promise((resolve) => {
       if (!isTokenCurrent()) {
         resolve({ kind: 'stale' });
@@ -239,6 +325,7 @@ export async function loadAndPlayWithReliability(
         audio.removeEventListener('canplaythrough', onCanPlayThrough);
         audio.removeEventListener('playing', onPlaying);
         audio.removeEventListener('timeupdate', onTimeUpdate);
+        audio.removeEventListener('stalled', onAudioStalled);
         audio.removeEventListener('error', onAudioError);
       };
 
@@ -270,9 +357,9 @@ export async function loadAndPlayWithReliability(
           finish({
             kind: 'retryable_fail',
             code: 'TIMEOUT',
-            message: `Timed out after ${effectiveTimeoutMs}ms loading audio from ${host}`,
+            message: `Timed out after ${attemptTimeoutMs}ms loading audio from ${host}`,
           });
-        }, effectiveTimeoutMs);
+        }, attemptTimeoutMs);
       };
 
       const maybeSucceed = () => {
@@ -300,8 +387,7 @@ export async function loadAndPlayWithReliability(
             // Ignore seek before ready
           }
         }
-        // Re-arm watchdog after metadata so a stalled body after header still cannot spin endlessly
-        armTimeout();
+        // Keep the original per-mirror deadline so stalled media body after headers still fails over cleanly within 4.5s/5s
         if (playResolved && audio.readyState >= 2) {
           maybeSucceed();
         }
@@ -359,6 +445,23 @@ export async function loadAndPlayWithReliability(
         }
       };
 
+      const onAudioStalled = () => {
+        if (settled) return;
+        if (!isTokenCurrent()) {
+          finish({ kind: 'stale' });
+          return;
+        }
+        // Abort immediately if the stream stalls before reaching playable media data
+        if (!playResolved && audio.readyState < 2) {
+          emitAudioTilawahDiag(`LOAD_STALLED(${host})`, 'info');
+          finish({
+            kind: 'retryable_fail',
+            code: 'STALLED',
+            message: `Stream stalled before playable data from ${host}`,
+          });
+        }
+      };
+
       const onAudioError = () => {
         if (settled) return;
         if (!isTokenCurrent()) {
@@ -367,6 +470,7 @@ export async function loadAndPlayWithReliability(
         }
         const mediaCode = audio.error?.code ? `MEDIA_ERR_${audio.error.code}` : 'MEDIA_ERR';
         const mediaMessage = audio.error?.message || `Media element error (${mediaCode})`;
+        emitAudioTilawahDiag(`LOAD_ERROR(${host},${mediaCode})`, 'info');
         finish({ kind: 'retryable_fail', code: mediaCode, message: mediaMessage });
       };
 
@@ -401,6 +505,7 @@ export async function loadAndPlayWithReliability(
       audio.addEventListener('canplaythrough', onCanPlayThrough);
       audio.addEventListener('playing', onPlaying);
       audio.addEventListener('timeupdate', onTimeUpdate);
+      audio.addEventListener('stalled', onAudioStalled);
       audio.addEventListener('error', onAudioError);
 
       armTimeout();
@@ -456,10 +561,15 @@ export async function loadAndPlayWithReliability(
   };
 
   try {
-    for (let mirrorIdx = 0; mirrorIdx < urls.length; mirrorIdx++) {
-      const url = urls[mirrorIdx];
+    for (let mirrorIdx = 0; mirrorIdx < candidateMirrors.length; mirrorIdx++) {
+      const url = candidateMirrors[mirrorIdx];
       const host = getHostFromUrl(url);
       lastHost = host;
+
+      const remainingTotalBudgetMs = MAX_TOTAL_AUDIO_LOAD_MS - (performance.now() - totalStartedAt);
+      if (remainingTotalBudgetMs < 350) {
+        break;
+      }
 
       if (mirrorIdx > 0) {
         if (!slowTriggered) {
@@ -469,15 +579,25 @@ export async function loadAndPlayWithReliability(
         emitAudioTilawahDiag(`MIRROR_FAILOVER(${host})`, 'info');
       }
 
-      // Native Android: fail over fast across distinct mirrors without burning a second 15s wait on the same slow host.
-      // Web: retry primary once before failing over so transient browser hiccups recover smoothly.
+      // Multi-mirror fast failover: 1 attempt per distinct mirror (4.5s -> 5s -> 5s <= 15s total).
+      // Single-URL HTTP fallback retries once within the same <= 15s total ceiling.
       const maxAttempts = url.startsWith('blob:')
         ? 1
-        : isNative && urls.length > 1
+        : candidateMirrors.length > 1
           ? 1
           : 2;
+
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         if (!isTokenCurrent()) return { status: 'stale' };
+
+        const attemptRemainingMs = MAX_TOTAL_AUDIO_LOAD_MS - (performance.now() - totalStartedAt);
+        if (attemptRemainingMs < 350) {
+          break;
+        }
+
+        const basePerAttemptMs =
+          timeoutMs ?? (mirrorIdx === 0 && attempt === 0 ? AUDIO_LOAD_TIMEOUT_MS : MIRROR_FALLBACK_TIMEOUT_MS);
+        const attemptTimeoutMs = Math.min(basePerAttemptMs, Math.max(350, Math.floor(attemptRemainingMs)));
 
         if (attempt > 0) {
           if (!slowTriggered) {
@@ -488,13 +608,14 @@ export async function loadAndPlayWithReliability(
         }
 
         emitAudioTilawahDiag(`LOAD_START(${host})`, 'info');
-        const outcome = await attemptSingleUrl(url, host, attempt > 0);
+        const outcome = await attemptSingleUrl(url, host, attempt > 0, attemptTimeoutMs);
 
         if (outcome.kind === 'stale' || !isTokenCurrent()) {
           return { status: 'stale' };
         }
 
         if (outcome.kind === 'ok') {
+          markAudioHostHealthy(host);
           const elapsedMs = Math.round(performance.now() - totalStartedAt);
           emitAudioTilawahDiag(`PLAY_OK(${elapsedMs}ms)`, 'info');
           return { status: 'ok', url, host, elapsedMs };
@@ -519,6 +640,11 @@ export async function loadAndPlayWithReliability(
             module: moduleName,
           });
           return { status: 'failed', code: lastCode, lastHost: host };
+        }
+
+        // Demote failing/timed-out host for 5 minutes so subsequent ayahs/reciter switches skip it immediately
+        if (!url.startsWith('blob:')) {
+          markAudioHostDegraded(host);
         }
       }
     }
