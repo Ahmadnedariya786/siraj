@@ -3,8 +3,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_oled_surface"
-    android:paddingStart="10dp"
-    android:paddingEnd="10dp"
+    android:paddingStart="8dp"
+    android:paddingEnd="8dp"
     android:paddingTop="8dp"
     android:paddingBottom="8dp">
 
@@ -17,19 +17,23 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="0.88"
             android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/widget_strip_pill_base"
-            android:padding="4dp">
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Iftar"
                 android:textColor="#CBD5E1"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <TextView
@@ -38,17 +42,18 @@
                 android:layout_marginTop="2dp"
                 android:text="06:01"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.35"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="6dp"
+            android:layout_weight="1.68"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:orientation="vertical"
             android:gravity="center">
 
@@ -56,9 +61,10 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="LEFT"
-                android:textColor="#94A3B8"
+                android:textColor="#CBD5E1"
                 android:textSize="8.5sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <TextView
@@ -67,37 +73,57 @@
                 android:layout_marginTop="1dp"
                 android:text="04:12:30"
                 android:textColor="#D4AF37"
-                android:textSize="17sp"
+                android:textSize="16.5sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
+                android:gravity="center"
                 android:text="Ramadan · 55d"
                 android:textColor="#FFFFFF"
                 android:textSize="9.5sp"
                 android:textStyle="bold"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:includeFontPadding="false" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
+                android:gravity="center"
+                android:text="Ahmedabad · ٧ رجب ١٤٤٨"
+                android:textColor="#CBD5E1"
+                android:textSize="8.5sp"
+                android:singleLine="true"
+                android:ellipsize="end"
                 android:includeFontPadding="false" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="0.88"
             android:orientation="vertical"
             android:gravity="center"
             android:background="@drawable/widget_strip_pill_accent_ivory"
-            android:padding="4dp">
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Sahri"
                 android:textColor="#0B0E14"
-                android:textSize="10.5sp"
+                android:textSize="10sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <TextView
@@ -106,8 +132,9 @@
                 android:layout_marginTop="2dp"
                 android:text="05:44"
                 android:textColor="#0B0E14"
-                android:textSize="15sp"
+                android:textSize="14.5sp"
                 android:textStyle="bold"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
         </LinearLayout>
     </LinearLayout>

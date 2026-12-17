@@ -10,6 +10,7 @@ import android.graphics.Color
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
+import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.siraj.app.R
@@ -322,42 +323,99 @@ class RamadanCountdownWidget : AppWidgetProvider() {
                 val state = computeOfflineState(payload)
                 val fastingWindow = resolveFastingWindow(context, payload, now, style.hijriScript)
 
-                val accentCol = Color.parseColor(style.accentHex)
-                val textCol = Color.parseColor(style.textHex)
-                val subCol = Color.parseColor(style.subHex)
+                val accentCol = try {
+                    Color.parseColor(style.accentHex)
+                } catch (_: Throwable) {
+                    Color.parseColor("#D4AF37")
+                }
+                val textCol = try {
+                    Color.parseColor(style.textHex)
+                } catch (_: Throwable) {
+                    Color.WHITE
+                }
+                val subCol = try {
+                    Color.parseColor(style.subHex)
+                } catch (_: Throwable) {
+                    Color.parseColor("#CBD5E1")
+                }
 
-                val accentDrawableRes = WidgetStyleHelper.resolveAccentPillDrawable(style.accentPreset, style.circadianWindow)
-                val accentPillFill = WidgetStyleHelper.resolveAccentPillFillColor(style.accentPreset, style.circadianWindow, context)
-                val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentPillFill)
+                // Determine resolved card brightness so inactive pill + footer maintain high contrast on both dark & light surfaces
+                val resolvedCardColor = when (style.surfaceStyle.lowercase()) {
+                    "oled" -> Color.BLACK
+                    "frosted" -> Color.parseColor("#141B29")
+                    else -> try {
+                        Color.parseColor(style.themeHex)
+                    } catch (_: Throwable) {
+                        Color.parseColor("#0B101B")
+                    }
+                }
+                val isLightSurface = !style.contrastGuardActive &&
+                    style.opacity >= 35 &&
+                    WidgetStyleHelper.relativeLuminance(resolvedCardColor) > 0.42
+
+                val inactivePillBgRes = if (isLightSurface) {
+                    R.drawable.widget_ramadan_pill_inactive_light
+                } else {
+                    R.drawable.widget_strip_pill_base
+                }
+                val inactiveTimeCol = if (isLightSurface) Color.parseColor("#0F172A") else Color.WHITE
+                val inactiveLabelCol = if (isLightSurface) Color.parseColor("#475569") else Color.parseColor("#CBD5E1")
+                val centerTitleCol = if (isLightSurface) Color.parseColor("#0F172A") else textCol
+                val centerSubCol = if (isLightSurface) Color.parseColor("#475569") else Color.parseColor("#CBD5E1")
+
+                val activeAccentBitmap = WidgetStyleHelper.renderStripCellPillBitmap(style.accentHex, 255, 0)
+                val accentContrastInk = WidgetStyleHelper.resolveContrastInk(accentCol)
+
+                val pillLabelSp = (10f * style.fontScale / 100f).coerceIn(8.5f, 11.5f)
+                val pillTimeSp = (14.5f * style.fontScale / 100f).coerceIn(12f, 17f)
+                val chronoSp = (16.5f * style.fontScale / 100f).coerceIn(14f, 19.5f)
+                val leftLabelSp = (8.5f * style.fontScale / 100f).coerceIn(7.5f, 9.5f)
+                val statusSp = (9.5f * style.fontScale / 100f).coerceIn(8.5f, 10.5f)
+                val footerSp = (8.5f * style.fontScale / 100f).coerceIn(7.5f, 9.5f)
+
+                views.setTextViewTextSize(R.id.widget_iftar_label, TypedValue.COMPLEX_UNIT_SP, pillLabelSp)
+                views.setTextViewTextSize(R.id.widget_iftar_time, TypedValue.COMPLEX_UNIT_SP, pillTimeSp)
+                views.setTextViewTextSize(R.id.widget_suhoor_label, TypedValue.COMPLEX_UNIT_SP, pillLabelSp)
+                views.setTextViewTextSize(R.id.widget_suhoor_time, TypedValue.COMPLEX_UNIT_SP, pillTimeSp)
+                views.setTextViewTextSize(R.id.widget_countdown_label, TypedValue.COMPLEX_UNIT_SP, leftLabelSp)
+                views.setTextViewTextSize(R.id.widget_countdown_chrono, TypedValue.COMPLEX_UNIT_SP, chronoSp)
+                views.setTextViewTextSize(R.id.widget_ramadan_status, TypedValue.COMPLEX_UNIT_SP, statusSp)
+                views.setTextViewTextSize(R.id.widget_ramadan_footer, TypedValue.COMPLEX_UNIT_SP, footerSp)
 
                 // Left Column: Iftar Pill
                 views.setTextViewText(R.id.widget_iftar_label, "Iftar")
                 views.setTextViewText(R.id.widget_iftar_time, fastingWindow.iftarDisplay)
                 if (fastingWindow.isIftarNext) {
-                    views.setInt(R.id.widget_iftar_pill, "setBackgroundResource", accentDrawableRes)
+                    views.setInt(R.id.widget_iftar_pill, "setBackgroundResource", 0)
+                    views.setViewVisibility(R.id.widget_iftar_pill_bg, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.widget_iftar_pill_bg, activeAccentBitmap)
                     views.setTextColor(R.id.widget_iftar_label, accentContrastInk)
                     views.setTextColor(R.id.widget_iftar_time, accentContrastInk)
                 } else {
-                    views.setInt(R.id.widget_iftar_pill, "setBackgroundResource", R.drawable.widget_strip_pill_base)
-                    views.setTextColor(R.id.widget_iftar_label, subCol)
-                    views.setTextColor(R.id.widget_iftar_time, textCol)
+                    views.setViewVisibility(R.id.widget_iftar_pill_bg, View.GONE)
+                    views.setInt(R.id.widget_iftar_pill, "setBackgroundResource", inactivePillBgRes)
+                    views.setTextColor(R.id.widget_iftar_label, inactiveLabelCol)
+                    views.setTextColor(R.id.widget_iftar_time, inactiveTimeCol)
                 }
 
                 // Right Column: Sahri / Suhoor Pill
                 views.setTextViewText(R.id.widget_suhoor_label, "Sahri")
                 views.setTextViewText(R.id.widget_suhoor_time, fastingWindow.suhoorDisplay)
                 if (!fastingWindow.isIftarNext) {
-                    views.setInt(R.id.widget_suhoor_pill, "setBackgroundResource", accentDrawableRes)
+                    views.setInt(R.id.widget_suhoor_pill, "setBackgroundResource", 0)
+                    views.setViewVisibility(R.id.widget_suhoor_pill_bg, View.VISIBLE)
+                    views.setImageViewBitmap(R.id.widget_suhoor_pill_bg, activeAccentBitmap)
                     views.setTextColor(R.id.widget_suhoor_label, accentContrastInk)
                     views.setTextColor(R.id.widget_suhoor_time, accentContrastInk)
                 } else {
-                    views.setInt(R.id.widget_suhoor_pill, "setBackgroundResource", R.drawable.widget_strip_pill_base)
-                    views.setTextColor(R.id.widget_suhoor_label, subCol)
-                    views.setTextColor(R.id.widget_suhoor_time, textCol)
+                    views.setViewVisibility(R.id.widget_suhoor_pill_bg, View.GONE)
+                    views.setInt(R.id.widget_suhoor_pill, "setBackgroundResource", inactivePillBgRes)
+                    views.setTextColor(R.id.widget_suhoor_label, inactiveLabelCol)
+                    views.setTextColor(R.id.widget_suhoor_time, inactiveTimeCol)
                 }
 
                 // Center Column: "Left" + Native <Chronometer android:countDown="true"> + Ramadan status + Micro-footer
-                views.setTextColor(R.id.widget_countdown_label, subCol)
+                views.setTextColor(R.id.widget_countdown_label, centerSubCol)
                 val remainingMs = (fastingWindow.targetMs - now).coerceAtLeast(0L)
                 views.setChronometerCountDown(R.id.widget_countdown_chrono, true)
                 views.setChronometer(
@@ -374,28 +432,51 @@ class RamadanCountdownWidget : AppWidgetProvider() {
                     "Ramadan · ${state.daysUntilRamadan}d"
                 }
                 views.setTextViewText(R.id.widget_ramadan_status, statusText)
-                views.setTextColor(R.id.widget_ramadan_status, textCol)
+                views.setTextColor(R.id.widget_ramadan_status, centerTitleCol)
 
-                val cityPart = if (style.showCity && !payload?.locationLabel.isNullOrBlank()) {
-                    payload!!.locationLabel.substringBefore(",").trim()
+                val cityPart = if (style.showCity) {
+                    val rawCity = if (payload != null) {
+                        WidgetStyleHelper.resolveSyncedCity(payload, style)
+                    } else {
+                        style.city
+                    }
+                    rawCity.substringBefore(",").trim()
                 } else {
                     ""
+                }
+                val resolvedHijri = when {
+                    fastingWindow.hijriLabel.isNotBlank() -> fastingWindow.hijriLabel
+                    payload != null -> {
+                        val todaySchedule = WidgetStyleHelper.resolveTodaySchedule(payload)
+                        WidgetStyleHelper.resolveSyncedHijri(payload, todaySchedule, style)
+                    }
+                    style.hijriDateFormatted.isNotBlank() -> style.hijriDateFormatted
+                    style.hijriScript.equals("latin", ignoreCase = true) -> WidgetStyleHelper.computeFallbackHijri()
+                    else -> WidgetStyleHelper.computeFallbackArabicHijri()
                 }
                 val secondaryPart = if (state.upcomingEidLabel.isNotBlank()) {
                     state.upcomingEidLabel
                 } else {
-                    fastingWindow.hijriLabel
+                    resolvedHijri
                 }
-                val footerText = listOf(cityPart, secondaryPart).filter { it.isNotBlank() }.joinToString(" • ")
+                val hasArabic = secondaryPart.any { it in '\u0600'..'\u06FF' }
+                val footerText = when {
+                    cityPart.isNotBlank() && secondaryPart.isNotBlank() -> {
+                        val isolatedSecondary = if (hasArabic) "\u2067$secondaryPart\u2069" else secondaryPart
+                        "\u2066$cityPart\u2069 · $isolatedSecondary"
+                    }
+                    secondaryPart.isNotBlank() -> secondaryPart
+                    else -> cityPart
+                }
                 if (footerText.isNotBlank()) {
                     views.setViewVisibility(R.id.widget_ramadan_footer, View.VISIBLE)
                     views.setTextViewText(R.id.widget_ramadan_footer, footerText)
-                    views.setTextColor(R.id.widget_ramadan_footer, subCol)
+                    views.setTextColor(R.id.widget_ramadan_footer, centerSubCol)
                 } else {
                     views.setViewVisibility(R.id.widget_ramadan_footer, View.GONE)
                 }
 
-                views.setTextColor(R.id.widget_btn_refresh, subCol)
+                views.setTextColor(R.id.widget_btn_refresh, centerSubCol)
 
                 val refreshIntent = Intent(context, RamadanCountdownWidget::class.java).apply {
                     action = ACTION_WIDGET_REFRESH

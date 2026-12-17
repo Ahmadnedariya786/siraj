@@ -172,6 +172,7 @@ export const WidgetSettings: React.FC = () => {
   const [materialYouDynamicHex, setMaterialYouDynamicHex] = useState<string | null>(null);
   const [previewNameOffset, setPreviewNameOffset] = useState<number>(0);
   const [ramadanPreviewPhase, setRamadanPreviewPhase] = useState<'auto' | 'pre' | 'in'>('auto');
+  const [ramadanPreviewEvent, setRamadanPreviewEvent] = useState<'auto' | 'iftar' | 'suhoor'>('auto');
 
   useEffect(() => {
     const syncOffset = () => setHijriOffset(getStoredHijriOffset());
@@ -1038,18 +1039,18 @@ export const WidgetSettings: React.FC = () => {
             </div>
           </div>
 
-          {/* 10-Widget Scrollable Pill Switcher */}
+          {/* 10-Widget Compact Wrapping Pill Switcher (Ramadan = 4th tab, zero 360px overflow) */}
           <div
             data-testid="widget-carousel-tabs"
-            className="flex items-center gap-1 p-1 rounded-2xl border overflow-x-auto no-scrollbar"
+            className="flex flex-wrap items-center gap-1 p-1 rounded-2xl border max-w-full"
             style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}
           >
             {[
               { id: 'next_prayer', label: strings.previewNextPrayer },
               { id: 'circular_clock', label: strings.previewCircularClock },
               { id: 'compact_strip', label: strings.previewCompactStrip },
+              { id: 'ramadan_countdown', label: language === 'ur' ? 'رمضان' : 'Ramadan' },
               { id: 'qibla_compass', label: strings.pinQiblaCompass },
-              { id: 'ramadan_countdown', label: strings.pinRamadanCountdown },
               { id: 'daily_names', label: strings.pinDailyNames },
               { id: 'daily_ayah', label: language === 'ur' ? 'روزانہ آیت' : 'Daily Ayah' },
               { id: 'daily_hadith', label: language === 'ur' ? 'روزانہ حدیث' : 'Daily Hadith' },
@@ -1061,8 +1062,9 @@ export const WidgetSettings: React.FC = () => {
                 <button
                   key={tab.id}
                   type="button"
+                  data-testid={`widget-tab-${tab.id}`}
                   onClick={() => handleSelectPreviewTab(tab.id as typeof previewTab)}
-                  className="px-3 py-1.5 text-xs font-bold rounded-xl transition-all text-center cursor-pointer whitespace-nowrap shrink-0"
+                  className="px-2.5 py-1 text-[11px] font-bold rounded-xl transition-all text-center cursor-pointer whitespace-nowrap shrink-0"
                   style={{
                     background: isActive ? 'linear-gradient(135deg, var(--accent), var(--accent-2))' : 'transparent',
                     color: isActive ? 'var(--on-accent)' : 'var(--text-secondary)',
@@ -1982,13 +1984,12 @@ export const WidgetSettings: React.FC = () => {
               const statusMicro = previewIsInRamadan
                 ? `Ramadan · Day ${previewDayNum}/30`
                 : `Ramadan · ${ramadanPreviewData.daysUntilRamadan}d`;
-              const footerText = config.showCity
-                ? `${displayCity.split(',')[0]} • ${ramadanPreviewData.hijriLabel}`
-                : ramadanPreviewData.hijriLabel;
+              const shortCity = displayCity.split(',')[0].trim();
 
-              // Relative contrast ink for highlighted pill (supports both #hex and circadian var)
+              // Relative contrast ink for highlighted pill (supports circadian concrete hex, Material You & all swatches)
+              const concreteAccentHex = isCircadian ? circadianWindow.accentHex : activePreset.accentHex;
               const activePillInk = (() => {
-                const hex = activePreset.accentHex;
+                const hex = concreteAccentHex;
                 if (!hex.startsWith('#') || (hex.length !== 7 && hex.length !== 4)) return '#0B0E14';
                 const full = hex.length === 4 ? `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}` : hex;
                 const r = parseInt(full.slice(1, 3), 16) / 255;
@@ -1998,14 +1999,37 @@ export const WidgetSettings: React.FC = () => {
                 return lum > 0.45 ? '#0B0E14' : '#FFFFFF';
               })();
 
-              const isIftarHighlight = ramadanPreviewData.isIftarNext;
+              const isIftarHighlight =
+                ramadanPreviewEvent === 'iftar'
+                  ? true
+                  : ramadanPreviewEvent === 'suhoor'
+                    ? false
+                    : ramadanPreviewData.isIftarNext;
+
+              const scale = (config.fontScale ?? 100) / 100;
+              const pillLabelPx = Math.round(10 * scale * 10) / 10;
+              const pillTimePx = Math.round(15.5 * scale * 10) / 10;
+              const leftLabelPx = Math.round(8.5 * scale * 10) / 10;
+              const chronoPx = Math.round(17.5 * scale * 10) / 10;
+              const statusPx = Math.round(10 * scale * 10) / 10;
+              const footerPx = Math.min(10.5, Math.round(9 * scale * 10) / 10);
+
+              const inactivePillStyle: React.CSSProperties = {
+                backgroundColor: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.16)',
+                color: '#FFFFFF',
+              };
+              const inactiveLabelColor = '#CBD5E1';
+              const inactiveTimeColor = '#FFFFFF';
+              const hasArabicHijri = /[\u0600-\u06FF]/.test(ramadanPreviewData.hijriLabel);
 
               return (
                 <div className="space-y-2.5" style={scrimRowStyle}>
-                  {/* Pre-Ramadan vs In-Ramadan Preview Toggle */}
-                  <div className="flex items-center justify-between gap-2">
+                  {/* Pre-Ramadan / In-Ramadan AND Next: Iftar / Next: Sahri Preview Toggles */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div
-                      className="inline-flex items-center p-0.5 rounded-full border text-[10px] font-bold"
+                      data-testid="ramadan-preview-phase-group"
+                      className="inline-flex items-center p-0.5 rounded-full border text-[10px] font-bold max-w-full"
                       style={{
                         borderColor: activePreset.borderHex,
                         backgroundColor: 'rgba(255,255,255,0.06)',
@@ -2017,10 +2041,10 @@ export const WidgetSettings: React.FC = () => {
                         type="button"
                         data-testid="ramadan-preview-toggle-pre"
                         onClick={() => setRamadanPreviewPhase('pre')}
-                        className="px-2.5 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        className="px-2 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
                         style={{
                           backgroundColor: !previewIsInRamadan ? activePreset.accentHex : 'transparent',
-                          color: !previewIsInRamadan ? activePillInk : activePreset.subHex,
+                          color: !previewIsInRamadan ? activePillInk : '#CBD5E1',
                         }}
                       >
                         Pre-Ramadan ({ramadanPreviewData.daysUntilRamadan}d)
@@ -2029,17 +2053,55 @@ export const WidgetSettings: React.FC = () => {
                         type="button"
                         data-testid="ramadan-preview-toggle-in"
                         onClick={() => setRamadanPreviewPhase('in')}
-                        className="px-2.5 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        className="px-2 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
                         style={{
                           backgroundColor: previewIsInRamadan ? activePreset.accentHex : 'transparent',
-                          color: previewIsInRamadan ? activePillInk : activePreset.subHex,
+                          color: previewIsInRamadan ? activePillInk : '#CBD5E1',
                         }}
                       >
                         In-Ramadan (Day {previewDayNum}/30)
                       </button>
                     </div>
 
-                    {ramadanPreviewData.nextEid && (
+                    <div
+                      data-testid="ramadan-preview-event-group"
+                      className="inline-flex items-center p-0.5 rounded-full border text-[10px] font-bold"
+                      style={{
+                        borderColor: activePreset.borderHex,
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                      }}
+                      role="group"
+                      aria-label="Ramadan next event preview toggle"
+                    >
+                      <button
+                        type="button"
+                        data-testid="ramadan-preview-toggle-iftar"
+                        onClick={() => setRamadanPreviewEvent('iftar')}
+                        className="px-2 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        style={{
+                          backgroundColor: isIftarHighlight ? activePreset.accentHex : 'transparent',
+                          color: isIftarHighlight ? activePillInk : '#CBD5E1',
+                        }}
+                      >
+                        Next: Iftar
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="ramadan-preview-toggle-suhoor"
+                        onClick={() => setRamadanPreviewEvent('suhoor')}
+                        className="px-2 py-0.5 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        style={{
+                          backgroundColor: !isIftarHighlight ? activePreset.accentHex : 'transparent',
+                          color: !isIftarHighlight ? activePillInk : '#CBD5E1',
+                        }}
+                      >
+                        Next: Sahri
+                      </button>
+                    </div>
+                  </div>
+
+                  {ramadanPreviewData.nextEid && (
+                    <div className="flex justify-end">
                       <span
                         className="text-[9.5px] font-bold px-2 py-0.5 rounded-full border shrink-0 whitespace-nowrap"
                         style={{
@@ -2050,20 +2112,21 @@ export const WidgetSettings: React.FC = () => {
                       >
                         {ramadanPreviewData.nextEid.name} • {ramadanPreviewData.nextEid.daysRemaining}d
                       </span>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {/* Kashkol 3-Column Horizontal Pill Card */}
                   <div
                     data-testid="ramadan-preview-card"
                     onClick={() => navigate('/ramadan')}
-                    className="grid grid-cols-3 items-stretch gap-2 cursor-pointer"
+                    className="grid items-stretch gap-1.5 cursor-pointer"
+                    style={{ gridTemplateColumns: '0.88fr 1.68fr 0.88fr' }}
                   >
                     {/* Left Column: Iftar Pill */}
                     <div
                       data-testid="ramadan-preview-iftar-pill"
                       data-active={isIftarHighlight ? 'true' : 'false'}
-                      className="rounded-2xl px-2 py-2.5 flex flex-col items-center justify-center text-center border transition-colors"
+                      className="rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-center text-center border transition-colors min-w-0"
                       style={
                         isIftarHighlight
                           ? {
@@ -2071,57 +2134,66 @@ export const WidgetSettings: React.FC = () => {
                               borderColor: activePreset.accentHex,
                               color: activePillInk,
                             }
-                          : {
-                              backgroundColor: 'rgba(255,255,255,0.06)',
-                              borderColor: activePreset.borderHex,
-                              color: activePreset.textHex,
-                            }
+                          : inactivePillStyle
                       }
                     >
                       <span
-                        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
-                        style={{ color: isIftarHighlight ? activePillInk : activePreset.subHex }}
+                        className="font-semibold tracking-wide leading-tight"
+                        style={{
+                          fontSize: `${pillLabelPx}px`,
+                          color: isIftarHighlight ? activePillInk : inactiveLabelColor,
+                        }}
                       >
                         Iftar
                       </span>
                       <span
                         dir="ltr"
                         data-testid="ramadan-preview-iftar-time"
-                        className="text-base font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
-                        style={{ color: isIftarHighlight ? activePillInk : activePreset.textHex }}
+                        className="font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
+                        style={{
+                          fontSize: `${pillTimePx}px`,
+                          color: isIftarHighlight ? activePillInk : inactiveTimeColor,
+                        }}
                       >
                         {ramadanPreviewData.iftarDisplay}
                       </span>
                     </div>
 
-                    {/* Center Column: Left + Native Chronometer-Style Countdown + Status */}
+                    {/* Center Column: Left + Native Chronometer-Style Countdown + Status + Footer */}
                     <div className="flex flex-col items-center justify-center text-center px-1 min-w-0">
                       <span
-                        className="text-[9px] font-bold uppercase tracking-[0.14em]"
-                        style={{ color: activePreset.subHex }}
+                        className="font-bold uppercase tracking-[0.14em]"
+                        style={{ fontSize: `${leftLabelPx}px`, color: '#CBD5E1' }}
                       >
                         Left
                       </span>
                       <span
                         dir="ltr"
                         data-testid="ramadan-preview-countdown"
-                        className="text-lg font-extrabold font-mono tabular-nums tracking-tight whitespace-nowrap leading-none my-0.5"
-                        style={{ color: activePreset.accentHex }}
+                        className="font-extrabold font-mono tabular-nums tracking-tight whitespace-nowrap leading-none my-0.5"
+                        style={{ fontSize: `${chronoPx}px`, color: activePreset.accentHex }}
                       >
                         {ramadanPreviewData.countdownHms}
                       </span>
                       <span
                         data-testid="ramadan-preview-status"
-                        className="text-[10px] font-bold truncate max-w-full leading-tight"
-                        style={{ color: activePreset.textHex }}
+                        className="font-bold truncate max-w-full leading-tight"
+                        style={{ fontSize: `${statusPx}px`, color: '#FFFFFF' }}
                       >
                         {statusMicro}
                       </span>
                       <span
-                        className="text-[9px] truncate max-w-full mt-0.5"
-                        style={{ color: activePreset.subHex }}
+                        data-testid="ramadan-preview-footer"
+                        className="truncate max-w-full mt-0.5 leading-tight"
+                        style={{ fontSize: `${footerPx}px`, color: '#CBD5E1' }}
                       >
-                        {footerText}
+                        {config.showCity && (
+                          <>
+                            <span dir="ltr">{shortCity}</span>
+                            <span> · </span>
+                          </>
+                        )}
+                        <bdi dir={hasArabicHijri ? 'rtl' : 'ltr'}>{ramadanPreviewData.hijriLabel}</bdi>
                       </span>
                     </div>
 
@@ -2129,7 +2201,7 @@ export const WidgetSettings: React.FC = () => {
                     <div
                       data-testid="ramadan-preview-suhoor-pill"
                       data-active={!isIftarHighlight ? 'true' : 'false'}
-                      className="rounded-2xl px-2 py-2.5 flex flex-col items-center justify-center text-center border transition-colors"
+                      className="rounded-2xl px-1.5 py-2.5 flex flex-col items-center justify-center text-center border transition-colors min-w-0"
                       style={
                         !isIftarHighlight
                           ? {
@@ -2137,24 +2209,26 @@ export const WidgetSettings: React.FC = () => {
                               borderColor: activePreset.accentHex,
                               color: activePillInk,
                             }
-                          : {
-                              backgroundColor: 'rgba(255,255,255,0.06)',
-                              borderColor: activePreset.borderHex,
-                              color: activePreset.textHex,
-                            }
+                          : inactivePillStyle
                       }
                     >
                       <span
-                        className="text-[10px] font-semibold uppercase tracking-wider leading-tight"
-                        style={{ color: !isIftarHighlight ? activePillInk : activePreset.subHex }}
+                        className="font-semibold tracking-wide leading-tight"
+                        style={{
+                          fontSize: `${pillLabelPx}px`,
+                          color: !isIftarHighlight ? activePillInk : inactiveLabelColor,
+                        }}
                       >
                         Sahri
                       </span>
                       <span
                         dir="ltr"
                         data-testid="ramadan-preview-suhoor-time"
-                        className="text-base font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
-                        style={{ color: !isIftarHighlight ? activePillInk : activePreset.textHex }}
+                        className="font-bold font-mono tabular-nums whitespace-nowrap mt-0.5 leading-tight"
+                        style={{
+                          fontSize: `${pillTimePx}px`,
+                          color: !isIftarHighlight ? activePillInk : inactiveTimeColor,
+                        }}
                       >
                         {ramadanPreviewData.suhoorDisplay}
                       </span>
@@ -2243,6 +2317,7 @@ export const WidgetSettings: React.FC = () => {
               <button
                 key={opt.id}
                 type="button"
+                data-testid={`surface-style-${opt.id}`}
                 onClick={() => updateConfig({ surfaceStyle: opt.id })}
                 className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition-all text-center flex flex-col items-center justify-center gap-1 active:scale-95 ${config.surfaceStyle === opt.id
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] ring-2 ring-[var(--accent)]/30'
@@ -2293,6 +2368,7 @@ export const WidgetSettings: React.FC = () => {
           <div className="pt-2">
             <input
               type="range"
+              data-testid="opacity-slider"
               min={0}
               max={100}
               step={5}
@@ -2440,6 +2516,7 @@ export const WidgetSettings: React.FC = () => {
               <p className="text-xs text-[var(--text-secondary)]">{strings.showCitySub}</p>
             </div>
             <Switch
+              data-testid="toggle-show-city"
               checked={config.showCity}
               onCheckedChange={(checked) => updateConfig({ showCity: checked })}
             />
@@ -2497,6 +2574,7 @@ export const WidgetSettings: React.FC = () => {
                   <button
                     key={opt.id}
                     type="button"
+                    data-testid={`hijri-script-${opt.id}`}
                     onClick={() => updateConfig({ hijriScript: opt.id })}
                     className={`py-2 px-2.5 rounded-xl border text-left transition-all flex flex-col gap-0.5 active:scale-95 cursor-pointer ${
                       selected
@@ -2525,17 +2603,22 @@ export const WidgetSettings: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                data-testid="font-scale-dec"
                 onClick={() => updateConfig({ fontScale: Math.max(85, config.fontScale - 5) })}
                 className="w-8 h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] font-bold text-base flex items-center justify-center active:scale-90 hover:bg-[var(--surface)] transition-all cursor-pointer"
                 aria-label="Decrease font scale"
               >
                 –
               </button>
-              <span className="font-mono text-sm font-bold w-12 text-center tabular-nums text-[var(--accent-text)]">
+              <span
+                data-testid="font-scale-value"
+                className="font-mono text-sm font-bold w-12 text-center tabular-nums text-[var(--accent-text)]"
+              >
                 {config.fontScale}%
               </span>
               <button
                 type="button"
+                data-testid="font-scale-inc"
                 onClick={() => updateConfig({ fontScale: Math.min(120, config.fontScale + 5) })}
                 className="w-8 h-8 rounded-lg bg-[var(--surface-2)] border border-[var(--border)] font-bold text-base flex items-center justify-center active:scale-90 hover:bg-[var(--surface)] transition-all cursor-pointer"
                 aria-label="Increase font scale"
@@ -2551,6 +2634,7 @@ export const WidgetSettings: React.FC = () => {
           <>
             <div className="space-y-2">
               <Button
+                data-testid="btn-apply-widgets"
                 onClick={handleApply}
                 className="w-full h-12 rounded-2xl font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition-all active:scale-98 cursor-pointer"
                 style={{

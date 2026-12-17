@@ -15,15 +15,15 @@
     <!-- Discrete top-right refresh trigger -->
     <TextView
         android:id="@+id/widget_btn_refresh"
-        android:layout_width="22dp"
-        android:layout_height="22dp"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
         android:layout_gravity="top|end"
         android:layout_marginTop="2dp"
         android:layout_marginEnd="4dp"
         android:gravity="center"
         android:text="↻"
         android:textColor="#99FFFFFF"
-        android:textSize="12sp"
+        android:textSize="11sp"
         android:textStyle="bold"
         android:includeFontPadding="false" />
 
@@ -34,56 +34,69 @@
         android:layout_height="match_parent"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
         android:paddingTop="8dp"
         android:paddingBottom="8dp">
 
         <!-- Left Column: Iftar Pill -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_iftar_pill"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:layout_weight="0.88"
             android:background="@drawable/widget_strip_pill_base">
 
-            <TextView
-                android:id="@+id/widget_iftar_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Iftar"
-                android:textColor="#CBD5E1"
-                android:textSize="10.5sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:includeFontPadding="false" />
+            <ImageView
+                android:id="@+id/widget_iftar_pill_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:visibility="gone"
+                android:contentDescription="@null" />
 
-            <TextView
-                android:id="@+id/widget_iftar_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="06:01"
-                android:textColor="#FFFFFF"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:includeFontPadding="false" />
-        </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    android:id="@+id/widget_iftar_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Iftar"
+                    android:textColor="#CBD5E1"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/widget_iftar_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="06:01"
+                    android:textColor="#FFFFFF"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
+        </FrameLayout>
 
         <!-- Center Column: Left + Native Chronometer + Ramadan Status + Footer -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1.35"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="6dp"
+            android:layout_weight="1.68"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp"
             android:orientation="vertical"
             android:gravity="center">
 
@@ -94,10 +107,10 @@
                 android:text="LEFT"
                 android:textAllCaps="true"
                 android:letterSpacing="0.1"
-                android:textColor="#94A3B8"
+                android:textColor="#CBD5E1"
                 android:textSize="8.5sp"
                 android:textStyle="bold"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <Chronometer
@@ -107,9 +120,9 @@
                 android:layout_marginTop="1dp"
                 android:countDown="true"
                 android:textColor="@color/widget_accent_gold"
-                android:textSize="17sp"
+                android:textSize="16.5sp"
                 android:textStyle="bold"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:includeFontPadding="false" />
 
             <TextView
@@ -122,7 +135,7 @@
                 android:textColor="#FFFFFF"
                 android:textSize="9.5sp"
                 android:textStyle="bold"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:ellipsize="end"
                 android:includeFontPadding="false" />
 
@@ -132,50 +145,63 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:gravity="center"
-                android:text="6 Rajab 1448 AH"
-                android:textColor="#94A3B8"
+                android:text="Ahmedabad · ٧ رجب ١٤٤٨"
+                android:textColor="#CBD5E1"
                 android:textSize="8.5sp"
-                android:maxLines="1"
+                android:singleLine="true"
                 android:ellipsize="end"
                 android:includeFontPadding="false" />
         </LinearLayout>
 
         <!-- Right Column: Sahri / Suhoor Pill -->
-        <LinearLayout
+        <FrameLayout
             android:id="@+id/widget_suhoor_pill"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="4dp"
+            android:layout_weight="0.88"
             android:background="@drawable/widget_strip_pill_accent_ivory">
 
-            <TextView
-                android:id="@+id/widget_suhoor_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Sahri"
-                android:textColor="#0B0E14"
-                android:textSize="10.5sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:includeFontPadding="false" />
+            <ImageView
+                android:id="@+id/widget_suhoor_pill_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:visibility="gone"
+                android:contentDescription="@null" />
 
-            <TextView
-                android:id="@+id/widget_suhoor_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="05:44"
-                android:textColor="#0B0E14"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:maxLines="1"
-                android:includeFontPadding="false" />
-        </LinearLayout>
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
+
+                <TextView
+                    android:id="@+id/widget_suhoor_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Sahri"
+                    android:textColor="#0B0E14"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:includeFontPadding="false" />
+
+                <TextView
+                    android:id="@+id/widget_suhoor_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="05:44"
+                    android:textColor="#0B0E14"
+                    android:textSize="14.5sp"
+                    android:textStyle="bold"
+                    android:singleLine="true"
+                    android:includeFontPadding="false" />
+            </LinearLayout>
+        </FrameLayout>
     </LinearLayout>
 </FrameLayout>
